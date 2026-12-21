@@ -125,6 +125,7 @@ import kotlin.time.Duration.Companion.milliseconds
  *
  * ## The bar is a clock, not a decoration
  *
+ * Return null from [remaining] when the notice leaves the presenter to stop polling permanently.
  * [remaining] is how much of this card's on-screen time is left, as a fraction, and the card
  * re-asks for it while it is on screen. The overlay has no other way to draw the same thing: only
  * [NotificationPresenter] knows when this particular card was accepted and how long it was accepted
@@ -138,7 +139,7 @@ fun NotificationCard(
     onDismiss: () -> Unit,
     onPauseChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
-    remaining: () -> Float = { FULL_REMAINING },
+    remaining: () -> Float? = { FULL_REMAINING },
     sizing: OverlayCardSizing = OverlayCardSizing.FIXED,
     /**
      * Keeps or unkeeps the passage this card is about, and reports whether the write landed.
@@ -293,7 +294,7 @@ private class FavoriteControl(
  */
 @Composable
 internal fun CountdownRule(
-    remaining: () -> Float,
+    remaining: () -> Float?,
     modifier: Modifier = Modifier,
 ) {
     val colors = AzkarTheme.colors
@@ -314,15 +315,17 @@ internal fun CountdownRule(
     // card that arrives.
     val sampler = rememberUpdatedState(remaining)
     LaunchedEffect(Unit) {
-        launch {
-            snapshotFlow { countdown.target }.collectLatest { target ->
-                fraction.animateTo(target, animationSpec = AzkarMotion.countdown())
+        val animation =
+            launch {
+                snapshotFlow { countdown.target }.collectLatest { target ->
+                    fraction.animateTo(target, animationSpec = AzkarMotion.countdown())
+                }
             }
-        }
         while (isActive) {
-            countdown.sample(sampler.value())
+            countdown.sample(sampler.value() ?: break)
             delay(COUNTDOWN_TICK_MILLIS.milliseconds)
         }
+        animation.cancel()
     }
     Box(
         modifier =
