@@ -27,7 +27,10 @@ curl -fsSL https://jamhour1g.github.io/Azkar-App/install.sh | sh
 ```
 
 The Linux installer configures APT on Debian/Ubuntu or DNF on Fedora for updates; other x86-64
-Linux distributions use an AppImage. On Windows, run this in PowerShell:
+Linux distributions use an AppImage. For reminder audio, AppImage users need GStreamer 1.20+
+with the base, good and libav plugins installed.
+
+On Windows, run this in PowerShell:
 
 ```powershell
 irm https://jamhour1g.github.io/Azkar-App/install.ps1 | iex

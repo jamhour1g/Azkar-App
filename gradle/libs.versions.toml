@@ -135,6 +135,7 @@ dev-nucleusframework-compose-native-tray = { module = "dev.nucleusframework:comp
 dbus-java-core = { module = "com.github.hypfvieh:dbus-java-core", version.ref = "dbus-java" }
 dbus-java-unix-socket = { module = "com.github.hypfvieh:dbus-java-transport-native-unixsocket", version.ref = "dbus-java" }
 dev-nucleusframework-autolaunch = { module = "dev.nucleusframework:nucleus.autolaunch", version.ref = "nucleus-autolaunch" }
+dev-nucleusframework-audio-player = { module = "dev.nucleusframework:nucleus.audio-player", version.ref = "nucleus" }
 dev-nucleusframework-updater-runtime = { module = "dev.nucleusframework:nucleus.updater-runtime", version.ref = "nucleus" }
 dev-nucleusframework-updater-testing = { module = "dev.nucleusframework:nucleus.updater-testing", version.ref = "nucleus" }
 org-jetbrains-kotlinx-kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "jetbrains-coroutines" }

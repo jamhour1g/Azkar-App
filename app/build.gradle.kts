@@ -92,19 +92,7 @@ dependencies {
     // add the live-reload devtools; the preview artifact itself is tiny and lets
     // the IDE render `@Preview` composables without a running app.
     implementation(libs.org.jetbrains.compose.ui.tooling.preview)
-    // JavaFX Media and Swing bootstrap, including native libraries for this installer platform.
-    val javafxClassifier =
-        when (installerPlatform.id) {
-            "linux-x64" -> "linux"
-            "linux-arm64" -> "linux-aarch64"
-            "windows-x64" -> "win"
-            "macos-x64" -> "mac"
-            "macos-arm64" -> "mac-aarch64"
-            else -> error("JavaFX runtime is unavailable for ${installerPlatform.id}")
-        }
-    listOf("base", "graphics", "swing", "media").forEach { module ->
-        implementation("org.openjfx:javafx-$module:27.0.1:$javafxClassifier")
-    }
+    implementation(libs.dev.nucleusframework.audio.player)
 
     // `kotlinx-coroutines-swing` below is what drives Swing-dispatched coroutines; `core` is
     // declared in its own right because `DatabaseWarmUp` reaches for `Dispatchers`, `Job` and
@@ -598,6 +586,8 @@ nucleus.application {
     }
     nativeDistributions {
         modules("java.sql", "java.naming")
+        // Nucleus initializes HeaderProxy even when opening a local audio file.
+        modules("jdk.httpserver")
         if (installerPlatform.os == "linux") {
             // The session D-Bus transport reads the Unix UID for SASL EXTERNAL authentication.
             modules("jdk.security.auth")
@@ -631,6 +621,11 @@ nucleus.application {
             packageName = "azkar"
             startupWMClass = desktopMainClass.replace('.', '-')
             debMaintainer = "Azkar <support@azkar.app>"
+            // Nucleus plays local audio through GStreamer playbin3 and the system codecs.
+            debDepends +=
+                listOf("gstreamer1.0-plugins-base (>= 1.20)", "gstreamer1.0-plugins-good", "gstreamer1.0-libav")
+            rpmRequires +=
+                listOf("gstreamer1-plugins-base >= 1.20", "gstreamer1-plugins-good", "gstreamer1-plugin-libav")
             debPackageVersion = fullVersion
             rpmPackageVersion = nativePackageVersion
             afterInstall.set(project.file("packaging/linux/gnomeExtension/scripts/gnome-extension-after-install.sh"))
