@@ -79,6 +79,17 @@ else:
             self.assertNotEqual(result.returncode, 0)
             self.assertEqual((output, statuses), ("", ""))
 
+    def test_automatic_checks_require_owner_and_same_repository(self):
+        fork = {"head": {"sha": HEAD, "repo": {"full_name": "other/fork"}}}
+        for args in ({"ACTOR": "other"}, {"pr_overrides": fork}):
+            result, output, statuses = self.run_script(
+                "authorize-pr", EVENT="pull_request_target", author=OWNER, **args)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual((output, statuses), ("", ""))
+        result, _, statuses = self.run_script("authorize-pr", pr_overrides=fork)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("state=pending", statuses)
+
     def test_docs_skip_requires_all_paths_and_owner_dispatch(self):
         docs = [{"filename": "docs/new.md", "previous_filename": "docs/old.md"}]
         result, output, _ = self.run_script("authorize-pr", files=docs, SKIP_CHECKS="true")

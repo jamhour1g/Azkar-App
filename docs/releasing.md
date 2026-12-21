@@ -97,10 +97,22 @@ The workflow automatically publishes a versioned GitHub prerelease after deployi
 
 ## Signed Linux repositories
 
-Repository metadata is signed by a dedicated GPG key, separate from any Windows or Apple signing identity. Before publishing, configure these GitHub Actions secrets:
+Repository metadata is signed by a dedicated GPG key, separate from any Windows or Apple signing identity. The Release `publish` job uses the `linux-signing` GitHub Environment.
+Under Settings → Environments, restrict deployments to the branch `dev` and the
+tag pattern `v*`. Only trusted maintainers should have permission to create those
+tags. The environment restricts refs and does not independently verify that a
+tag points to production. Release preparation checks that separately.
+
+Configure these secrets on the environment:
 
 - `LINUX_REPO_SIGNING_KEY`: ASCII-armored private GPG key used only by the repository publication job.
 - `LINUX_REPO_SIGNING_PASSPHRASE`: its passphrase (may be empty for an unprotected automation key).
+
+When migrating, verify the environment key against the pinned fingerprint and
+test signing before retiring repository secrets. Once all active release refs
+use the environment and any older publishing runs have finished, delete the two
+same-named repository secrets. Until then those copies remain accessible to
+other workflows. Do not rerun old release definitions after the cutover.
 
 The public key, repository metadata and newest Stable/Dev DEB/RPM pairs are generated into a disposable site directory and deployed as a Pages artifact. They are not committed to `gh-pages` or any other Git branch. The public identity is pinned in `.github/keys/azkar-repository.asc`; the workflow rejects a secret key with a different fingerprint. Back up the private key and its passphrase outside Git before rotating or removing either Actions secret. The public key URL is `https://jamhour1g.github.io/Azkar-App/keys/azkar-repo.asc`. The Linux terminal installer on [the download page](../site/src/index.html) configures APT or DNF for the selected channel. RPM repository metadata is signed; its package checksums are covered by that signed metadata. APT verifies package checksums through its signed Release metadata.
 

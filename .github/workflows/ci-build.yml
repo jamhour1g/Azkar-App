@@ -1,0 +1,327 @@
+name: Reviewed PR builds
+
+on:
+  workflow_call:
+    inputs:
+      pr_number:
+        required: true
+        type: string
+      head_sha:
+        required: true
+        type: string
+      base_sha:
+        required: true
+        type: string
+      skip_checks:
+        required: true
+        type: string
+      site_only:
+        required: true
+        type: string
+      installers:
+        required: true
+        type: string
+      profile_gradle:
+        required: true
+        type: boolean
+    outputs:
+      linux_result:
+        value: ${{ jobs.results.outputs.linux_result }}
+      site_result:
+        value: ${{ jobs.results.outputs.site_result }}
+      cross_result:
+        value: ${{ jobs.results.outputs.cross_result }}
+      installers_result:
+        value: ${{ jobs.results.outputs.installers_result }}
+
+# No inherited secrets, environments, or status-writing permissions.
+permissions:
+  contents: read
+cache-mode: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build-linux:
+    name: Build (ubuntu-24.04)
+    if: inputs.skip_checks != 'true' && inputs.site_only != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: refs/pull/${{ inputs.pr_number }}/merge
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify the approved merge revision
+        shell: bash
+        env:
+          REVIEWED_SHA: ${{ inputs.head_sha }}
+          BASE_SHA: ${{ inputs.base_sha }}
+        run: |
+          test "$(git rev-parse HEAD^2)" = "$REVIEWED_SHA"
+          test "$(git rev-parse HEAD^1)" = "$BASE_SHA"
+
+      - name: Check GitHub workflows
+        run: ./.github/scripts/ci/check_workflows.sh
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          java-version: '25'
+          # ProGuard needs jmods; Zulu still ships them for JDK 25.
+          distribution: 'zulu'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-provider: enhanced
+          cache-read-only: true
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: '1.4.5'
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Install native test dependencies
+        run: sudo apt-get update && sudo apt-get install -y libgl1
+
+      - name: Build, test, and check release shrinking
+        run: bash .github/scripts/ci/retry_maven_429.sh ./gradlew build :app:smokeTestPackagedRuntime --console=plain ${{ inputs.profile_gradle && '--profile' || '' }}
+        env:
+          CI: true
+
+      - name: Upload Linux Gradle profile
+        if: inputs.profile_gradle && env.ACT != 'true'
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: linux-gradle-profile
+          path: build/reports/profile/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Render documentation gallery
+        run: bash .github/scripts/ci/retry_maven_429.sh ./gradlew :app:captureDownloadScreenshots --console=plain
+        env:
+          CI: true
+
+      - name: Package Linux installers for promotion
+        if: inputs.installers == 'true'
+        env:
+          CI: true
+        run: |
+          sudo apt-get update && sudo apt-get install -y rpm
+          bash .github/scripts/ci/retry_maven_429.sh ./gradlew :app:packageCurrentOS -PappVersion="0.0.0-beta.$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT" --console=plain
+      - name: Upload promotion installers
+        if: inputs.installers == 'true' && env.ACT != 'true'
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: promotion-linux
+          path: build/installers/
+          if-no-files-found: error
+          retention-days: 3
+
+      - name: Upload detekt reports
+        if: failure() && env.ACT != 'true'
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: detekt-reports
+          path: '**/build/reports/detekt/'
+          retention-days: 14
+
+      - name: Show native packaging errors
+        if: failure()
+        shell: bash
+        run: |
+          if [[ -d app/build/compose/logs ]]; then
+            find app/build/compose/logs -name '*-err.txt' -exec cat {} +
+          fi
+      - name: Upload test reports
+        if: failure() && env.ACT != 'true'
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: test-reports
+          path: |
+            **/build/reports/tests/
+            app/build/reports/packaging/
+            app/build/compose/logs/
+            app/build/compose/tmp/*.args.txt
+          retention-days: 14
+
+      - name: Upload JaCoCo coverage reports
+        if: failure() && env.ACT != 'true'
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: coverage-reports
+          path: '**/build/reports/jacoco/'
+          retention-days: 14
+
+      - name: Upload build artifacts
+        if: success() && env.ACT != 'true'
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: build-jars
+          path: 'app/build/libs/*.jar'
+          retention-days: 7
+
+  check-site:
+    name: Check site and release scripts
+    if: inputs.skip_checks != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: refs/pull/${{ inputs.pr_number }}/merge
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify the approved merge revision
+        env:
+          REVIEWED_SHA: ${{ inputs.head_sha }}
+          BASE_SHA: ${{ inputs.base_sha }}
+        run: |
+          test "$(git rev-parse HEAD^2)" = "$REVIEWED_SHA"
+          test "$(git rev-parse HEAD^1)" = "$BASE_SHA"
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: '1.4.5'
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Check TypeScript workspace
+        run: |
+          pnpm install --frozen-lockfile --ignore-scripts
+          bun run check
+
+      - name: Test the built download site in Chromium
+        run: |
+          bun --cwd site --bun playwright install --with-deps --only-shell chromium
+          bun run test:browser
+
+      - name: Test release validation scripts
+        run: python3 -B -m unittest discover -s .github/scripts/tests
+
+  build-cross-platform:
+    name: Build installers (Windows/macOS)
+    if: inputs.installers == 'true' && inputs.skip_checks != 'true'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, macos-15-intel, macos-15]
+
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: refs/pull/${{ inputs.pr_number }}/merge
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify the approved merge revision
+        shell: bash
+        env:
+          REVIEWED_SHA: ${{ inputs.head_sha }}
+          BASE_SHA: ${{ inputs.base_sha }}
+        run: |
+          test "$(git rev-parse HEAD^2)" = "$REVIEWED_SHA"
+          test "$(git rev-parse HEAD^1)" = "$BASE_SHA"
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          java-version: '25'
+          distribution: 'zulu'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+        with:
+          cache-disabled: true
+
+      - name: Build and test with Gradle
+        run: ./gradlew build :app:smokeTestPackagedRuntime --console=plain
+        env:
+          CI: true
+
+      - name: Package installers for promotion
+        shell: bash
+        env:
+          CI: true
+        run: ./gradlew :app:packageCurrentOS -PappVersion="0.0.0-beta.$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT" --console=plain
+      - name: Upload promotion installers
+        if: env.ACT != 'true'
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: promotion-${{ matrix.os }}
+          path: build/installers/
+          if-no-files-found: error
+          retention-days: 3
+
+      - name: Show native packaging errors
+        if: failure()
+        shell: bash
+        run: |
+          if [[ -d app/build/compose/logs ]]; then
+            find app/build/compose/logs -name '*-err.txt' -exec cat {} +
+          fi
+      - name: Upload test reports
+        if: failure() && env.ACT != 'true'
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: test-reports-${{ matrix.os }}
+          path: |
+            **/build/reports/tests/
+            app/build/reports/packaging/
+            app/build/compose/logs/
+            app/build/compose/tmp/*.args.txt
+          retention-days: 14
+
+  validate-installers:
+    name: Validate all eight promotion installers
+    needs: [build-linux, build-cross-platform]
+    if: inputs.installers == 'true' && inputs.skip_checks != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: refs/pull/${{ inputs.pr_number }}/merge
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify the approved merge revision
+        shell: bash
+        env:
+          REVIEWED_SHA: ${{ inputs.head_sha }}
+          BASE_SHA: ${{ inputs.base_sha }}
+        run: |
+          test "$(git rev-parse HEAD^2)" = "$REVIEWED_SHA"
+          test "$(git rev-parse HEAD^1)" = "$BASE_SHA"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: promotion-*
+          path: promotion-input
+          merge-multiple: true
+      - name: Validate complete installer set
+        run: python3 -B .github/scripts/release/merge_nucleus_release.py promotion-input promotion-validated "0.0.0-beta.$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT"
+
+  results:
+    if: always()
+    needs: [build-linux, check-site, build-cross-platform, validate-installers]
+    runs-on: ubuntu-24.04
+    permissions: {}
+    timeout-minutes: 5
+    outputs:
+      linux_result: ${{ needs.build-linux.result }}
+      site_result: ${{ needs.check-site.result }}
+      cross_result: ${{ needs.build-cross-platform.result }}
+      installers_result: ${{ needs.validate-installers.result }}
+    steps:
+      - run: echo "Collected build results"
