@@ -436,7 +436,8 @@ val collectProguardRules =
 val iconAssets = layout.projectDirectory.dir("assets/icons")
 
 // Installer platform detection falls back to Linux for unknown hosts.
-if (providers.systemProperty("os.name").orNull.equals("Linux", ignoreCase = true)) {
+val isLinuxHost = providers.systemProperty("os.name").orNull.equals("Linux", ignoreCase = true)
+if (isLinuxHost) {
     val extensionSource = layout.projectDirectory.dir("packaging/linux/gnomeExtension")
     val extensionDevScripts = extensionSource.dir("scripts/dev")
     tasks.register<Exec>("runGnomePanel") {
@@ -580,6 +581,10 @@ nucleus.application {
         "-Dnucleus.app.id=com.azkar.app",
         "-Dnucleus.app.version=${project.version}",
     )
+    if (isLinuxHost) {
+        // Return free glibc allocator pages after startup and bursts of rendering.
+        jvmArgs("-XX:TrimNativeHeapInterval=30000")
+    }
     buildTypes {
         release {
             proguard {
