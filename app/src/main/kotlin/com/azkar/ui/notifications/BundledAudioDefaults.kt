@@ -10,7 +10,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 
-/** Copies the shipped audio choices to app data so preferences and JavaFX always use file paths. */
+/** Copies the shipped audio choices to app data so preferences and the player always use file paths. */
 internal object BundledAudioDefaults {
     private const val PRAYER_ASSET = "/audio/muhammad-jazy-abdullah.mp3"
     private const val NOTIFICATION_ASSET = "/audio/notification-sound.mp3"
