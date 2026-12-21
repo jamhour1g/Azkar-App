@@ -4,8 +4,9 @@ set -euo pipefail
 trap 'echo "::error::Authorization failed at line $LINENO. Check the PR state, reviewed SHA, owner, and dispatch branch."' ERR
 [[ "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]]
 [[ "$REVIEWED_SHA" =~ ^[0-9a-f]{40}$ ]]
+test "$ACTOR" = "$OWNER"
+[[ "$EVENT" == workflow_dispatch || "$EVENT" == pull_request_target ]]
 if [[ "$EVENT" == workflow_dispatch ]]; then
-  test "$ACTOR" = "$OWNER"
   default_branch="$(gh api "repos/$REPOSITORY" --jq .default_branch)"
 fi
 pr="$(gh api "repos/$REPOSITORY/pulls/$PR_NUMBER")"
@@ -20,6 +21,7 @@ if [[ "$EVENT" == workflow_dispatch && "$DISPATCH_REF" != "refs/heads/$default_b
   test "$GITHUB_SHA" = "$REVIEWED_SHA"
 fi
 if [[ "$EVENT" == pull_request_target ]]; then
+  test "$(jq -r .head.repo.full_name <<< "$pr")" = "$REPOSITORY"
   test "$(jq -r .user.login <<< "$pr")" = "$OWNER"
 fi
 base="$(jq -r .base.ref <<< "$pr")"

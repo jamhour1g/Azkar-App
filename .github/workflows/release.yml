@@ -219,6 +219,7 @@ jobs:
           retention-days: 3
 
   publish:
+    environment: linux-signing
     name: Prepare release and signed repository site
     permissions:
       contents: write

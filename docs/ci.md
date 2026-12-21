@@ -9,10 +9,30 @@ count is required for the solo-maintainer workflow.
 | `dev` | `Azkar CI / Linux` | Linux build/tests/static analysis, packaged-runtime smoke test, release-script self-tests, TypeScript workspace and Chromium checks |
 | `production` | Both `Azkar CI / Linux` and `Azkar CI / Installers` | Above plus Windows, Intel/ARM macOS, all eight installers and merged asset validation |
 
+## Repository Actions policy
+
+GitHub [blocks `pull_request_target` by default in public repositories](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target#default-policy-for-pull_request_target).
+A blocked run fails at startup before authorization can publish a status.
+A repository administrator must configure [Actions policies](https://docs.github.com/en/actions/how-tos/administer/control-workflow-execution)
+under **Settings → Actions → Policies**.
+
+1. Create an **Active** policy targeting only the exact workflow path
+   `.github/workflows/ci.yml`. Leave Release and all other workflows outside its scope.
+2. Under **Restrict events**, allow only `pull_request_target` and `workflow_dispatch`.
+   The latter keeps reviewed contributor runs available.
+3. Restrict actors to the repository owner (`jamhour1g`). Keep fork approval,
+   token permissions, checkout protections and required statuses unchanged.
+
+For an existing blocked PR, use the owner dispatch below on `dev` after reviewing
+the current head. This also works before the policy is installed. After activation,
+open or reopen an owner PR from this repository and verify the automatic run in
+Actions and the required statuses on the PR head. Check **Policy insights** for
+blocks. A workflow edit alone cannot change the repository policy.
+
 ## Contributor approval
 
-Anyone can open or update a PR. The owner's PRs run automatically on open, reopen, new commits, and base-branch changes.
-Title and description edits leave any active run in progress. Other authors'
+Anyone can open or update a PR. Owner-triggered events on the owner's same-repository PRs run automatically on open, reopen, new commits, and base-branch changes.
+Title and description edits leave any active run in progress. Forks and other authors'
 PRs start **no CI runners** until the owner reviews and manually dispatches CI with
 both the PR number and its full current head SHA. A new commit requires fresh approval.
 
@@ -53,7 +73,14 @@ and dispatch.
 
 The `pull_request_target` trigger uses trusted base-branch workflow definitions. Its
 owner-only authorization job never checks out PR code. It resolves the live PR through
-the API and marks the reviewed head pending. Separate build jobs check out GitHub's
+the API and marks the reviewed head pending. It calls the local reusable workflow
+`ci-build.yml` from the same trusted revision with only `contents: read` and
+explicit inputs. The call passes no secrets. The reusable workflow shares the
+caller’s event context, so keep its jobs free of environments, write permissions
+and secret inheritance. Only the four job conclusions return to the reporter
+through a separate job with no token permissions or checkout.
+
+Build jobs check out GitHub's
 PR merge revision and verify both parents match the approved head and selected base.
 This catches PR/base races before executing code. Contributors cannot bypass approval
 by editing the CI YAML in their PR.
