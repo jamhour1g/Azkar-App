@@ -237,9 +237,34 @@ configurations.configureEach {
     }
 }
 
+// Compose 1.14 splits Skiko into three libraries. Nucleus 3.0.8 sets skiko.library.path
+// but only unpacks the original library. Route its companions through Nucleus's JNI extraction.
+val stageSkikoCompanions by tasks.registering(Sync::class) {
+    val os = mapOf("macos" to "darwin", "windows" to "win32")[installerPlatform.os] ?: installerPlatform.os
+    val arch = if (installerPlatform.arch == "arm64") "aarch64" else installerPlatform.arch
+    val nativeDir = "nucleus/native/$os-$arch"
+    val companions =
+        configurations.runtimeClasspath.get().filter {
+            it.name.startsWith("skiko-ganesh-awt-runtime-") || it.name.startsWith("skiko-platform-awt-runtime-")
+        }
+    into(layout.buildDirectory.dir("generated/skikoCompanions"))
+    from(companions.elements.map { jars -> jars.map { zipTree(it.asFile) } }) {
+        include("*skiko-ganesh-${installerPlatform.id}.*", "*skiko-platform-${installerPlatform.id}.*")
+        exclude("*.sha256")
+        into(nativeDir)
+    }
+    doLast {
+        val manifest = destinationDir.resolve("META-INF/nucleus/native-libraries/azkar-skiko")
+        manifest.parentFile.mkdirs()
+        val libraries = destinationDir.resolve(nativeDir).listFiles().orEmpty()
+        manifest.writeText(libraries.map { "$nativeDir/${it.name}" }.sorted().joinToString("\n"))
+    }
+}
+
 // The Gradle `application` plugin is deliberately NOT applied: `org.jetbrains.compose`
 // contributes its own `run` task and the two collide.
 tasks.jar {
+    from(stageSkikoCompanions)
     archiveFileName.set("azkar-app.jar")
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 

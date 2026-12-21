@@ -14,7 +14,7 @@ ch-qos-logback = "1.6.8"
 # backend, so `logback.xml` keeps working untouched.
 io-github-oshai-kotlin-logging = "8.0.7"
 jetbrains-kotlin = "2.4.21"
-jetbrains-compose = "1.13.0-rc01"
+jetbrains-compose = "1.14.0-alpha01"
 dejavu = "0.5.1"
 roborazzi = "1.79.0"
 webp-imageio = "0.3.3"
@@ -36,8 +36,8 @@ ktor = "3.6.1"
 compose-native-tray = "2.1.7"
 dbus-java = "5.2.2"
 # AutoLaunch is independent of the tray and packaging plugins.
-nucleus-autolaunch = "3.0.0-dev-202611222143"
-nucleus = "3.0.0-dev-202611222143"
+nucleus-autolaunch = "3.0.8"
+nucleus = "3.0.8"
 # detekt is the Kotlin/Compose static-analysis gate; it replaces SpotBugs.
 detekt = "2.0.0-alpha.5"
 # Keep the formatting rules stable across Spotless plugin releases.
