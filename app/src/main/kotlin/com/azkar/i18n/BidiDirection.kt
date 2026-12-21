@@ -1,4 +1,4 @@
-/**
+/*
  * Which way a piece of user-typed text should be laid out.
  *
  * The app's own direction is decided once, from the interface language: an Arabic interface is

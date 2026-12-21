@@ -250,7 +250,13 @@ private class StartupFixture {
         )
 
     fun writeLegacyRegistration() {
-        Files.writeString(legacyPath, "[Desktop Entry]\nName=Azkar\nExec=\"/opt/azkar/bin/azkar\" --start-hidden\n")
+        val entry =
+            """
+            [Desktop Entry]
+            Name=Azkar
+            Exec="/opt/azkar/bin/azkar" --start-hidden
+            """.trimIndent()
+        Files.writeString(legacyPath, entry + "\n")
     }
 }
 

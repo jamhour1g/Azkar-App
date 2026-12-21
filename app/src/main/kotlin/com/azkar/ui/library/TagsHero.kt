@@ -1,6 +1,6 @@
 package com.azkar.ui.library
 
-/**
+/*
  * `ui/library/TagsHero.kt` — the band across the top of the Manage tags page.
  *
  * It lives apart from the page for the same reason the toolbar and the dialogs do: it is one object

@@ -100,7 +100,7 @@ val DesktopPrayerPanelSuite by testSuite("The desktop prayer panel") {
 
     test("the GNOME panel is offered on Ubuntu 24 and newer") {
         val desktop = "ubuntu:GNOME"
-        assertThat(isGnomePrayerPanelSupported(desktop, "ID=ubuntu\nVERSION_ID=\"24.04\"")).isTrue()
+        assertThat(isGnomePrayerPanelSupported(desktop, "ID=ubuntu\n" + """VERSION_ID="24.04"""")).isTrue()
         assertThat(isGnomePrayerPanelSupported(desktop, "ID=ubuntu\nVERSION_ID=26.04")).isTrue()
         assertThat(isGnomePrayerPanelSupported(desktop, "ID=ubuntu\nVERSION_ID=22.04")).isFalse()
         assertThat(isGnomePrayerPanelSupported(desktop, "ID=linuxmint\nID_LIKE=ubuntu\nVERSION_ID=24")).isFalse()

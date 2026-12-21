@@ -337,29 +337,39 @@ private fun TagListCard(
     modifier: Modifier = Modifier,
 ) {
     when {
-        state.loading ->
+        state.loading -> {
             CollectionsLoadingState(
                 modifier = modifier.height(STATE_BOX_HEIGHT),
             )
-        state.searchMissedEverything ->
+        }
+
+        state.searchMissedEverything -> {
             TagEmptyState(
                 title = stringResource(Res.string.tagsSearchEmptyTitle, state.query.trim()),
                 hint = stringResource(Res.string.tagsSearchEmptyHint),
                 modifier = modifier,
             )
-        state.noDeletedTags ->
+        }
+
+        state.noDeletedTags -> {
             TagEmptyState(
                 title = stringResource(Res.string.tagsEmptyDeletedTitle),
                 hint = stringResource(Res.string.tagsEmptyDeletedHint),
                 modifier = modifier,
             )
-        state.isEmpty ->
+        }
+
+        state.isEmpty -> {
             TagEmptyState(
                 title = stringResource(Res.string.tagsEmptyTitle),
                 hint = stringResource(Res.string.tagsEmptyHint),
                 modifier = modifier,
             )
-        else -> TagRows(state = state, onRename = onRename, onDelete = onDelete, modifier = modifier)
+        }
+
+        else -> {
+            TagRows(state = state, onRename = onRename, onDelete = onDelete, modifier = modifier)
+        }
     }
 }
 

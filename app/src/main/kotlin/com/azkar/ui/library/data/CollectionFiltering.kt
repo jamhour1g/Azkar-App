@@ -101,13 +101,17 @@ object CollectionFiltering {
                 // so the filter has to read it here — `accepts` deliberately cannot, because a
                 // pinned collection is pinned whatever it is.
                 CollectionScope.PINNED -> collections.filter { it.isPinned }
+
                 // Starring is the same kind of answer as pinning — a column on the collection rather
                 // than anything about its kind — and it is read here for the same reason.
                 CollectionScope.FAVORITE -> collections.filter { it.isFavorite }
+
                 CollectionScope.IN_PROGRESS -> collections.filter { it.isPartlyRecited(recitedCounts) }
+
                 // Being reminded is a fact about the queue rather than about the collection, so it
                 // is answered from the list the queue carries.
                 CollectionScope.IN_REMINDERS -> collections.filter { it.id in reminderCollectionIds }
+
                 else -> collections.filter { scope.accepts(it.kind) }
             }
         // The category narrows to a single collection, so it is applied before the query rather
@@ -141,6 +145,7 @@ object CollectionFiltering {
                         comparatorFor(sort, recitedCounts = recitedCounts, uiLocale = uiLocale),
                     )
                 }
+
                 sort == CollectionSort.CUSTOM -> {
                     // The custom order is the user's own order, and hoisting a pinned card out of it
                     // would contradict that: the shelf would show one order and the reminder queue
@@ -148,6 +153,7 @@ object CollectionFiltering {
                     // sorts the user picked from a list, not for the one they wrote.
                     narrowed.sortedWith(comparator)
                 }
+
                 else -> {
                     // Starred collections deliberately do not get the pinned shortcut. One can be
                     // starred and unpinned, and the shelf's standing promise is that pinned
@@ -247,16 +253,24 @@ object CollectionFiltering {
                 it.displayName(uiLocale)
             }.thenBy { it.id ?: Long.MIN_VALUE }
         return when (sort) {
-            CollectionSort.NAME -> byName
-            CollectionSort.MOST_ITEMS -> compareByDescending<RemembranceCollection> { it.members.size }.then(byName)
-            CollectionSort.RECENTLY_UPDATED ->
+            CollectionSort.NAME -> {
+                byName
+            }
+
+            CollectionSort.MOST_ITEMS -> {
+                compareByDescending<RemembranceCollection> { it.members.size }.then(byName)
+            }
+
+            CollectionSort.RECENTLY_UPDATED -> {
                 compareByDescending<RemembranceCollection> { recencyOf(it) }
                     .then(byName)
+            }
+
             // Cross-multiplied rather than divided: comparing two fractions needs both numerators and
             // both denominators, and dividing here would divide by zero for an empty collection. The
             // order it produces is the order the progress track on each card already draws, which is
             // the point — a shelf sorted by progress must not disagree with the progress it shows.
-            CollectionSort.PROGRESS ->
+            CollectionSort.PROGRESS -> {
                 Comparator<RemembranceCollection> { first, second ->
                     val firstShare =
                         completed(first, recitedCounts).toLong() * second.members.size
@@ -264,11 +278,14 @@ object CollectionFiltering {
                         completed(second, recitedCounts).toLong() * first.members.size
                     secondShare.compareTo(firstShare)
                 }.then(byName)
+            }
+
             // The user's own order, which the drag wrote. A collection with no position has never been
             // dragged, and sorts after every one that has — otherwise a brand-new collection would
             // jump to the front of the shelf the moment it was created.
-            CollectionSort.CUSTOM ->
+            CollectionSort.CUSTOM -> {
                 compareBy<RemembranceCollection> { it.position ?: Int.MAX_VALUE }.then(byName)
+            }
         }.let { base ->
             if (pinnedFirst) {
                 compareByDescending<RemembranceCollection> { it.isPinned }.then(base)

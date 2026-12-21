@@ -129,18 +129,23 @@ internal fun DesktopPrayerPanelSetting() {
             val display by preferences.gnomePrayerDisplay.collectAsState()
             GnomePrayerDisplaySetting(panel, preferences, display)
             when (display) {
-                GnomePrayerDisplay.PANEL ->
+                GnomePrayerDisplay.PANEL -> {
                     PrayerMenuLayoutSetting(
                         preferences,
                         PrayerMenuSurface.PANEL,
                         Res.string.settingsStandardPrayerPanelMenu,
                     )
-                GnomePrayerDisplay.TRAY ->
+                }
+
+                GnomePrayerDisplay.TRAY -> {
                     PrayerMenuLayoutSetting(preferences, PrayerMenuSurface.TRAY, Res.string.settingsPrayerTrayMenu)
-                GnomePrayerDisplay.EXTENSION -> Unit
+                }
+
+                GnomePrayerDisplay.EXTENSION -> {}
             }
             return
         }
+
         is WindowsPrayerPanel -> {
             val enabled by preferences.desktopPrayerEnabled.collectAsState()
             val scope = rememberCoroutineScope()
@@ -155,7 +160,8 @@ internal fun DesktopPrayerPanelSetting() {
                 },
             )
         }
-        null -> Unit
+
+        null -> {}
     }
     if (prayerTrayLayoutAvailable) {
         PrayerMenuLayoutSetting(preferences, PrayerMenuSurface.TRAY, Res.string.settingsPrayerTrayMenu)

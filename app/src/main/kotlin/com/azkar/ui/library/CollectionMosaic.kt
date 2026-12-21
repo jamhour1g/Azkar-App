@@ -137,14 +137,20 @@ fun CollectionMosaic(
                 .background(AzkarTheme.colors.cardBackground),
     ) {
         when {
-            memberSnippets.isEmpty() -> MosaicIcon(iconKey = iconKey, modifier = Modifier.fillMaxSize())
-            memberSnippets.size == 1 ->
+            memberSnippets.isEmpty() -> {
+                MosaicIcon(iconKey = iconKey, modifier = Modifier.fillMaxSize())
+            }
+
+            memberSnippets.size == 1 -> {
                 MosaicTextTile(
                     snippet = memberSnippets.first(),
                     modifier = Modifier.fillMaxSize(),
                 )
+            }
 
-            else -> MosaicGrid(snippets = memberSnippets, modifier = Modifier.fillMaxSize())
+            else -> {
+                MosaicGrid(snippets = memberSnippets, modifier = Modifier.fillMaxSize())
+            }
         }
     }
 }

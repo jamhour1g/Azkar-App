@@ -853,18 +853,20 @@ private fun CollectionEditorStepBody(
             }
         }
 
-        CollectionEditorStep.TAGS ->
+        CollectionEditorStep.TAGS -> {
             TagPickerPanel(
                 draft = draft,
                 availableTags = environment.availableTags,
             )
+        }
 
-        CollectionEditorStep.COVER ->
+        CollectionEditorStep.COVER -> {
             CoverEditorSection(
                 draft = draft,
                 covers = environment.covers,
                 onPickCover = environment.onPickCover,
             )
+        }
     }
 }
 

@@ -151,13 +151,17 @@ private data class Bundle(
                 val key = element.getAttribute("name")
                 if (!seen.add(key)) duplicates += key
                 when (element.tagName) {
-                    "string" -> strings[key] = element.textContent
-                    "plurals" ->
+                    "string" -> {
+                        strings[key] = element.textContent
+                    }
+
+                    "plurals" -> {
                         plurals[key] =
                             element
                                 .elements()
                                 .filter { it.getAttribute("quantity") in ONE_AND_OTHER }
                                 .map { it.textContent }
+                    }
                 }
             }
             return Bundle(strings, plurals, duplicates)

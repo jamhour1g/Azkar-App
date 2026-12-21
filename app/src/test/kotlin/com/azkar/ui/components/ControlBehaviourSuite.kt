@@ -287,7 +287,7 @@ val ControlBehaviourSuite by testSuite("Control behaviour") {
         }
     }
 
-    /**
+    /*
      * The `leadingIcon` sits inside the button's `RowScope` beside the label. If it ever absorbed
      * the click — by becoming separately clickable, or by measuring wide enough to take the row —
      * the button would go dead at every call site that passes an icon, of which there are many.
@@ -451,7 +451,7 @@ val ControlBehaviourSuite by testSuite("Control behaviour") {
         }
     }
 
-    /**
+    /*
      * The tooltip is a popup of its own layered over the button, and it must not eat the click that
      * was meant for the button underneath.
      */
@@ -476,7 +476,7 @@ val ControlBehaviourSuite by testSuite("Control behaviour") {
         }
     }
 
-    /**
+    /*
      * The whole reason the wrappers exist: a glyph with nothing but a `contentDescription` says its
      * name to a screen reader and to nobody else.
      *
@@ -505,7 +505,7 @@ val ControlBehaviourSuite by testSuite("Control behaviour") {
         }
     }
 
-    /**
+    /*
      * The ellipsis hides what it does, so it is the glyph that most needs to announce itself.
      *
      * It is worth a test of its own rather than trusting the icon-button case, because this trigger is
@@ -594,7 +594,7 @@ val ControlBehaviourSuite by testSuite("Control behaviour") {
         }
     }
 
-    /**
+    /*
      * Both chips, selected and not.
      *
      * They are the same `FilterChip` differing only in one colour argument, which is exactly why
@@ -642,7 +642,7 @@ val ControlBehaviourSuite by testSuite("Control behaviour") {
 
     // --------------------------------------------------------- overflow menu
 
-    /**
+    /*
      * The overflow menu changed more than any other control: its popup went from a hand-drawn
      * bordered `Box` to Material 3's `DropdownMenu`, whose `DropdownMenuItem` now owns the row
      * chrome, the icon slot and the click semantics.
@@ -752,7 +752,7 @@ val ControlBehaviourSuite by testSuite("Control behaviour") {
         }
     }
 
-    /**
+    /*
      * `minHeight` is a floor, and Material's own floor wins where the two disagree.
      *
      * Both halves matter. A field that ignored a large `minHeight` would clip the multiline import
@@ -829,7 +829,7 @@ val ControlBehaviourSuite by testSuite("Control behaviour") {
 
     // ------------------------------------------------------------ containers
 
-    /**
+    /*
      * The three containers are the only shared surfaces that moved to the Styles API, so they are
      * the only ones whose chrome a caller can now override by passing a `Style`. Rendering each one's
      * content proves the styleable modifier did not swallow it along with the padding and border.

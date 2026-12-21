@@ -43,25 +43,33 @@ object DeliveryPolicy {
         since: LocalDateTime,
     ): LocalDateTime? =
         when {
-            !config.enabled -> null
-            !QueueSchedule.isDayActive(now, config.activeDays) -> null
+            !config.enabled -> {
+                null
+            }
+
+            !QueueSchedule.isDayActive(now, config.activeDays) -> {
+                null
+            }
+
             else -> {
                 val interval = config.effectiveIntervalMinutes
                 val slot =
                     when (config.cadence) {
-                        QueueCadence.CONTINUOUS ->
+                        QueueCadence.CONTINUOUS -> {
                             ContinuousSchedule.dueSlot(
                                 now = now,
                                 intervalMinutes = interval,
                             )
+                        }
 
-                        QueueCadence.INTERVAL ->
+                        QueueCadence.INTERVAL -> {
                             QueueSchedule.dueSlot(
                                 now = now,
                                 startMinute = config.windowStartMinute,
                                 endMinute = config.windowEndMinute,
                                 intervalMinutes = interval,
                             )
+                        }
                     }
                 // `isBefore` rather than `isAfter`: a slot that comes due at the very moment the
                 // scheduler started is one the scheduler was there for.

@@ -103,7 +103,7 @@ dependencies {
             else -> error("JavaFX runtime is unavailable for ${installerPlatform.id}")
         }
     listOf("base", "graphics", "swing", "media").forEach { module ->
-        implementation("org.openjfx:javafx-$module:27.0.1:$javafxClassifier")
+        implementation("org.openjfx:javafx-$module:27.0.1.1:$javafxClassifier")
     }
 
     // `kotlinx-coroutines-swing` below is what drives Swing-dispatched coroutines; `core` is
@@ -237,9 +237,34 @@ configurations.configureEach {
     }
 }
 
+// Compose 1.14 splits Skiko into three libraries. Nucleus sets skiko.library.path
+// but only unpacks the original library. Route its companions through Nucleus's JNI extraction.
+val stageSkikoCompanions by tasks.registering(Sync::class) {
+    val os = mapOf("macos" to "darwin", "windows" to "win32")[installerPlatform.os] ?: installerPlatform.os
+    val arch = if (installerPlatform.arch == "arm64") "aarch64" else installerPlatform.arch
+    val nativeDir = "nucleus/native/$os-$arch"
+    val companions =
+        configurations.runtimeClasspath.get().filter {
+            it.name.startsWith("skiko-ganesh-awt-runtime-") || it.name.startsWith("skiko-platform-awt-runtime-")
+        }
+    into(layout.buildDirectory.dir("generated/skikoCompanions"))
+    from(companions.elements.map { jars -> jars.map { zipTree(it.asFile) } }) {
+        include("*skiko-ganesh-${installerPlatform.id}.*", "*skiko-platform-${installerPlatform.id}.*")
+        exclude("*.sha256")
+        into(nativeDir)
+    }
+    doLast {
+        val manifest = destinationDir.resolve("META-INF/nucleus/native-libraries/azkar-skiko")
+        manifest.parentFile.mkdirs()
+        val libraries = destinationDir.resolve(nativeDir).listFiles().orEmpty()
+        manifest.writeText(libraries.map { "$nativeDir/${it.name}" }.sorted().joinToString("\n"))
+    }
+}
+
 // The Gradle `application` plugin is deliberately NOT applied: `org.jetbrains.compose`
 // contributes its own `run` task and the two collide.
 tasks.jar {
+    from(stageSkikoCompanions)
     archiveFileName.set("azkar-app.jar")
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 
@@ -517,16 +542,22 @@ if (providers.systemProperty("os.name").orNull.equals("Linux", ignoreCase = true
                 // GNOME recolors fills in symbolic SVGs. Preserve Lucide's strokes as a mask.
                 filter { line: String ->
                     when (line.trim()) {
-                        ">" -> ">\n  <mask id=\"outline\" maskUnits=\"userSpaceOnUse\">"
-                        "</svg>" ->
+                        ">" -> {
+                            ">\n  <mask id=\"outline\" maskUnits=\"userSpaceOnUse\">"
+                        }
+
+                        "</svg>" -> {
                             """  </mask>
-                            |  <rect width="24" height="24" style="stroke: none" mask="url(#outline)"/>
-                            |</svg>
+  <rect width="24" height="24" style="stroke: none" mask="url(#outline)"/>
+</svg>
                             """.trimMargin()
-                        else ->
+                        }
+
+                        else -> {
                             iconShape.replace(line) { match ->
                                 """${match.value}style="fill: none !important; stroke: #fff !important" """
                             }
+                        }
                     }
                 }
             }

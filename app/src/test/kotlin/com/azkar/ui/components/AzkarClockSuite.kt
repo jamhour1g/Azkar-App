@@ -23,12 +23,12 @@ val AzkarClockSuite by testSuite("Every clock the app prints, and the typed half
     fun am(
         hour: Int,
         minute: Int = 0,
-    ) = "(?i)$hour:%02d[\\s\\u00a0\\u202f]*am".format(Locale.ROOT, minute)
+    ) = """(?i)$hour:%02d[\s\u00a0\u202f]*am""".format(Locale.ROOT, minute)
 
     fun pm(
         hour: Int,
         minute: Int = 0,
-    ) = "(?i)$hour:%02d[\\s\\u00a0\\u202f]*pm".format(Locale.ROOT, minute)
+    ) = """(?i)$hour:%02d[\s\u00a0\u202f]*pm""".format(Locale.ROOT, minute)
 
     /**
      * The meridiem a formatted time ends with.
@@ -37,7 +37,7 @@ val AzkarClockSuite by testSuite("Every clock the app prints, and the typed half
      * meridiem is U+202F NARROW NO-BREAK SPACE and `Char.isWhitespace` calls that one *not*
      * whitespace — so `substringAfter(' ').trim()` finds nothing at all on English.
      */
-    fun marker(formatted: String): String = formatted.split(Regex("[\\s\\u00A0\\u202F]+")).last()
+    fun marker(formatted: String): String = formatted.split(Regex("""[\s\u00A0\u202F]+""")).last()
 
     test("times are written on a twelve-hour clock in every locale") {
         // The casing of the meridiem and the space in front of it are both JDK/CLDR decisions rather

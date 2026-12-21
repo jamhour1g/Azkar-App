@@ -60,8 +60,8 @@ internal data class WindowsTaskbarLayout(
 
 internal object WindowsTaskbar {
     private val user32 = User32.INSTANCE
-    private const val PERSONALIZE_KEY = "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize"
-    private const val ALIGNMENT_KEY = "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced"
+    private const val PERSONALIZE_KEY = """Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"""
+    private const val ALIGNMENT_KEY = """Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced"""
 
     fun findSlot(
         automation: WindowsTaskbarAutomation,

@@ -181,8 +181,14 @@ private fun stripMessage(
     uiLocale: Locale,
 ): String =
     when {
-        !config.enabled -> stringResource(Res.string.libraryReminderStripOff)
-        !preview.hasSources -> stringResource(Res.string.libraryReminderStripEmpty)
+        !config.enabled -> {
+            stringResource(Res.string.libraryReminderStripOff)
+        }
+
+        !preview.hasSources -> {
+            stringResource(Res.string.libraryReminderStripEmpty)
+        }
+
         else -> {
             val label = preview.passage?.let { notificationLabel(it, uiLocale) }.orEmpty()
             if (label.isBlank()) {

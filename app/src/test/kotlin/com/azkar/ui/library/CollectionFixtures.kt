@@ -320,12 +320,21 @@ internal class FakeCollectionsGateway(
                 val updatedMembers = collection.members.map { member -> if (member.id == id) saved else member }
                 val withUpdatedMembers = collection.copyWith(members = updatedMembers)
                 when {
-                    collection.id != favoritesCollectionId -> withUpdatedMembers
-                    favorite && collection.members.none { it.id == id } ->
-                        withUpdatedMembers.copyWith(members = updatedMembers + saved)
+                    collection.id != favoritesCollectionId -> {
+                        withUpdatedMembers
+                    }
 
-                    !favorite -> withUpdatedMembers.copyWith(members = updatedMembers.filterNot { it.id == id })
-                    else -> withUpdatedMembers
+                    favorite && collection.members.none { it.id == id } -> {
+                        withUpdatedMembers.copyWith(members = updatedMembers + saved)
+                    }
+
+                    !favorite -> {
+                        withUpdatedMembers.copyWith(members = updatedMembers.filterNot { it.id == id })
+                    }
+
+                    else -> {
+                        withUpdatedMembers
+                    }
                 }
             }
     }
@@ -702,11 +711,13 @@ internal class FakeCollectionsGateway(
                 reminderPicksCollectionId = null
                 reminderPicks.clear()
             }
+
             shelf.members.isEmpty() -> {
                 reminderPicksCollectionId = null
                 reminderPicks.clear()
                 collections = collections.filterNot { it.id == shelfId }
             }
+
             else -> {
                 // The shelf is the truth about what is picked: the passage list and the shelf cannot
                 // both be right and disagree, and the shelf is the one the database keeps.

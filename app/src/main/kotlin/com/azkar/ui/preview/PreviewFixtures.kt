@@ -1,4 +1,4 @@
-/**
+/*
  * Sample states shared by the IDE `@Preview` functions and the screenshot harness.
  *
  * These live in `src/main` so both IDE previews and test-source-set screenshots can use the same

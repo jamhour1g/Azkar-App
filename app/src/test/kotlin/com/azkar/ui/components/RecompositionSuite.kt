@@ -196,7 +196,7 @@ val RecompositionSuite by testSuite("Control recomposition budgets") {
         }
     }
 
-    /**
+    /*
      * [pressFeedback] is the highest-leverage of these: it is applied by roughly fifty call sites, so
      * a per-frame composition here was costing the whole app.
      *
@@ -231,7 +231,7 @@ val RecompositionSuite by testSuite("Control recomposition budgets") {
         }
     }
 
-    /**
+    /*
      * Every icon-only control in the app now ships inside a tooltip, so the hover path the budgets
      * above guard is no longer the one that runs.
      *
@@ -269,7 +269,7 @@ val RecompositionSuite by testSuite("Control recomposition budgets") {
         }
     }
 
-    /** Hovering the unselected button must not create frame-by-frame compositions. */
+    // Hovering the unselected button must not create frame-by-frame compositions.
     test("hovering a nav button does not recompose per frame") {
         runRecompositionTrackingUiTest {
             mainClock.autoAdvance = false
@@ -295,7 +295,7 @@ val RecompositionSuite by testSuite("Control recomposition budgets") {
         }
     }
 
-    /** One tag makes Dejavu count the whole function across all grid instances. */
+    // One tag makes Dejavu count the whole function across all grid instances.
     test("sweeping 24 circle icon buttons does not recompose the buttons") {
         runRecompositionTrackingUiTest {
             mainClock.autoAdvance = false

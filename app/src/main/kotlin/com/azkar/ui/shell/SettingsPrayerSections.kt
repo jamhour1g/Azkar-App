@@ -218,12 +218,25 @@ internal fun SettingsPrayerCalculationSection(
                 label = { method ->
                     stringResource(
                         when (method) {
-                            PrayerCalculationMethod.MUSLIM_WORLD_LEAGUE ->
+                            PrayerCalculationMethod.MUSLIM_WORLD_LEAGUE -> {
                                 Res.string.settingsPrayerMethodMuslimWorldLeague
-                            PrayerCalculationMethod.EGYPTIAN -> Res.string.settingsPrayerMethodEgyptian
-                            PrayerCalculationMethod.KARACHI -> Res.string.settingsPrayerMethodKarachi
-                            PrayerCalculationMethod.UMM_AL_QURA -> Res.string.settingsPrayerMethodUmmAlQura
-                            PrayerCalculationMethod.NORTH_AMERICA -> Res.string.settingsPrayerMethodNorthAmerica
+                            }
+
+                            PrayerCalculationMethod.EGYPTIAN -> {
+                                Res.string.settingsPrayerMethodEgyptian
+                            }
+
+                            PrayerCalculationMethod.KARACHI -> {
+                                Res.string.settingsPrayerMethodKarachi
+                            }
+
+                            PrayerCalculationMethod.UMM_AL_QURA -> {
+                                Res.string.settingsPrayerMethodUmmAlQura
+                            }
+
+                            PrayerCalculationMethod.NORTH_AMERICA -> {
+                                Res.string.settingsPrayerMethodNorthAmerica
+                            }
                         },
                     )
                 },
@@ -444,9 +457,13 @@ internal fun LocationNoticeText(
             text = text,
             color =
                 when (notice) {
-                    LocationNotice.Saved, is LocationNotice.Detected, is LocationNotice.PlaceSelected ->
+                    LocationNotice.Saved, is LocationNotice.Detected, is LocationNotice.PlaceSelected -> {
                         AzkarTheme.colors.primaryStrong
-                    else -> AzkarTheme.colors.dialogValidation
+                    }
+
+                    else -> {
+                        AzkarTheme.colors.dialogValidation
+                    }
                 },
             fontSize = 12.sp,
             modifier = modifier.padding(start = 16.dp, bottom = 12.dp),
@@ -457,19 +474,43 @@ internal fun LocationNoticeText(
 @Composable
 private fun locationNoticeMessage(notice: LocationNotice?): String? =
     when (notice) {
-        null -> null
-        LocationNotice.InvalidCoordinates -> stringResource(Res.string.settingsPrayerInvalidCoordinates)
-        LocationNotice.InvalidTimeZone -> stringResource(Res.string.settingsPrayerInvalidZone)
-        LocationNotice.Saved -> stringResource(Res.string.settingsPrayerSaved)
-        is LocationNotice.Detected -> stringResource(Res.string.settingsPrayerDetected, notice.city)
-        is LocationNotice.Unavailable ->
+        null -> {
+            null
+        }
+
+        LocationNotice.InvalidCoordinates -> {
+            stringResource(Res.string.settingsPrayerInvalidCoordinates)
+        }
+
+        LocationNotice.InvalidTimeZone -> {
+            stringResource(Res.string.settingsPrayerInvalidZone)
+        }
+
+        LocationNotice.Saved -> {
+            stringResource(Res.string.settingsPrayerSaved)
+        }
+
+        is LocationNotice.Detected -> {
+            stringResource(Res.string.settingsPrayerDetected, notice.city)
+        }
+
+        is LocationNotice.Unavailable -> {
             stringResource(Res.string.settingsPrayerDetectFailed) +
                 notice.reason?.let { ": $it" }.orEmpty()
-        is LocationNotice.SearchFailed ->
+        }
+
+        is LocationNotice.SearchFailed -> {
             stringResource(Res.string.settingsPrayerSearchFailed) +
                 notice.reason?.let { ": $it" }.orEmpty()
-        LocationNotice.NoResults -> stringResource(Res.string.settingsPrayerNoResults)
-        is LocationNotice.PlaceSelected -> stringResource(Res.string.settingsPrayerPlaceSelected, notice.city)
+        }
+
+        LocationNotice.NoResults -> {
+            stringResource(Res.string.settingsPrayerNoResults)
+        }
+
+        is LocationNotice.PlaceSelected -> {
+            stringResource(Res.string.settingsPrayerPlaceSelected, notice.city)
+        }
     }
 
 @AzkarVariantsPreview

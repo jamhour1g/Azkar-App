@@ -252,13 +252,20 @@ class CollectionDetailState(
                 )
             }
         return when (memberSort) {
-            CollectionMemberSort.SEQUENCE -> tiles
-            CollectionMemberSort.TITLE -> tiles.sortedBy { it.primaryPreview.lowercase(Locale.ROOT) }
-            CollectionMemberSort.CATEGORY ->
+            CollectionMemberSort.SEQUENCE -> {
+                tiles
+            }
+
+            CollectionMemberSort.TITLE -> {
+                tiles.sortedBy { it.primaryPreview.lowercase(Locale.ROOT) }
+            }
+
+            CollectionMemberSort.CATEGORY -> {
                 tiles.sortedWith(
                     compareBy(String.CASE_INSENSITIVE_ORDER, RemembranceTile::category)
                         .thenBy(String.CASE_INSENSITIVE_ORDER, RemembranceTile::primaryPreview),
                 )
+            }
         }
     }
 }

@@ -383,28 +383,36 @@ private fun UpdateLifecycle(
                 if (enabled) {
                     val toast =
                         when (status) {
-                            is com.azkar.updates.UpdateStatus.Available ->
+                            is com.azkar.updates.UpdateStatus.Available -> {
                                 if (toastGate.shouldToast("available:${status.info.version}")) {
                                     getString(Res.string.updateAvailableTitle) to
                                         getString(Res.string.updateAvailableMessage, status.info.version)
                                 } else {
                                     null
                                 }
-                            is com.azkar.updates.UpdateStatus.Downloading ->
+                            }
+
+                            is com.azkar.updates.UpdateStatus.Downloading -> {
                                 if (toastGate.shouldToast("downloading:${status.version}")) {
                                     getString(Res.string.updateDownloadingTitle) to
                                         getString(Res.string.updateDownloadingMessage, status.version)
                                 } else {
                                     null
                                 }
-                            is com.azkar.updates.UpdateStatus.ReadyToInstall ->
+                            }
+
+                            is com.azkar.updates.UpdateStatus.ReadyToInstall -> {
                                 if (toastGate.shouldToast("ready:${status.info.version}")) {
                                     getString(Res.string.updateReadyTitle) to
                                         getString(Res.string.updateReadyMessage, status.info.version)
                                 } else {
                                     null
                                 }
-                            else -> null
+                            }
+
+                            else -> {
+                                null
+                            }
                         }
                     toast?.let { (title, message) ->
                         toastController.show(

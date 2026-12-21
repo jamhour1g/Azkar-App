@@ -159,7 +159,7 @@ tasks.withType<dev.detekt.gradle.Detekt>().configureEach {
             add(sourceSets["main"].compileClasspath)
             add(sourceSets["test"].compileClasspath)
         }
-    classpath.setFrom(analysisClasspaths)
+    libraries.setFrom(analysisClasspaths)
 }
 
 tasks.test {
@@ -172,7 +172,7 @@ tasks.test {
 
 // JaCoCo — test coverage reporting
 jacoco {
-    toolVersion = "0.8.15"
+    toolVersion = "0.8.16"
 }
 
 tasks.named<JacocoReport>("jacocoTestReport") {

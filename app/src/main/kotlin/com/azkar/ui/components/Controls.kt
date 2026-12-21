@@ -554,15 +554,18 @@ fun Modifier.pressFeedback(
                     if (scale != 1f) scaleAnim.animateTo(scale, pressSpec)
                     tintAnim.animateTo(PRESSED_TINT, AzkarMotion.instant())
                 }
+
                 is PressInteraction.Release -> {
                     if (scale != 1f) scaleAnim.animateTo(1f, pressSpec)
                     tintAnim.animateTo(1f, AzkarMotion.instant())
                 }
+
                 is PressInteraction.Cancel -> {
                     if (scale != 1f) scaleAnim.animateTo(1f, pressSpec)
                     tintAnim.animateTo(1f, AzkarMotion.instant())
                 }
-                else -> Unit
+
+                else -> {}
             }
         }
     }
@@ -665,8 +668,10 @@ fun CircleIconButton(
             .drawBehind {
                 val radius = size.minDimension / 2f
                 when {
-                    background != null ->
+                    background != null -> {
                         if (background.alpha > 0f) drawCircle(background, radius = radius)
+                    }
+
                     else -> {
                         val alpha = fillAlpha.value
                         if (alpha > 0.001f) drawCircle(fillColor, radius = radius, alpha = alpha)

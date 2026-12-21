@@ -74,12 +74,15 @@ class StartupRegistration internal constructor(
                                 ) { "The migrated login registration is not enabled." }
                             }
                         }
-                        AutoLaunchState.UNSUPPORTED ->
+
+                        AutoLaunchState.UNSUPPORTED -> {
                             error(
                                 "The native login manager is unavailable; keeping the old registration.",
                             )
+                        }
+
                         // A system-level user or policy decision takes precedence over the old preference.
-                        else -> Unit
+                        else -> {}
                     }
                     removeLegacyRegistrations()
                 }
@@ -122,15 +125,24 @@ internal class StartupRegistrationException(
 /** Only used to retire registrations written by earlier Azkar versions. */
 private fun legacyRegistrationPaths(): List<Path> =
     when (DesktopPlatform.current) {
-        DesktopPlatform.WINDOWS ->
+        DesktopPlatform.WINDOWS -> {
             listOfNotNull(System.getenv("APPDATA"), System.getenv("USER_APPDATA"))
                 .filter(String::isNotBlank)
                 .distinct()
                 .map { Path.of(it, "Microsoft/Windows/Start Menu/Programs/Startup/Azkar.cmd") }
-        DesktopPlatform.MACOS ->
+        }
+
+        DesktopPlatform.MACOS -> {
             listOf(
                 Path.of(System.getProperty("user.home"), "Library/LaunchAgents/com.azkar.app.plist"),
             )
-        DesktopPlatform.LINUX -> listOf(Path.of(System.getProperty("user.home"), ".config/autostart/azkar.desktop"))
-        DesktopPlatform.UNKNOWN -> emptyList()
+        }
+
+        DesktopPlatform.LINUX -> {
+            listOf(Path.of(System.getProperty("user.home"), ".config/autostart/azkar.desktop"))
+        }
+
+        DesktopPlatform.UNKNOWN -> {
+            emptyList()
+        }
     }
