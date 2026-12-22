@@ -2,6 +2,7 @@ package com.azkar.ui.notifications.presentation
 
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -27,6 +28,38 @@ import java.util.concurrent.atomic.AtomicReference
 // TestBalloon generates the test entry point, but the IDE does not see that usage.
 @Suppress("unused")
 val CountdownRecompositionSuite by testSuite("Notification countdown recomposition") {
+    test("the last dismissal stops sampling without exit frames and a new card restarts it") {
+        runRecompositionTrackingUiTest {
+            mainClock.autoAdvance = false
+            val samples = AtomicInteger()
+            val remaining = AtomicReference<Float?>(0.5f)
+            var id by mutableIntStateOf(1)
+            setTrackedContent {
+                AzkarTheme(darkTheme = false, uiLocale = ENGLISH) {
+                    key(id) {
+                        CountdownRule(remaining = {
+                            samples.incrementAndGet()
+                            remaining.get()
+                        })
+                    }
+                }
+            }
+            mainClock.advanceTimeBy(100)
+            runOnIdle { remaining.set(null) }
+            mainClock.advanceTimeBy(100)
+            val stopped = runOnIdle { samples.get() }
+            assertThat(stopped).isPositive()
+            mainClock.advanceTimeBy(500)
+            runOnIdle {
+                assertThat(samples.get()).isEqualTo(stopped)
+                remaining.set(1f)
+                id++
+            }
+            mainClock.advanceTimeBy(100)
+            runOnIdle { assertThat(samples.get()).isGreaterThan(stopped) }
+        }
+    }
+
     test("sampling a draining countdown does not recompose the rule") {
         runRecompositionTrackingUiTest {
             mainClock.autoAdvance = false

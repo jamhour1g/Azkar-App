@@ -289,7 +289,11 @@ private fun NotificationStack(
                     // The card asks for its own remaining time rather than being handed a flow of
                     // every card's: a shared flow would invalidate the whole stack on every tick to
                     // animate one three-pixel strip.
-                    remaining = { presenter.remainingFraction(item.id) },
+                    remaining = {
+                        // A hidden window may never draw the exit transition or dispose this card.
+                        val active = presenter.notices.value.any { it.id == item.id }
+                        if (active) presenter.remainingFraction(item.id) else null
+                    },
                     // The star writes through the runtime rather than through the tree, because the
                     // overlay can be on screen with no tree behind it at all — the tray case.
                     onToggleFavorite = onToggleFavorite,

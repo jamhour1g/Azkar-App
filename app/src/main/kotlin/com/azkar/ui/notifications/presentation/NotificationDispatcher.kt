@@ -6,7 +6,6 @@ import com.azkar.ui.notifications.NotificationAction
 import com.azkar.ui.notifications.NotificationContent
 import com.azkar.ui.notifications.NotificationNotice
 import io.github.oshai.kotlinlogging.KotlinLogging
-import javafx.scene.media.MediaException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
@@ -120,8 +119,6 @@ class NotificationDispatcher(
         } catch (failure: IllegalArgumentException) {
             logAudioFailure(request, failure)
         } catch (failure: IllegalStateException) {
-            logAudioFailure(request, failure)
-        } catch (failure: MediaException) {
             logAudioFailure(request, failure)
         }
     }
