@@ -67,7 +67,8 @@ class NotificationDispatcher(
                 audioScope?.launch { playAudio(audio, preferences) }
             }
         }
-        overlay.present(notice)
+        val overlayId = overlay.present(notice)
+        logger.info { "Notification overlay action=${notice.action} accepted=${overlayId != null} id=$overlayId" }
     }
 
     private data class AudioRequest(

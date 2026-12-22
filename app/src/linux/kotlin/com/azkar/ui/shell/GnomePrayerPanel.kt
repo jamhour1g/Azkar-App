@@ -175,6 +175,7 @@ internal suspend fun publishGnomePrayerStatus(
                 try {
                     states.collect { content ->
                         item.publishLabel(bus, content.label)
+                        item.publishPause(bus, content.tray)
                         menu.publish(bus, content)
                     }
                 } finally {
@@ -189,7 +190,7 @@ internal suspend fun publishGnomePrayerStatus(
     Unit
 }
 
-private fun renderGnomeTrayPixmap(icon: ImageVector): GnomePrayerPixmap {
+private fun renderGnomeTrayPixmap(tray: ReminderTrayContent): GnomePrayerPixmap {
     val size = trayIconSize(DesktopPlatform.LINUX)
     val properties =
         trayIconRenderProperties(DesktopPlatform.LINUX).copy(
@@ -197,7 +198,10 @@ private fun renderGnomeTrayPixmap(icon: ImageVector): GnomePrayerPixmap {
             targetHeight = size.height * 2,
             jvmOwnsDownscaling = true,
         )
-    val png = ComposableIconUtils.renderComposableToPngBytes(properties) { TrayBrandIcon(icon) }
+    val png =
+        ComposableIconUtils.renderComposableToPngBytes(properties) {
+            TrayBrandIcon(tray.icon, tray.menu.remindersPaused)
+        }
     val image = png.inputStream().use(ImageIO::read)
     val pixels = image.getRGB(0, 0, image.width, image.height, null, 0, image.width)
     // StatusNotifierItem expects ARGB pixels in network byte order.
@@ -255,6 +259,10 @@ internal interface GnomePrayerIndicator : DBusInterface {
     @DBusBoundProperty
     fun getIconPixmap(): List<GnomePrayerPixmap>
 
+    class NewIcon(
+        path: String,
+    ) : DBusSignal(path)
+
     @DBusMemberName("Activate")
     fun activate(
         x: Int,
@@ -273,7 +281,10 @@ private class GnomePrayerItem(
 ) : GnomePrayerIndicator {
     @Volatile
     private var label = initial.label
-    private val iconPixmap = listOf(renderGnomeTrayPixmap(initial.tray.icon))
+    private var paused = initial.tray.menu.remindersPaused
+
+    @Volatile
+    private var iconPixmap = listOf(renderGnomeTrayPixmap(initial.tray))
     private val primaryAction = initial.tray.primaryAction
 
     override fun getObjectPath(): String = ITEM_PATH
@@ -294,6 +305,16 @@ private class GnomePrayerItem(
         x: Int,
         y: Int,
     ) = primaryAction()
+
+    fun publishPause(
+        bus: DBusConnection,
+        tray: ReminderTrayContent,
+    ) {
+        if (paused == tray.menu.remindersPaused) return
+        paused = tray.menu.remindersPaused
+        iconPixmap = listOf(renderGnomeTrayPixmap(tray))
+        bus.sendMessage(GnomePrayerIndicator.NewIcon(ITEM_PATH))
+    }
 
     fun publishLabel(
         bus: DBusConnection,

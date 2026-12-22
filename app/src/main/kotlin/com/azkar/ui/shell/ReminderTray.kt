@@ -1,6 +1,8 @@
 package com.azkar.ui.shell
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -31,6 +34,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -45,6 +49,9 @@ import com.azkar.generated.resources.trayMenuPause
 import com.azkar.generated.resources.trayMenuPauseIndefinitely
 import com.azkar.generated.resources.trayMenuQuit
 import com.azkar.generated.resources.trayMenuResume
+import com.azkar.generated.resources.trayMenuResumeHours
+import com.azkar.generated.resources.trayMenuResumeHoursMinutes
+import com.azkar.generated.resources.trayMenuResumeMinutes
 import com.azkar.generated.resources.trayMenuShowPanel
 import com.azkar.generated.resources.trayNextPrayerCountdown
 import com.azkar.generated.resources.trayPanelHiddenMessage
@@ -65,6 +72,7 @@ import dev.nucleusframework.composenativetray.menu.api.TrayMenuBuilder
 import dev.nucleusframework.composenativetray.tray.api.NativeTray
 import dev.nucleusframework.composenativetray.utils.IconRenderProperties
 import io.github.oshai.kotlinlogging.KotlinLogging
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import java.awt.GraphicsEnvironment
@@ -203,7 +211,8 @@ private fun rememberTrayContent(
     val displayLayout = if (prayerTrayLayoutAvailable) trayLayout else PrayerMenuLayout.COMPACT
     val readOnly = remember { {} }
     val openLabel = stringResource(Res.string.trayMenuOpen)
-    val paused = !queue.enabled || rememberQueuePauseUntil(queue) != null
+    val until = rememberQueuePauseUntil(queue)
+    val paused = !queue.enabled || until != null
     val quitLabel = stringResource(Res.string.trayMenuQuit)
     val menuIconRenderProperties = remember { trayMenuIconRenderProperties() }
     val currentMenuActions by rememberUpdatedState(menuActions)
@@ -227,7 +236,7 @@ private fun rememberTrayContent(
                     isEnabled = false,
                 ),
             openApp = TrayMenuEntry(openLabel, AzkarIcons.Home, actions.openApp),
-            reminders = reminderToggleEntry(paused, preferences),
+            reminders = reminderToggleEntry(paused, until, preferences),
             quit = TrayMenuEntry(quitLabel, ActionIcons.dismiss, actions.quit),
             iconRenderProperties = menuIconRenderProperties,
             remindersPaused = paused,
@@ -243,14 +252,47 @@ private fun rememberTrayContent(
     )
 }
 
+private const val MILLIS_PER_MINUTE = 60_000L
+
+internal fun remainingPauseMinutes(remainingMillis: Long): Int =
+    if (remainingMillis <= 0) 0 else ((remainingMillis - 1) / MILLIS_PER_MINUTE + 1).toInt()
+
+@Composable
+private fun resumeLabel(until: Instant?): String {
+    if (until == null) return stringResource(Res.string.trayMenuResume)
+    val deadline = until.toEpochMilli()
+    var minutes by remember(deadline) { mutableStateOf(remainingPauseMinutes(deadline - System.currentTimeMillis())) }
+    LaunchedEffect(deadline) {
+        while (true) {
+            val remaining = deadline - System.currentTimeMillis()
+            if (remaining <= 0) break
+            minutes = remainingPauseMinutes(remaining)
+            delay((remaining - 1) % MILLIS_PER_MINUTE + 1)
+        }
+    }
+    return timedResumeLabel(minutes)
+}
+
+@Composable
+internal fun timedResumeLabel(totalMinutes: Int): String {
+    val hours = totalMinutes / 60
+    val minutes = totalMinutes % 60
+    return when {
+        hours == 0 -> stringResource(Res.string.trayMenuResumeMinutes, minutes)
+        minutes == 0 -> stringResource(Res.string.trayMenuResumeHours, hours)
+        else -> stringResource(Res.string.trayMenuResumeHoursMinutes, hours, minutes)
+    }
+}
+
 @Composable
 private fun reminderToggleEntry(
     paused: Boolean,
+    until: Instant?,
     preferences: NotificationPreferencesRepository,
 ): TrayMenuEntry {
     val scope = rememberCoroutineScope()
     return TrayMenuEntry(
-        label = stringResource(if (paused) Res.string.trayMenuResume else Res.string.trayMenuPauseIndefinitely),
+        label = if (paused) resumeLabel(until) else stringResource(Res.string.trayMenuPauseIndefinitely),
         icon = if (paused) AzkarIcons.Bell else AzkarIcons.BellOff,
         onClick = {
             scope.launch {
@@ -377,8 +419,21 @@ private fun TrayMenuBuilder.addPrayerTrayMenuEntry(
 }
 
 @Composable
-internal fun TrayBrandIcon(icon: ImageVector) {
-    Image(imageVector = icon, contentDescription = null, modifier = Modifier.fillMaxSize())
+internal fun TrayBrandIcon(
+    icon: ImageVector,
+    paused: Boolean = false,
+) {
+    Box(Modifier.fillMaxSize()) {
+        Image(imageVector = icon, contentDescription = null, modifier = Modifier.fillMaxSize())
+        if (paused) {
+            Icon(
+                AzkarIcons.BellOff,
+                contentDescription = null,
+                modifier = Modifier.align(Alignment.BottomEnd).fillMaxSize(0.62f).background(Color.White, CircleShape),
+                tint = Color.Black,
+            )
+        }
+    }
 }
 
 @Composable
@@ -395,7 +450,7 @@ private fun PrayerTrayNativeRegistration(content: ReminderTrayContent) {
         val updateFailure =
             runCatching {
                 tray.updateComposable(
-                    iconContent = { TrayBrandIcon(content.icon) },
+                    iconContent = { TrayBrandIcon(content.icon, content.menu.remindersPaused) },
                     iconRenderProperties = iconRenderProperties,
                     tooltip = content.tooltip,
                     primaryAction = content.primaryAction,

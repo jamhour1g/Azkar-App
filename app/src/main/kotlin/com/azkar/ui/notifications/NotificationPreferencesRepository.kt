@@ -13,6 +13,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -89,8 +90,16 @@ class NotificationPreferencesRepository(
     /** Begins following the DataStore once; safe to call from both the process service and a screen. */
     fun observe(scope: CoroutineScope) {
         scope.launch {
+            // Prayer progress and other unrelated writes must never replace an in-flight pause.
+            settings.changes.distinctUntilChangedBy { it[QUEUE_KEY] }.collect {
+                mutex.withLock {
+                    // A newer queue write may have completed while the collector waited for the lock.
+                    _queue.value = json.decodePreference(settings.read(QUEUE_KEY), ReminderQueueConfig())
+                }
+            }
+        }
+        scope.launch {
             settings.changes.collect { stored ->
-                _queue.value = json.decodePreference(stored[QUEUE_KEY], ReminderQueueConfig())
                 _queueProgress.value = json.decodePreference(stored[QUEUE_PROGRESS_KEY], ReminderQueueProgress())
                 _prayerLocation.value = json.decodePreference(stored[PRAYER_LOCATION_KEY], PrayerLocationSettings())
                 _desktopPrayerEnabled.value = stored[DESKTOP_PRAYER_KEY] ?: DEFAULT_DESKTOP_PRAYER_ENABLED
@@ -132,7 +141,13 @@ class NotificationPreferencesRepository(
 
     suspend fun updateQueue(transform: (ReminderQueueConfig) -> ReminderQueueConfig) =
         mutex.withLock {
-            val next = transform(_queue.value).validated()
+            val current = _queue.value
+            val next = transform(current).validated()
+            if (next.enabled != current.enabled || next.pausedUntilEpochMillis != current.pausedUntilEpochMillis) {
+                logger.info {
+                    "Reminder queue enabled=${next.enabled} pauseUntilEpochMillis=${next.pausedUntilEpochMillis}"
+                }
+            }
             _queue.value = next
             settings.edit { this[QUEUE_KEY] = json.encodeToString(next) }
         }
@@ -174,10 +189,15 @@ class NotificationPreferencesRepository(
         settings.edit { this[QUEUE_KEY] = json.encodeToString(next) }
     }
 
-    suspend fun saveQueueProgress(progress: ReminderQueueProgress) =
+    internal suspend fun commitQueueSlot(
+        expected: ReminderQueueConfig,
+        progress: ReminderQueueProgress,
+    ): Boolean =
         mutex.withLock {
+            if (_queue.value != expected) return@withLock false
             _queueProgress.value = progress
             settings.edit { this[QUEUE_PROGRESS_KEY] = json.encodeToString(progress) }
+            true
         }
 
     suspend fun savePrayerLocation(location: PrayerLocationSettings) =
