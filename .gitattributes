@@ -13,3 +13,6 @@
 # `cmd.exe` needs CRLF: a batch file with LF endings misbehaves.
 *.bat text eol=crlf
 *.cmd text eol=crlf
+
+# Collapse external skills managed by skills.sh in GitHub reviews.
+.agents/skills/** linguist-generated
