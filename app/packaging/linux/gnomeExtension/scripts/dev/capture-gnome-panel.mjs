@@ -85,10 +85,9 @@ async function capture(name, menu) {
 export default class PrayerPanelCapture extends PrayerPanel {
     // Override the app connection in the temporary copy used for capture.
     _connectApp() {
-        const property = new GLib.Variant('s', JSON.stringify(snapshot));
         this._proxy = {
             get_name_owner: () => 'preview',
-            get_cached_property: () => property,
+            get_cached_property: () => new GLib.Variant('s', JSON.stringify(snapshot)),
             call: () => {},
         };
         this._update();
@@ -107,6 +106,12 @@ export default class PrayerPanelCapture extends PrayerPanel {
         pause.setSubmenuShown(true);
         await settle();
         await capture('pause-options', this._actions);
+        delete snapshot.pauseMenu;
+        snapshot.remindersPaused = true;
+        snapshot.reminders = 'Resume reminders (7 hr 59 min)';
+        this._update();
+        await settle();
+        await capture('paused', this._actions);
         GLib.file_set_contents(`${output}/done`, '');
     }
 }
