@@ -37,6 +37,14 @@ val panelPlatform =
         else -> "noPanel"
     }
 
+// The aggregate Detekt task scans src as one module. Match Kotlin's single host binding
+// while retaining both panel implementations for cross-platform test analysis.
+tasks.named<dev.detekt.gradle.Detekt>("detekt") {
+    for (platform in listOf("linux", "windows", "noPanel") - panelPlatform) {
+        exclude("$platform/kotlin/**/PlatformPrayerPanel.kt")
+    }
+}
+
 kotlin {
     composeCompiler {
         includeSourceInformation = true
