@@ -66,6 +66,7 @@ import com.azkar.updates.UpdateStatus
 import dev.nucleusframework.updater.UpdateFile
 import dev.nucleusframework.updater.UpdateInfo
 import io.github.oshai.kotlinlogging.KotlinLogging
+import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -78,7 +79,7 @@ internal fun UpdateSettingsSection(manager: UpdateManager) {
     val channel by manager.channel.collectAsState()
     val latestChannelVersion by manager.latestChannelVersion.collectAsState()
     val status by manager.status.collectAsState()
-    val scope = rememberCoroutineScope()
+    val scope = rememberCoroutineScope { CoroutineName("UpdateSettingsSection") }
     val clipboard = LocalClipboard.current
     val uriHandler = LocalUriHandler.current
     SettingsSectionBlock(

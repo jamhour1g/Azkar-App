@@ -68,10 +68,12 @@ import com.azkar.ui.notifications.presentation.NotificationPublisher
 import com.azkar.ui.notifications.rememberQueuePauseUntil
 import com.azkar.ui.notifications.reminderPauseDurationLabel
 import com.azkar.ui.theme.AzkarVariantsPreview
+import com.azkar.util.runCatchingCancellable
 import dev.nucleusframework.composenativetray.menu.api.TrayMenuBuilder
 import dev.nucleusframework.composenativetray.tray.api.NativeTray
 import dev.nucleusframework.composenativetray.utils.IconRenderProperties
 import io.github.oshai.kotlinlogging.KotlinLogging
+import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -169,7 +171,7 @@ internal fun DesktopPrayerSurfaces(
         }
     // Hide applies to the selected surface. Selecting a different surface starts it visible.
     var panelHidden by remember(gnomeDisplay) { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
+    val scope = rememberCoroutineScope { CoroutineName("DesktopPrayerSurfaces") }
     val visibility =
         panelVisibilityAction(panelHidden) { hidden ->
             scope.launch {
@@ -290,7 +292,7 @@ private fun reminderToggleEntry(
     until: Instant?,
     preferences: NotificationPreferencesRepository,
 ): TrayMenuEntry {
-    val scope = rememberCoroutineScope()
+    val scope = rememberCoroutineScope { CoroutineName("reminderToggleEntry") }
     return TrayMenuEntry(
         label = if (paused) resumeLabel(until) else stringResource(Res.string.trayMenuPauseIndefinitely),
         icon = if (paused) AzkarIcons.Bell else AzkarIcons.BellOff,
@@ -306,7 +308,7 @@ private fun reminderToggleEntry(
 
 @Composable
 private fun reminderPauseMenu(preferences: NotificationPreferencesRepository): ReminderPauseMenu {
-    val scope = rememberCoroutineScope()
+    val scope = rememberCoroutineScope { CoroutineName("reminderPauseMenu") }
     val icon = AzkarIcons.BellOff
     return ReminderPauseMenu(
         label = stringResource(Res.string.trayMenuPause),
@@ -448,7 +450,7 @@ private fun PrayerTrayNativeRegistration(content: ReminderTrayContent) {
             logger.info { "Registering prayer tray icon" }
         }
         val updateFailure =
-            runCatching {
+            runCatchingCancellable {
                 tray.updateComposable(
                     iconContent = { TrayBrandIcon(content.icon, content.menu.remindersPaused) },
                     iconRenderProperties = iconRenderProperties,

@@ -19,11 +19,11 @@ import com.azkar.ui.notifications.DesktopPlatform
 import com.azkar.ui.notifications.GnomePrayerDisplay
 import com.azkar.ui.notifications.NotificationPreferencesRepository
 import com.azkar.ui.notifications.PrayerMenuLayout
+import com.azkar.util.runCatchingCancellable
 import dev.nucleusframework.composenativetray.utils.ComposableIconUtils
 import dev.nucleusframework.composenativetray.utils.IconRenderProperties
 import dev.nucleusframework.composenativetray.utils.isMenuBarInDarkMode
 import io.github.oshai.kotlinlogging.KotlinLogging
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -162,7 +162,7 @@ internal suspend fun publishGnomePrayerStatus(
     states: Flow<GnomePrayerContent>,
     ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) = withContext(ioDispatcher) {
-    runCatching {
+    runCatchingCancellable {
         val initial = states.first()
         // Closing this private connection withdraws the indicator without touching the fallback tray.
         DBusConnectionBuilder.forSessionBus().withShared(false).build().use { bus ->
@@ -184,7 +184,6 @@ internal suspend fun publishGnomePrayerStatus(
             }
         }
     }.onFailure { failure ->
-        if (failure is CancellationException) throw failure
         logger.warn(failure) { "Unable to publish the GNOME prayer indicator" }
     }
     Unit
@@ -222,12 +221,11 @@ private suspend fun DBusConnection.registerWithWatcher() {
     registrations.trySend(Unit)
     registrations.consumeEach {
         val result =
-            runCatching {
+            runCatchingCancellable {
                 val watcher = getRemoteObject(WATCHER_INTERFACE, WATCHER_PATH, GnomePrayerWatcher::class.java)
                 watcher.registerStatusNotifierItem(ITEM_PATH)
             }
         result.onFailure { failure ->
-            if (failure is CancellationException) throw failure
             logger.debug(failure) { "AppIndicator watcher is unavailable" }
         }
     }

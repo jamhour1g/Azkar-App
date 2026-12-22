@@ -19,6 +19,7 @@ import com.azkar.generated.resources.todayPrayerTimes
 import com.azkar.ui.notifications.ReminderPauseDuration
 import com.azkar.ui.theme.DarkAzkarColors
 import com.azkar.ui.theme.LightAzkarColors
+import com.azkar.util.runCatchingCancellable
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -248,7 +249,7 @@ private suspend fun watchShellPanel(
     val daemon = bus.getRemoteObject("org.freedesktop.DBus", "/org/freedesktop/DBus", DBus::class.java)
     changes.trySend(Unit)
     for (ignored in changes) {
-        val owner = runCatching { daemon.GetNameOwner(EXTENSION_BUS) }.getOrNull()
+        val owner = runCatchingCancellable { daemon.GetNameOwner(EXTENSION_BUS) }.getOrNull()
         if (service.extensionOwner != owner) {
             logger.info {
                 if (owner !=

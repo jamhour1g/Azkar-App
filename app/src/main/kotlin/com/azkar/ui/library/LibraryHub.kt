@@ -71,6 +71,7 @@ import com.azkar.ui.library.data.CollectionPresenter
 import com.azkar.ui.library.model.CollectionTile
 import com.azkar.ui.theme.AzkarTheme
 import com.azkar.ui.theme.AzkarWindowSize
+import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -243,7 +244,7 @@ private fun LabelChips(
     val labels = state.shelfLabels
     val locale = AzkarTheme.locale
     val scroll = rememberScrollState()
-    val scope = rememberCoroutineScope()
+    val scope = rememberCoroutineScope { CoroutineName("LabelChips") }
     // `maxValue` is only known after the row has been measured once, which is why the chevrons are
     // driven off it rather than off the number of labels: a row that fits needs no affordance at all,
     // and one that does not needs them whatever it holds.

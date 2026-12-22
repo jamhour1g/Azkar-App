@@ -10,6 +10,7 @@ import com.azkar.generated.resources.settingsPrayerTrayMenu
 import com.azkar.ui.components.AzkarToggleSwitch
 import com.azkar.ui.notifications.NotificationPreferencesRepository
 import com.azkar.ui.notifications.PrayerMenuSurface
+import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -21,7 +22,7 @@ internal fun PlatformPrayerPanelSetting(
     preferences: NotificationPreferencesRepository,
 ) {
     val enabled by preferences.desktopPrayerEnabled.collectAsState()
-    val scope = rememberCoroutineScope()
+    val scope = rememberCoroutineScope { CoroutineName("PlatformPrayerPanelSetting") }
     SettingsSectionBlock(
         title = stringResource(Res.string.settingsDesktopPrayerTaskbar),
         subtitle = stringResource(panel.settingHint),

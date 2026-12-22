@@ -1,5 +1,6 @@
 package com.azkar.ui.notifications
 
+import com.azkar.util.runCatchingCancellable
 import dev.nucleusframework.autolaunch.AutoLaunch
 import dev.nucleusframework.autolaunch.AutoLaunchConfig
 import dev.nucleusframework.autolaunch.AutoLaunchResult
@@ -31,14 +32,14 @@ class StartupRegistration internal constructor(
     suspend fun state(): Result<AutoLaunchState> =
         withContext(ioDispatcher) {
             mutex.withLock {
-                runCatching { if (packaged) readState() else AutoLaunchState.UNSUPPORTED }
+                runCatchingCancellable { if (packaged) readState() else AutoLaunchState.UNSUPPORTED }
             }
         }
 
     suspend fun setEnabled(enabled: Boolean): Result<AutoLaunchState> =
         withContext(ioDispatcher) {
             mutex.withLock {
-                runCatching {
+                runCatchingCancellable {
                     if (!packaged) throw StartupRegistrationException(AutoLaunchResult.UNSUPPORTED)
                     val result = changeEnabled(enabled)
                     if (result != AutoLaunchResult.OK && result != AutoLaunchResult.UNCHANGED) {
@@ -58,10 +59,10 @@ class StartupRegistration internal constructor(
     suspend fun migrateLegacyRegistration(wasEnabled: Boolean): Result<Unit> =
         withContext(ioDispatcher) {
             mutex.withLock {
-                runCatching {
-                    if (!packaged) return@runCatching
+                runCatchingCancellable {
+                    if (!packaged) return@runCatchingCancellable
                     val legacy = legacyPaths.filter(::isLegacyRegistration)
-                    if (legacy.isEmpty()) return@runCatching
+                    if (legacy.isEmpty()) return@runCatchingCancellable
                     when (readState()) {
                         AutoLaunchState.DISABLED -> {
                             if (wasEnabled && legacy.any(::isLegacyEnabled)) {
@@ -90,7 +91,7 @@ class StartupRegistration internal constructor(
         }
 
     suspend fun openSystemSettings(): Boolean =
-        withContext(ioDispatcher) { runCatching { AutoLaunch.openSystemSettings() }.getOrDefault(false) }
+        withContext(ioDispatcher) { runCatchingCancellable { AutoLaunch.openSystemSettings() }.getOrDefault(false) }
 
     private fun removeLegacyRegistrations() {
         legacyPaths.filter(::isLegacyRegistration).forEach(Files::deleteIfExists)

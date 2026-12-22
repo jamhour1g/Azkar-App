@@ -22,6 +22,7 @@ import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -143,7 +144,7 @@ class UpdateManager(
         executableType == ExecutableType.RPM && update.isDowngrade
 
     internal fun launchUpdateAction(action: suspend () -> Unit) {
-        scope.launch {
+        scope.launch(CoroutineName("UpdateAction")) {
             if (!userActionMutex.tryLock()) return@launch
             try {
                 action()
@@ -154,14 +155,14 @@ class UpdateManager(
     }
 
     internal fun requestChannel(target: UpdateChannel) {
-        scope.launch { userActionMutex.withLock { selectChannel(target) } }
+        scope.launch(CoroutineName("SelectUpdateChannel")) { userActionMutex.withLock { selectChannel(target) } }
     }
 
     val isRepositoryManaged: Boolean
         get() = executableType in setOf(ExecutableType.DEB, ExecutableType.RPM)
 
     init {
-        scope.launch {
+        scope.launch(CoroutineName("UpdatePreferencesObserver")) {
             try {
                 settings.read(preferenceKey)?.let(::parseChannel)?.let { _channel.value = it }
                 restoreInstallFailure()
@@ -181,7 +182,7 @@ class UpdateManager(
             if (canCheckAutomatically(_status.value)) {
                 logger.debug { "Checking for updates automatically" }
                 val target = _channel.value
-                scope.launch { refreshLatestChannelVersion(target) }
+                scope.launch(CoroutineName("LatestChannelVersion")) { refreshLatestChannelVersion(target) }
                 checkForUpdates(target, explicitChannelSwitch = false)
             }
         } finally {
@@ -234,7 +235,7 @@ class UpdateManager(
         _latestChannelVersion.value = null
         settings.edit { this[preferenceKey] = target.name }
         logger.info { "Update track changed to ${target.name.lowercase()}" }
-        scope.launch { refreshLatestChannelVersion(target) }
+        scope.launch(CoroutineName("LatestChannelVersion")) { refreshLatestChannelVersion(target) }
         checkForUpdates(target, explicitChannelSwitch = true)
     }
 

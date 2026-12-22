@@ -16,6 +16,7 @@ import com.azkar.ui.notifications.DesktopPlatform
 import com.azkar.ui.notifications.GnomePrayerDisplay
 import com.azkar.ui.notifications.NotificationPreferencesRepository
 import com.azkar.ui.notifications.PrayerMenuSurface
+import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -52,7 +53,7 @@ private fun GnomePrayerDisplaySetting(
     preferences: NotificationPreferencesRepository,
     display: GnomePrayerDisplay,
 ) {
-    val scope = rememberCoroutineScope()
+    val scope = rememberCoroutineScope { CoroutineName("GnomePrayerDisplaySetting") }
     SelectRow(
         label = stringResource(Res.string.settingsDesktopPrayer),
         hint = stringResource(panel.settingHint),

@@ -1,14 +1,13 @@
 package com.azkar
 
 import com.azkar.data.config.DatabaseManager
+import com.azkar.util.backgroundScope
 import io.github.oshai.kotlinlogging.KLogger
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
@@ -66,7 +65,7 @@ internal class DatabaseWarmUp(
         logger.error(failure) { "Database warm-up failed" }
     },
 ) : AutoCloseable {
-    private val scope = CoroutineScope(SupervisorJob() + dispatcher)
+    private val scope = backgroundScope("DatabaseWarmUp", dispatcher)
 
     private val warmedUp = AtomicBoolean(false)
 

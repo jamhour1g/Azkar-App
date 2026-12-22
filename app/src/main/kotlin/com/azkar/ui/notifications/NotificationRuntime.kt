@@ -14,9 +14,12 @@ import com.azkar.ui.notifications.presentation.NotificationPublisher
 import com.azkar.util.runCatchingCancellable
 import io.github.oshai.kotlinlogging.KLogger
 import io.github.oshai.kotlinlogging.KotlinLogging
+import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
@@ -145,7 +148,7 @@ class NotificationRuntime(
             preferences.observe(scope)
             val startedAt = clock()
             schedulerJob =
-                scope.launch {
+                scope.launch(CoroutineName("ReminderScheduler")) {
                     runCatchingCancellable { preferences.refresh() }
                         .onFailure { logger.error(it) { "Unable to load notification preferences" } }
                     runCatchingCancellable {
@@ -210,6 +213,7 @@ class NotificationRuntime(
             location = location,
             since = since.atZone(prayerZone).toLocalDateTime(),
         )
+        currentCoroutineContext().ensureActive()
         deliverQueueIfDue(now = instant.atZone(ZoneId.systemDefault()), config = preferences.queue.value, since = since)
     }
 
@@ -237,6 +241,7 @@ class NotificationRuntime(
                     progress.copy(
                         lastDeliveredLocalDates = progress.lastDeliveredLocalDates + (key.id to dateKey),
                     )
+                currentCoroutineContext().ensureActive()
                 preferences.savePrayerProgress(updated)
                 val content = buildPrayerContent(key, time, location)
                 publisher.publish(
@@ -323,6 +328,7 @@ class NotificationRuntime(
 
         logger.info { "Reminder due slot=$slot" }
         val snapshot = collections.fetchSnapshot()
+        currentCoroutineContext().ensureActive()
         val sources = resolveQueueSources(snapshot, config) ?: return
         val fingerprint = fingerprint(config, sources.availableIds)
         val cycle = ensureQueueCycle(progress, config, sources, fingerprint)
@@ -367,6 +373,7 @@ class NotificationRuntime(
                     content = content,
                 )
             val nextProgress = cycle.copy(nextIndex = cycle.nextIndex + 1, lastDeliveredSlot = slot.toString())
+            currentCoroutineContext().ensureActive()
             if (!preferences.commitQueueSlot(config, nextProgress)) {
                 logger.info { "Reminder skipped slot=$slot because queue settings changed" }
                 return@let false

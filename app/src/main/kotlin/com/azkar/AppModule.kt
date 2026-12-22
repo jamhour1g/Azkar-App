@@ -29,6 +29,7 @@ import com.azkar.ui.notifications.presentation.OverlayNotificationPresenter
 import com.azkar.ui.shell.ThemePreferenceStore
 import com.azkar.ui.shell.TypographyStore
 import com.azkar.updates.UpdateManager
+import com.azkar.util.backgroundScope
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.HttpTimeout
@@ -37,7 +38,6 @@ import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.serialization.json.Json
 import org.koin.core.qualifier.named
 import org.koin.dsl.bind
@@ -105,10 +105,10 @@ val appModule =
         // scheduler's tick loop and the overlay's expiry loops have to survive the window being
         // hidden, and a scope created inside the application composition would not.
         single<CoroutineScope>(named("notificationScope")) {
-            CoroutineScope(SupervisorJob() + notificationDispatcher())
+            backgroundScope("Notifications", notificationDispatcher())
         }
         single<CoroutineScope>(named("updateScope")) {
-            CoroutineScope(SupervisorJob() + notificationDispatcher())
+            backgroundScope("Updates", notificationDispatcher())
         }
         single { UpdateManager(get(), get(), get(named("updateScope"))) }
         single {

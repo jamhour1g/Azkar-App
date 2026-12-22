@@ -8,12 +8,13 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import com.azkar.util.backgroundScope
+import com.azkar.util.runCatchingCancellable
 import io.github.oshai.kotlinlogging.KLogger
 import io.github.oshai.kotlinlogging.KotlinLogging
-import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -58,7 +59,7 @@ class SettingsStore(
      * what tells it whether the write landed. A caller that needs to know the outcome awaits [edit].
      */
     fun write(block: MutablePreferences.() -> Unit) {
-        scope.launch { edit(block) }
+        scope.launch(CoroutineName("PersistSettings")) { edit(block) }
     }
 
     /**
@@ -98,11 +99,8 @@ class SettingsStore(
         var attempt = 0
         while (true) {
             val failure =
-                runCatching { dataStore.edit(block) }
+                runCatchingCancellable { dataStore.edit(block) }
                     .exceptionOrNull() ?: return
-            if (failure is CancellationException) {
-                throw failure
-            }
             if (failure is IOException && attempt < WRITE_ATTEMPTS - 1) {
                 attempt += 1
                 delay(WRITE_RETRY_MILLIS.milliseconds)
@@ -161,7 +159,7 @@ class SettingsStore(
          */
         fun create(
             file: Path = settingsFile(),
-            scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+            scope: CoroutineScope = backgroundScope("SettingsStore", Dispatchers.IO),
             logger: KLogger = defaultLogger,
         ): SettingsStore {
             createDirectory(file, logger)

@@ -60,6 +60,7 @@ import com.azkar.ui.shell.ShowToast
 import com.azkar.ui.theme.AzkarTheme
 import com.azkar.ui.theme.AzkarVariantsPreview
 import com.azkar.ui.theme.CardSize
+import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
@@ -98,7 +99,7 @@ fun CollectionsScreen(
     reminders: CollectionReminderState = CollectionReminderState.empty(),
     sortStore: CollectionSortStore? = null,
 ) {
-    val scope = rememberCoroutineScope()
+    val scope = rememberCoroutineScope { CoroutineName("CollectionsScreen") }
     val state =
         remember(catalogue, reminders, sortStore) {
             CollectionsState(
@@ -132,7 +133,7 @@ internal fun CollectionsScreenContent(
     modifier: Modifier = Modifier,
 ) {
     val activeLocale = AzkarTheme.locale
-    val scope = rememberCoroutineScope()
+    val scope = rememberCoroutineScope { CoroutineName("CollectionsScreenContent") }
     var editor by remember { mutableStateOf<CollectionEditorDraft?>(null) }
     var pendingDelete by remember { mutableStateOf<RemembranceCollection?>(null) }
 

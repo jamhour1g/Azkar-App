@@ -61,6 +61,7 @@ import com.azkar.ui.theme.AzkarVariantsPreview
 import com.azkar.ui.theme.LocalUiLocale
 import com.azkar.updates.UpdateManager
 import io.ktor.client.HttpClient
+import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -148,7 +149,7 @@ private fun SettingsScreenContent(
     val initialSection = requestedSection ?: initialGroup.sections.first()
     val sectionRequest = inputs.sectionRequest
     val listState = rememberLazyListState()
-    val scope = rememberCoroutineScope()
+    val scope = rememberCoroutineScope { CoroutineName("SettingsScreenContent") }
     var selectedSection by remember(initialSection, sectionRequest) { mutableStateOf(initialSection) }
     val selectedGroup = selectedSection.group
     val activeSection = activeSettingsSection(listState, selectedSection)
@@ -435,7 +436,7 @@ private fun rememberNotificationSettingsState(): NotificationSettingsState {
     val locationDetector = koinInject<LocationDetector>()
     val startupRegistration = koinInject<StartupRegistration>()
     val geocodingClient = koinInject<GeocodingClient>()
-    val scope = rememberCoroutineScope()
+    val scope = rememberCoroutineScope { CoroutineName("rememberNotificationSettingsState") }
     return remember(preferences, locationDetector, startupRegistration, geocodingClient) {
         NotificationSettingsState(
             scope = scope,
