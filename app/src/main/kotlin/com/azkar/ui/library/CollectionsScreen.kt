@@ -331,10 +331,11 @@ internal fun ShelfBody(
 ) {
     Box(modifier = modifier) {
         when {
-            state.loading && state.allCollections.isEmpty() ->
+            state.loading && state.allCollections.isEmpty() -> {
                 CollectionsLoadingState(modifier = Modifier.height(STATE_BOX_HEIGHT))
+            }
 
-            state.allCollections.isEmpty() && state.collectionQuery.isBlank() && !state.isSearchingRemembrances ->
+            state.allCollections.isEmpty() && state.collectionQuery.isBlank() && !state.isSearchingRemembrances -> {
                 CollectionsEmptyState(
                     title = EmptyShelfTitle,
                     hint = EmptyShelfHint,
@@ -347,8 +348,9 @@ internal fun ShelfBody(
                         )
                     },
                 )
+            }
 
-            else ->
+            else -> {
                 Column(verticalArrangement = Arrangement.spacedBy(SEARCH_RESULTS_GAP)) {
                     // The passage hits sit above the shelf rather than replacing it: the same word
                     // can name a collection and appear inside a passage, and a search that answered
@@ -367,6 +369,7 @@ internal fun ShelfBody(
                         CollectionShelf(state = state, callbacks = callbacks)
                     }
                 }
+            }
         }
     }
 }
@@ -448,7 +451,7 @@ private fun CollectionEditorHost(
         onConfirm = { name, description, tagNames, coverImagePath, translations ->
             onDismiss()
             when (draft.mode) {
-                CollectionEditorMode.CREATE ->
+                CollectionEditorMode.CREATE -> {
                     state.createCollection(
                         name = name,
                         description = description,
@@ -458,8 +461,9 @@ private fun CollectionEditorHost(
                         nameLocale = draft.nameLocale,
                         onCreated = {},
                     )
+                }
 
-                CollectionEditorMode.EDIT ->
+                CollectionEditorMode.EDIT -> {
                     state.editCollection(
                         id = draft.collectionId,
                         name = name,
@@ -470,13 +474,15 @@ private fun CollectionEditorHost(
                         nameLocale = draft.nameLocale,
                         tagLocale = activeLocale,
                     )
+                }
 
-                CollectionEditorMode.DUPLICATE ->
+                CollectionEditorMode.DUPLICATE -> {
                     state.duplicateCollection(
                         id = draft.collectionId,
                         newName = name,
                         nameLocale = draft.nameLocale,
                     )
+                }
             }
         },
     )

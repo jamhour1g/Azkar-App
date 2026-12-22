@@ -534,12 +534,16 @@ class DomainCollectionsGateway(
                     seedState.clearReminderPicksCollectionId()
                     false
                 }
+
                 shelf.members.isEmpty() -> {
                     collectionService.deleteById(recorded)
                     seedState.clearReminderPicksCollectionId()
                     false
                 }
-                else -> true
+
+                else -> {
+                    true
+                }
             }
         return if (survives) recorded else null
     }

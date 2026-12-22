@@ -23,9 +23,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.style.Style
-import androidx.compose.foundation.style.styleable
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -86,7 +85,6 @@ import com.azkar.ui.theme.AzkarMotion
 import com.azkar.ui.theme.AzkarTheme
 import com.azkar.ui.theme.CardSize
 import com.azkar.ui.theme.dialogEnter
-import com.azkar.ui.theme.inertStyleState
 import com.azkar.ui.theme.isRtlLayout
 
 // Shared building blocks that replace the CSS classes in `com/azkar/styles/global.css`.
@@ -150,15 +148,6 @@ fun AzkarCard(
  * wash behind the azkar card, the always-dark promotional band — and a `Color` cannot express any
  * of those. [CardDefaults.cardColors] resolves exactly one container colour, so M3's [Card] has
  * nowhere to put a second gradient stop and cannot be used here at all.
- *
- * This is also the one shared component that deliberately does *not* move to the Styles API, unlike
- * [BorderedStateBox] and [AzkarDialogSurface]. Those two have one chrome across every call site, so
- * there is a single [Style] to define. This one is a family: the hero uses a 20dp radius with no
- * elevation and no padding, the rail cards use 32dp with 12dp of padding, the azkar card 32dp with
- * 20dp. A shared style here would either flatten those into one silhouette or push a `Style` literal
- * into each of the eleven call sites, which is the migration the API is meant to remove. The shadow
- * has to trace the same outline as the fill, so the shape cannot be decided behind a modifier the
- * caller cannot see.
  *
  * The content scope is a [BoxScope] rather than the plain lambda [AzkarCard] uses, because every
  * painted card here needs a watermark or a photo pinned to an edge behind its text.
@@ -554,15 +543,18 @@ fun Modifier.pressFeedback(
                     if (scale != 1f) scaleAnim.animateTo(scale, pressSpec)
                     tintAnim.animateTo(PRESSED_TINT, AzkarMotion.instant())
                 }
+
                 is PressInteraction.Release -> {
                     if (scale != 1f) scaleAnim.animateTo(1f, pressSpec)
                     tintAnim.animateTo(1f, AzkarMotion.instant())
                 }
+
                 is PressInteraction.Cancel -> {
                     if (scale != 1f) scaleAnim.animateTo(1f, pressSpec)
                     tintAnim.animateTo(1f, AzkarMotion.instant())
                 }
-                else -> Unit
+
+                else -> {}
             }
         }
     }
@@ -665,8 +657,10 @@ fun CircleIconButton(
             .drawBehind {
                 val radius = size.minDimension / 2f
                 when {
-                    background != null ->
+                    background != null -> {
                         if (background.alpha > 0f) drawCircle(background, radius = radius)
+                    }
+
                     else -> {
                         val alpha = fillAlpha.value
                         if (alpha > 0.001f) drawCircle(fillColor, radius = radius, alpha = alpha)
@@ -1059,10 +1053,7 @@ fun AzkarOverflowMenu(
  * Material picks its outline width from a private constant, sized for a touch target on a phone, and
  * derives the stroke as the larger of the focused and unfocused values, so it draws 2dp in both
  * states and offers no public way to ask for less. [active] is therefore now a change of *colour*
- * over an unchanged width. The inner padding moved with it, from 10dp/6dp to Material's 16dp/8dp,
- * for the same reason: `contentPadding` is only a parameter on the state-based overload, and
- * switching to that would have meant rewriting every one of these fields around a `TextFieldState`
- * the app has no reason to own.
+ * over an unchanged width.
  */
 @Composable
 fun AzkarOutlinedField(
@@ -1124,12 +1115,17 @@ fun AzkarOutlinedField(
 ) {
     val colors = AzkarTheme.colors
     OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
+        state = rememberControlledField(value, onValueChange),
         modifier = modifier.heightIn(min = minHeight),
         enabled = enabled,
-        singleLine = singleLine,
-        maxLines = maxLines,
+        lineLimits =
+            if (singleLine) {
+                TextFieldLineLimits.SingleLine
+            } else {
+                TextFieldLineLimits.MultiLine(
+                    maxHeightInLines = maxLines,
+                )
+            },
         keyboardOptions = keyboardOptions ?: KeyboardOptions.Default,
         textStyle =
             TextStyle(
@@ -1244,32 +1240,13 @@ fun AzkarTabStrip(
     }
 }
 
-/**
- * Full-bleed container used by the empty/loading panes inside the browse stack.
- *
- * The first component in the app to go through the Styles API, and the clearest argument for it.
- * This one has no Material equivalent worth adopting — an empty-state pane is a rounded, bordered
- * box and nothing more, and `Card` would have brought a hover elevation with it — so what it needs
- * is a way to say "this is the shape, this is the padding" once, somewhere the theme owns it,
- * rather than as four parameters that every call site has to remember.
- *
- * [style] merges over the app's own, so a caller can override the chrome without restating the
- * rest, and passing [Style] leaves the component exactly as it was.
- */
+/** Container for empty and loading states in the library. */
 @Composable
 fun BorderedStateBox(
     modifier: Modifier = Modifier,
-    style: Style = Style,
     content: @Composable () -> Unit,
 ) {
-    Box(
-        modifier =
-            modifier.styleable(
-                inertStyleState(),
-                AzkarTheme.styles.borderedStateBox,
-                style,
-            ),
-    ) {
+    Box(modifier.then(AzkarTheme.styles.borderedStateBox)) {
         content()
     }
 }
@@ -1290,15 +1267,6 @@ fun IconTint(
  * border over the same scrim, and the one thing they must agree on is the padding inside it — a dialog
  * whose content sits 4dp further in than its neighbours reads as a mistake rather than a choice.
  *
- * The inner scope is a plain [androidx.compose.foundation.layout.ColumnScope] lambda, so a caller
- * lays its own rows out and nothing here
- * decides how many of them there are.
- *
- * Its chrome is a [Style] rather than a run of modifiers for the same reason as [BorderedStateBox]:
- * twelve call sites draw this exact pane, and the one thing they must all agree on is the padding
- * inside it — a dialog whose content sits 4dp further in than its neighbours reads as a mistake
- * rather than a choice. Spelling the padding out in twelve places is how that agreement gets lost.
- *
  * One place to put the entrance, rather than one per dialog: twelve call sites all open the same pane,
  * and the window's own platform fade already covers the scrim arriving, which leaves the pane itself
  * as the only part that had nothing to say about having been summoned. There is deliberately no exit —
@@ -1309,18 +1277,10 @@ fun IconTint(
 @Composable
 fun AzkarDialogSurface(
     modifier: Modifier = Modifier,
-    style: Style = Style,
     content: @Composable () -> Unit,
 ) {
     AnimatedVisibility(visible = true, enter = dialogEnter(), modifier = modifier) {
-        Box(
-            modifier =
-                Modifier.styleable(
-                    inertStyleState(),
-                    AzkarTheme.styles.dialogSurface,
-                    style,
-                ),
-        ) {
+        Box(AzkarTheme.styles.dialogSurface) {
             content()
         }
     }

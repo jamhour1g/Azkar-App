@@ -65,8 +65,11 @@ import com.azkar.updates.UpdateManager
 import com.azkar.updates.UpdateStatus
 import dev.nucleusframework.updater.UpdateFile
 import dev.nucleusframework.updater.UpdateInfo
+import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+
+private val logger = KotlinLogging.logger {}
 
 private const val LINUX_REPOSITORY_GUIDE_URL = "https://github.com/jamhour1g/Azkar-App#start-with-azkar"
 
@@ -102,7 +105,9 @@ internal fun UpdateSettingsSection(manager: UpdateManager) {
                     }
                 },
                 onOpenLinuxRepositoryGuide = {
-                    runCatching { uriHandler.openUri(LINUX_REPOSITORY_GUIDE_URL) }
+                    runCatching { uriHandler.openUri(LINUX_REPOSITORY_GUIDE_URL) }.onFailure { failure ->
+                        logger.warn(failure) { "Could not open Linux repository guide" }
+                    }
                 },
                 onAction = { performUpdateAction(manager, scope, clipboard) },
             )
@@ -117,16 +122,24 @@ private fun performUpdateAction(
 ) {
     manager.launchUpdateAction {
         when (val current = manager.status.value) {
-            UpdateStatus.Idle, UpdateStatus.Current, is UpdateStatus.Failed -> manager.checkManually()
-            is UpdateStatus.Available ->
+            UpdateStatus.Idle, UpdateStatus.Current, is UpdateStatus.Failed -> {
+                manager.checkManually()
+            }
+
+            is UpdateStatus.Available -> {
                 if (manager.requiresPackageManager(current)) {
                     val commands = manager.packageManagerCommands(manager.channel.value, current.info.version, true)
                     scope.launch { clipboard.setPlainText(commands) }
                 } else {
                     manager.download(current.info)
                 }
-            is UpdateStatus.ReadyToInstall -> manager.installAndRestart(current.file)
-            UpdateStatus.Checking, UpdateStatus.Installing, is UpdateStatus.Downloading -> Unit
+            }
+
+            is UpdateStatus.ReadyToInstall -> {
+                manager.installAndRestart(current.file)
+            }
+
+            UpdateStatus.Checking, UpdateStatus.Installing, is UpdateStatus.Downloading -> {}
         }
     }
 }
@@ -284,42 +297,61 @@ private fun UpdateStatus.canTriggerUpdateAction() =
 @Composable
 private fun updateButtonLabel(status: UpdateStatus): String =
     when (status) {
-        UpdateStatus.Idle, UpdateStatus.Current, is UpdateStatus.Failed ->
+        UpdateStatus.Idle, UpdateStatus.Current, is UpdateStatus.Failed -> {
             stringResource(
                 Res.string.settingsUpdateCheck,
             )
-        UpdateStatus.Checking -> stringResource(Res.string.settingsUpdateChecking)
-        is UpdateStatus.Available ->
+        }
+
+        UpdateStatus.Checking -> {
+            stringResource(Res.string.settingsUpdateChecking)
+        }
+
+        is UpdateStatus.Available -> {
             stringResource(
                 Res.string.settingsUpdateDownload,
             )
-        is UpdateStatus.Downloading ->
+        }
+
+        is UpdateStatus.Downloading -> {
             stringResource(
                 Res.string.settingsUpdateDownloading,
                 status.version,
                 status.percent.toInt(),
             )
-        is UpdateStatus.ReadyToInstall -> stringResource(Res.string.settingsUpdateInstall)
-        UpdateStatus.Installing -> stringResource(Res.string.settingsUpdateInstalling)
+        }
+
+        is UpdateStatus.ReadyToInstall -> {
+            stringResource(Res.string.settingsUpdateInstall)
+        }
+
+        UpdateStatus.Installing -> {
+            stringResource(Res.string.settingsUpdateInstalling)
+        }
     }
 
 @Composable
 private fun UpdateActionIndicator(status: UpdateStatus) {
     when (status) {
-        UpdateStatus.Checking, UpdateStatus.Installing ->
+        UpdateStatus.Checking, UpdateStatus.Installing -> {
             CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
-        is UpdateStatus.Downloading ->
+        }
+
+        is UpdateStatus.Downloading -> {
             CircularProgressIndicator(
                 progress = { (status.percent / 100).toFloat().coerceIn(0f, 1f) },
                 modifier = Modifier.size(24.dp),
                 strokeWidth = 2.dp,
             )
-        else ->
+        }
+
+        else -> {
             Icon(
                 imageVector = updateActionIcon(status),
                 contentDescription = null,
                 modifier = Modifier.size(22.dp),
             )
+        }
     }
 }
 

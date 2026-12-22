@@ -104,8 +104,11 @@ enum class CollectionScope {
     fun accepts(kind: CollectionKind): Boolean =
         when (this) {
             ALL -> true
+
             OFFICIAL -> kind == CollectionKind.OFFICIAL
+
             CUSTOM -> kind == CollectionKind.CUSTOM
+
             // Pinning, starring, progress and being reminded are all properties a collection carries
             // whatever kind it is, so there is nothing for a kind predicate to say about any of them.
             // The filter answers them.

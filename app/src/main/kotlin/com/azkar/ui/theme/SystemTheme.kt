@@ -51,9 +51,13 @@ fun readSystemTheme(): SystemTheme = freedesktopSystemTheme()
 fun rememberSystemTheme(): SystemTheme {
     val os = System.getProperty("os.name").orEmpty().lowercase()
     return when {
-        os.startsWith("windows") || os.contains("mac") || os.contains("darwin") ->
+        os.startsWith("windows") || os.contains("mac") || os.contains("darwin") -> {
             if (isSystemInDarkTheme()) SystemTheme.DARK else SystemTheme.LIGHT
-        else -> remember { readSystemTheme() }
+        }
+
+        else -> {
+            remember { readSystemTheme() }
+        }
     }
 }
 

@@ -92,13 +92,17 @@ internal object AzkarClockParse {
         // finished, and committing the other would rewrite the field out from under the colon.
         val minute =
             when {
-                parts.size == 1 -> 0
-                else ->
+                parts.size == 1 -> {
+                    0
+                }
+
+                else -> {
                     parts
                         .getOrNull(1)
                         ?.trim()
                         ?.takeIf { it.isNotEmpty() }
                         ?.toIntOrNull()
+                }
             }
         val resolved =
             parts
@@ -126,12 +130,18 @@ internal object AzkarClockParse {
     ): Int? =
         when {
             hour == null || minute == null -> null
+
             hour !in 0 until HOURS_IN_DAY || minute !in 0 until MINUTES_IN_HOUR -> null
+
             // A meridiem only makes sense on an hour a twelve-hour clock could have shown.
             isPm != null && hour > NOON_HOUR -> null
+
             isPm == null && hour == NOON_HOUR -> null
+
             isPm == true -> (hour % HOURS_IN_HALF_DAY) + HOURS_IN_HALF_DAY
+
             isPm == false -> hour % HOURS_IN_HALF_DAY
+
             else -> hour
         }
 

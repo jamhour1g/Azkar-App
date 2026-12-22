@@ -51,18 +51,6 @@ object AzkarTheme {
         @Composable @ReadOnlyComposable
         get() = LocalUiLocale.current
 
-    /**
-     * The styleable properties of the components Material does not ship.
-     *
-     * A static reference rather than a `CompositionLocal`: the styles are a catalogue, not a value
-     * that changes with the theme, and every entry reads the tokens it needs off the `StyleScope` at
-     * apply time (see the `colors`/`typography`/`shapes` extensions in `ComponentStyles.kt`). Putting
-     * them behind a local would add a read on every styled element to carry something that is the
-     * same object in every theme.
-     *
-     * [AzkarTheme.colors] is what a *screen* reaches for. This is what a component that is still
-     * hand-drawn reaches for instead of hard-coding a `background`, a shape or a `minHeight`.
-     */
     val styles: ComponentStyles
         get() = ComponentStyles
 }

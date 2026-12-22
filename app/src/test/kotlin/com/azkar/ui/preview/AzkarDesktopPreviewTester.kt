@@ -8,16 +8,14 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.InternalComposeUiApi
-import androidx.compose.ui.LocalSystemTheme
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.SystemTheme
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.onNodeWithTag
 import com.azkar.testing.assertNoAzkarRecompositions
 import com.azkar.testing.assertTrackedRecompositions
 import com.azkar.testing.withDesktopDejavu
 import com.azkar.ui.theme.AZKAR_PREVIEW_CAPTURE_TAG
+import com.azkar.ui.theme.LocalPreviewDarkTheme
 import com.azkar.withLosslessWebp
 import com.github.takahirom.roborazzi.DefaultDesktopComposePreviewTester
 import com.github.takahirom.roborazzi.DesktopComposePreviewTester
@@ -27,7 +25,7 @@ import dejavu.resetRecompositionCounts
 import dejavu.setTrackedContent
 import io.github.takahirom.roborazzi.captureRoboImage
 
-@OptIn(com.github.takahirom.roborazzi.ExperimentalRoborazziApi::class, InternalComposeUiApi::class)
+@OptIn(com.github.takahirom.roborazzi.ExperimentalRoborazziApi::class)
 private val screenshotTester =
     DefaultDesktopComposePreviewTester(
         capturer =
@@ -35,7 +33,7 @@ private val screenshotTester =
                 setContent {
                     // Roborazzi supplies dark mode, but leaves explicit day mode to the host theme.
                     if (parameter.preview.previewInfo.uiMode and 0x30 == 0x10) {
-                        CompositionLocalProvider(LocalSystemTheme provides SystemTheme.Light) { parameter.content() }
+                        CompositionLocalProvider(LocalPreviewDarkTheme provides false) { parameter.content() }
                     } else {
                         parameter.content()
                     }
@@ -48,7 +46,6 @@ private val screenshotTester =
 
 @OptIn(
     com.github.takahirom.roborazzi.ExperimentalRoborazziApi::class,
-    InternalComposeUiApi::class,
 )
 private val recompositionTester =
     DefaultDesktopComposePreviewTester(
@@ -59,7 +56,7 @@ private val recompositionTester =
                     Box(Modifier.fillMaxSize()) {
                         if (parameter.preview.previewInfo.uiMode and 0x30 == 0x10) {
                             CompositionLocalProvider(
-                                LocalSystemTheme provides SystemTheme.Light,
+                                LocalPreviewDarkTheme provides false,
                             ) { parameter.content() }
                         } else {
                             parameter.content()

@@ -184,18 +184,22 @@ fun NotificationCard(
                 verticalArrangement = Arrangement.spacedBy(CARD_BLOCK_GAP),
             ) {
                 when (val content = item.content) {
-                    is NotificationContent.Remembrance ->
+                    is NotificationContent.Remembrance -> {
                         RemembranceBody(
                             content = content,
                             favorite = { FavoriteControlSlot(item, onToggleFavorite, favoriteScope) },
                             onDismiss = onDismiss,
                             fillsSlot = fillsSlot,
                         )
+                    }
 
-                    is NotificationContent.Prayer ->
+                    is NotificationContent.Prayer -> {
                         PrayerBody(content = content, onDismiss = onDismiss, fillsSlot = fillsSlot)
+                    }
 
-                    null -> PlainBody(item = item, onDismiss = onDismiss, fillsSlot = fillsSlot)
+                    null -> {
+                        PlainBody(item = item, onDismiss = onDismiss, fillsSlot = fillsSlot)
+                    }
                 }
             }
         }

@@ -1,5 +1,7 @@
 package com.azkar.ui.notifications
 
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
 import com.azkar.settings.SettingsStore
 import com.azkar.settings.withInMemorySettings
 import com.azkar.ui.home.PrayerKey
@@ -7,6 +9,8 @@ import com.azkar.ui.notifications.presentation.NotificationPresentationSettings
 import com.azkar.ui.notifications.presentation.OverlayPlacement
 import de.infix.testBalloon.framework.core.testSuite
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import org.assertj.core.api.Assertions.assertThat
 import java.io.IOException
@@ -33,6 +37,35 @@ import java.time.Instant
  */
 @Suppress("unused")
 val NotificationPreferencesRepositorySuite by testSuite("The notification preferences") {
+    test("a delayed startup snapshot cannot undo an early resume") {
+        withInMemorySettings { scope, _, dataStore ->
+            val releaseSnapshot = CompletableDeferred<Unit>()
+            val delayedStore =
+                object : DataStore<Preferences> {
+                    override val data = dataStore.data.onEach { releaseSnapshot.await() }
+
+                    override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences =
+                        dataStore.updateData(transform)
+                }
+            val preferences =
+                NotificationPreferencesRepository(SettingsStore(delayedStore, scope)) {
+                    "/notification.mp3" to "/prayer.mp3"
+                }
+            val start = Instant.parse("2026-01-15T11:45:00Z")
+            val resume = Instant.parse("2026-01-15T12:02:00Z")
+            preferences.updateQueue { it.pausedFor(ReminderPauseDuration.EIGHT_HOURS, start) }
+
+            // The fixture's unconfined scope runs each job up to its first suspension.
+            val refresh = scope.async { preferences.refresh() }
+            val update = scope.async { preferences.updateQueue { it.resumedAt(resume) } }
+            releaseSnapshot.complete(Unit)
+            refresh.await()
+            update.await()
+
+            assertThat(preferences.queue.value.pausedUntilEpochMillis).isEqualTo(resume.toEpochMilli())
+        }
+    }
+
     test("a timed reminder pause survives restart with the selected deadline") {
         withInMemorySettings { scope, store, dataStore ->
             val preferences = NotificationPreferencesRepository(store)

@@ -200,9 +200,13 @@ object QueueSchedule {
         val unique = itemIds.distinct()
         if (unique.isEmpty()) return emptyList()
         return when (mode) {
-            QueueMode.MANUAL -> unique
+            QueueMode.MANUAL -> {
+                unique
+            }
 
-            QueueMode.RANDOM -> unique.shuffled(random)
+            QueueMode.RANDOM -> {
+                unique.shuffled(random)
+            }
 
             QueueMode.WEIGHTED -> {
                 val included = unique.filter { random.nextInt(100) >= dropChance(it).coerceIn(0, 100) }

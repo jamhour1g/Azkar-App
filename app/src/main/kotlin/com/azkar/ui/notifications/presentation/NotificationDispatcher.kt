@@ -83,7 +83,7 @@ class NotificationDispatcher(
         preferences: AudioPreferences?,
     ): AudioRequest =
         when (content) {
-            is NotificationContent.Prayer ->
+            is NotificationContent.Prayer -> {
                 AudioRequest(
                     label = "prayer ${content.prayerKey?.id ?: "unknown"}",
                     path = preferences?.prayerFile.orEmpty(),
@@ -94,7 +94,9 @@ class NotificationDispatcher(
                     },
                     play = { player, path, volume -> player.playPrayer(path, volume) },
                 )
-            is NotificationContent.Remembrance ->
+            }
+
+            is NotificationContent.Remembrance -> {
                 AudioRequest(
                     label = "remembrance notification",
                     path = preferences?.notificationFile.orEmpty(),
@@ -102,6 +104,7 @@ class NotificationDispatcher(
                     enabled = { it?.notificationsEnabled == true },
                     play = { player, path, volume -> player.playNotification(path, volume) },
                 )
+            }
         }
 
     private suspend fun playAudio(

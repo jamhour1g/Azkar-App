@@ -156,8 +156,14 @@ class ExposedRecitationRepository(
                 it[RecitationProgressTable.lastRecitedAt] = timestamp
             }
         return when {
-            updated > 0 -> true
-            delta < 0 -> false
+            updated > 0 -> {
+                true
+            }
+
+            delta < 0 -> {
+                false
+            }
+
             else -> {
                 RecitationProgressEntity.new(recitationProgressId(collectionId, remembranceId)) {
                     repeatCount = delta

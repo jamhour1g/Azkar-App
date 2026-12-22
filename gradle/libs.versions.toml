@@ -1,22 +1,20 @@
 [versions]
-# The JUnit Platform version is dictated by testBalloon: its `testBalloon-framework-core`
-# artifact pulls in `junit-platform-engine` at exactly this version, and the launcher has to
-# match the engine it drives.
-org-junit-junit-platform = "1.13.4"
+# Keep the launcher, its transitive platform engine and the preview scanner Vintage engine aligned.
+org-junit-junit-platform = "6.1.3"
 # testBalloon ships two artifacts that must always move together: the Gradle plugin
 # (`de-infix.testBalloon`), which installs a Kotlin compiler plugin, and the runtime library
 # (`testBalloon-framework-core`). Neither works alone.
-de-infix-test-balloon = "1.2.0"
-org-jetbrains-exposed = "1.6.1"
+de-infix-test-balloon = "1.2.1"
+org-jetbrains-exposed = "1.6.2"
 org-slf4j = "2.0.20"
-ch-qos-logback = "1.6.8"
+ch-qos-logback = "1.6.10"
 # kotlin-logging is the Kotlin-facing facade over the SLF4J API; logback stays the runtime
 # backend, so `logback.xml` keeps working untouched.
 io-github-oshai-kotlin-logging = "8.0.7"
-jetbrains-kotlin = "2.4.21"
+jetbrains-kotlin = "2.5.0"
 jetbrains-compose = "1.14.0-alpha01"
 dejavu = "0.5.1"
-roborazzi = "1.79.0"
+roborazzi = "1.82.0"
 webp-imageio = "0.3.3"
 compose-hot-reload = "1.3.0"
 jetbrains-coroutines = "1.11.0"
@@ -24,7 +22,7 @@ jetbrains-coroutines = "1.11.0"
 # document, and hand-rolling a JSON parser is not a thing worth doing: escaping, unicode
 # and malformed input are all places to get it wrong.
 jetbrains-serialization = "1.13.0"
-ktor = "3.6.1"
+ktor = "3.6.3"
 # Desktop system tray. `composenativetray` draws the tray icon and the native context menu from
 # Compose and hands them to the real OS mechanism per platform -- `NSStatusItem` on macOS,
 # `Shell_NotifyIcon` on Windows, `StatusNotifierItem` over D-Bus on Linux -- which is what the JDK
@@ -36,34 +34,21 @@ ktor = "3.6.1"
 compose-native-tray = "2.1.7"
 dbus-java = "5.2.2"
 # AutoLaunch is independent of the tray and packaging plugins.
-nucleus-autolaunch = "3.0.8"
-nucleus = "3.0.8"
+nucleus-autolaunch = "3.0.9"
+nucleus = "3.0.9"
 # detekt is the Kotlin/Compose static-analysis gate; it replaces SpotBugs.
-detekt = "2.0.0-alpha.5"
+detekt = "2.0.0-alpha.8"
 # Keep the formatting rules stable across Spotless plugin releases.
-ktlint = "1.5.0"
+ktlint = "1.8.0"
 # Compose Multiplatform versions its Material 3 / extended-icons artifacts independently
 # of the `org.jetbrains.compose` plugin, so they are pinned here explicitly.
-#
-# This is an alpha, and that is not a preference. Material 3 Expressive has never had a stable
-# release: in 1.9.0 (the last stable, and the version the 1.12.1 plugin resolves by default) the
-# entire Expressive surface -- `MaterialExpressiveTheme`, `MotionScheme`, `MaterialTheme.motionScheme`
-# -- is declared `internal`, and `LoadingIndicator` / `WavyProgressIndicator` / `ButtonGroup` /
-# `SplitButton` are not in the artifact at all. So there is no stable version this app could pin
-# and still use the API it wants. 1.13.0-alpha02 is the newest release that carries all of it.
-#
-# The cost is version skew against the `org.jetbrains.compose` plugin, which stays at 1.12.1:
-# material3 is now four alpha ahead of the plugin's own view of it. That is tolerated because
-# material3's public API is additive across these versions and nothing else in the plugin pulls a
-# competing material3 in. Revisit on every CMP upgrade, and drop the pin back to the plugin's
-# default once Expressive ships stable.
-jetbrains-material3 = "1.13.0-alpha02"
+jetbrains-material3 = "1.14.0-alpha01"
 jetbrains-material-icons-extended = "1.7.3"
 # Navigation 3. The runtime lives under the AndroidX name and is published only to Google's
 # Maven, which is why `app/build.gradle.kts` scopes a `google()` repository to `androidx.*`.
-androidx-navigation3 = "1.2.0"
+androidx-navigation3 = "1.2.2"
 # `NavDisplay` has no AndroidX desktop artifact, so the UI half comes from JetBrains' Compose
-# Multiplatform port instead. The two releases move in lockstep and this one resolves its own
+# Multiplatform port instead. It resolves its own
 # Compose dependencies upwards to whatever the app already pins.
 org-jetbrains-androidx-navigation3 = "1.2.0"
 # Koin is the app's dependency-injection container. `koin-core` holds the DSL and the
@@ -75,7 +60,7 @@ insert-koin = "4.2.2"
 # `coil-network-*` fetcher modules are deliberately absent because nothing in this app loads an
 # image over a socket. A cover comes off the user's disk and goes into the app's own directory,
 # and a fetcher that can only reach an `http` URL would be a dependency with no user.
-coil = "3.6.3"
+coil = "3.7.0"
 # FileKit is the file picker, and it is here for the same reason Coil is: the JDK has no
 # binding to the GTK file chooser, the Windows common item dialog or the macOS `NSOpenPanel`,
 # so an app that has to *ask* for a file on all three desktop platforms ends up shelling out to
@@ -92,7 +77,7 @@ jna = "5.19.1"
 
 [libraries]
 # Database Dependencies
-com-h2database-h2 = { module = "com.h2database:h2", version = "2.5.252" }
+com-h2database-h2 = { module = "com.h2database:h2", version = "2.6.260" }
 # Exposed 1.x moved every public type into the versioned `org.jetbrains.exposed.v1.*`
 # packages, so these coordinates are only source-compatible with 1.5.0+.
 org-jetbrains-exposed-exposed-core = { module = "org.jetbrains.exposed:exposed-core", version.ref = "org-jetbrains-exposed" }
@@ -121,10 +106,10 @@ dev-mttmcknn-dejavu = { module = "dev.mttmcknn:dejavu", version.ref = "dejavu" }
 org-jetbrains-compose-ui-tooling-preview = { module = "org.jetbrains.compose.ui:ui-tooling-preview", version.ref = "jetbrains-compose" }
 io-github-takahirom-roborazzi-compose-desktop = { module = "io.github.takahirom.roborazzi:roborazzi-compose-desktop", version.ref = "roborazzi" }
 io-github-takahirom-roborazzi-compose-desktop-preview-scanner-support = { module = "io.github.takahirom.roborazzi:roborazzi-compose-desktop-preview-scanner-support", version.ref = "roborazzi" }
-io-github-sergio-sastre-composable-preview-scanner-android = { module = "io.github.sergio-sastre.ComposablePreviewScanner:android", version = "0.9.0" }
+io-github-sergio-sastre-composable-preview-scanner-android = { module = "io.github.sergio-sastre.ComposablePreviewScanner:android", version = "0.11.1" }
 io-github-darkxanter-webp-imageio = { module = "io.github.darkxanter:webp-imageio", version.ref = "webp-imageio" }
 junit-junit = { module = "junit:junit", version = "4.13.2" }
-org-junit-vintage-junit-vintage-engine = { module = "org.junit.vintage:junit-vintage-engine", version = "5.13.4" }
+org-junit-vintage-junit-vintage-engine = { module = "org.junit.vintage:junit-vintage-engine", version.ref = "org-junit-junit-platform" }
 org-jetbrains-kotlinx-kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "jetbrains-serialization" }
 io-ktor-ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
 io-ktor-ktor-client-cio = { module = "io.ktor:ktor-client-cio", version.ref = "ktor" }
@@ -142,7 +127,7 @@ org-jetbrains-kotlinx-kotlinx-coroutines-core = { module = "org.jetbrains.kotlin
 # Jetpack DataStore, the `common`/`jvm` artifact. `-core` is the variant without the Android
 # dependencies, which is the one a desktop-only build can use; `datastore-preferences` itself
 # drags in `android.app` and is not resolvable here. Replaces `java.util.prefs` for app settings.
-androidx-datastore-preferences-core = { module = "androidx.datastore:datastore-preferences-core", version = "1.2.1" }
+androidx-datastore-preferences-core = { module = "androidx.datastore:datastore-preferences-core", version = "1.3.0" }
 org-jetbrains-kotlinx-kotlinx-coroutines-swing = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-swing", version.ref = "jetbrains-coroutines" }
 # Navigation 3: the runtime supplies `NavKey`, `NavBackStack` and `entryProvider`, the UI module
 # supplies `NavDisplay`. Both are named explicitly because the app calls into each of them

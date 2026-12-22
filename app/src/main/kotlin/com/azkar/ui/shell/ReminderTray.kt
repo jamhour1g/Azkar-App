@@ -338,13 +338,19 @@ private fun TrayMenuBuilder.addPrayerTrayMenu(menu: PrayerTrayMenuContent) {
     menu.entries.forEach { entry ->
         val pauseMenu = menu.pauseMenu
         when {
-            entry == null -> Divider()
-            entry === menu.reminders && pauseMenu != null ->
+            entry == null -> {
+                Divider()
+            }
+
+            entry === menu.reminders && pauseMenu != null -> {
                 SubMenu(pauseMenu.label, entry.icon, iconRenderProperties = menu.iconRenderProperties) {
                     menu.pauseChoices.forEach { Item(it.label, isEnabled = it.isEnabled, onClick = it.onClick) }
                 }
+            }
 
-            else -> addPrayerTrayMenuEntry(entry, menu.iconRenderProperties)
+            else -> {
+                addPrayerTrayMenuEntry(entry, menu.iconRenderProperties)
+            }
         }
     }
 }

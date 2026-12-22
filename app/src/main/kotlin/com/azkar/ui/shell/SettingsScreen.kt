@@ -217,53 +217,86 @@ private fun LazyListScope.settingsSections(
     inputs: SettingsScreenInputs,
     selectedGroup: SettingsGroup,
 ) {
-    val state = inputs.state
-    val notificationState = inputs.notificationState
-    val notificationValues = inputs.notificationValues
     selectedGroup.sections.forEach { section ->
         item(key = section.name) {
             SettingsColumn {
-                when (section) {
-                    SettingsSection.LANGUAGE -> SettingsLanguageSection(state = state)
-                    SettingsSection.STARTUP ->
-                        SettingsStartupSection(
-                            startOnLogin = notificationState.notifications.startOnLogin,
-                            settings = notificationState,
-                        )
-                    SettingsSection.UPDATES -> UpdateSettingsSection(inputs.updateManager)
-                    SettingsSection.THEME -> SettingsThemeSection(state = state)
-                    SettingsSection.TEXT -> SettingsTypographySection(state = state)
-                    SettingsSection.REMINDER_CARD ->
-                        SettingsReminderCardSection(
-                            presentation = notificationValues.presentation,
-                            settings = notificationState,
-                            enabled = notificationValues.queue.enabled,
-                        )
-                    SettingsSection.REMINDER_SCHEDULE ->
-                        SettingsReminderScheduleSection(
-                            queue = notificationValues.queue,
-                            settings = notificationState,
-                        )
-                    SettingsSection.PRAYER_LOCATION ->
-                        SettingsPrayerLocationSection(
-                            location = notificationValues.prayerLocation,
-                            settings = notificationState,
-                        )
-                    SettingsSection.PRAYER_CALCULATION -> {
-                        SettingsPrayerCalculationSection(
-                            location = notificationValues.prayerLocation,
-                            settings = notificationState,
-                        )
-                    }
-                    SettingsSection.PRAYER_PANEL -> DesktopPrayerPanelSetting()
-                    SettingsSection.AUDIO ->
-                        SettingsAudioSection(
-                            audio = notificationValues.audio,
-                            settings = notificationState,
-                            player = inputs.audioPlayer,
-                        )
-                }
+                SettingsSectionContent(inputs, section)
             }
+        }
+    }
+}
+
+@Composable
+private fun SettingsSectionContent(
+    inputs: SettingsScreenInputs,
+    section: SettingsSection,
+) {
+    val state = inputs.state
+    val notificationState = inputs.notificationState
+    val notificationValues = inputs.notificationValues
+    when (section) {
+        SettingsSection.LANGUAGE -> {
+            SettingsLanguageSection(state = state)
+        }
+
+        SettingsSection.STARTUP -> {
+            SettingsStartupSection(
+                startOnLogin = notificationState.notifications.startOnLogin,
+                settings = notificationState,
+            )
+        }
+
+        SettingsSection.UPDATES -> {
+            UpdateSettingsSection(inputs.updateManager)
+        }
+
+        SettingsSection.THEME -> {
+            SettingsThemeSection(state = state)
+        }
+
+        SettingsSection.TEXT -> {
+            SettingsTypographySection(state = state)
+        }
+
+        SettingsSection.REMINDER_CARD -> {
+            SettingsReminderCardSection(
+                presentation = notificationValues.presentation,
+                settings = notificationState,
+                enabled = notificationValues.queue.enabled,
+            )
+        }
+
+        SettingsSection.REMINDER_SCHEDULE -> {
+            SettingsReminderScheduleSection(
+                queue = notificationValues.queue,
+                settings = notificationState,
+            )
+        }
+
+        SettingsSection.PRAYER_LOCATION -> {
+            SettingsPrayerLocationSection(
+                location = notificationValues.prayerLocation,
+                settings = notificationState,
+            )
+        }
+
+        SettingsSection.PRAYER_CALCULATION -> {
+            SettingsPrayerCalculationSection(
+                location = notificationValues.prayerLocation,
+                settings = notificationState,
+            )
+        }
+
+        SettingsSection.PRAYER_PANEL -> {
+            DesktopPrayerPanelSetting()
+        }
+
+        SettingsSection.AUDIO -> {
+            SettingsAudioSection(
+                audio = notificationValues.audio,
+                settings = notificationState,
+                player = inputs.audioPlayer,
+            )
         }
     }
 }
@@ -319,12 +352,22 @@ private fun activeSettingsSection(
                 val visible = listState.layoutInfo.visibleItemsInfo
                 val index =
                     when {
-                        visible.isEmpty() -> 0
-                        !listState.canScrollBackward ->
+                        visible.isEmpty() -> {
+                            0
+                        }
+
+                        !listState.canScrollBackward -> {
                             visible.firstOrNull { it.index >= OFFSET_FOR_HEADER }?.index
                                 ?: 0
-                        listState.canScrollForward -> visible.first().index
-                        else -> visible.last().index
+                        }
+
+                        listState.canScrollForward -> {
+                            visible.first().index
+                        }
+
+                        else -> {
+                            visible.last().index
+                        }
                     }
                 selectedSection.group.sections.getOrElse(
                     index - OFFSET_FOR_HEADER,

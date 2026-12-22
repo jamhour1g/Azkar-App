@@ -150,7 +150,7 @@ private fun LazyGridScope.membersOrState(
     footer: DetailFooterActions,
 ) {
     when (val stage = detailStage(collections, row.detail)) {
-        DetailStage.MEMBERS ->
+        DetailStage.MEMBERS -> {
             if (row.tiles.isEmpty() && row.detail.memberQuery.isNotBlank()) {
                 item(key = "collection-detail-search-empty", span = { GridItemSpan(maxLineSpan) }) {
                     CollectionsEmptyState(
@@ -170,11 +170,13 @@ private fun LazyGridScope.membersOrState(
                     )
                 }
             }
+        }
 
-        else ->
+        else -> {
             item(key = stage.name, span = { GridItemSpan(maxLineSpan) }) {
                 DetailStatePanel(stage = stage, detail = row.detail, footer = footer)
             }
+        }
     }
 }
 

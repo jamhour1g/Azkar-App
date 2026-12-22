@@ -1,6 +1,6 @@
 # Releasing the desktop app
 
-Nucleus `3.0.8` packages the existing Compose Desktop JVM application. The Compose UI, AWT windows, tray and ProGuard rules remain in the app; only installation and update packaging moved from Conveyor.
+Nucleus `3.0.9` packages the existing Compose Desktop JVM application. The Compose UI, AWT windows, tray and ProGuard rules remain in the app; only installation and update packaging moved from Conveyor.
 
 | Platform | Installer and update path | Initial architecture |
 |---|---|---|

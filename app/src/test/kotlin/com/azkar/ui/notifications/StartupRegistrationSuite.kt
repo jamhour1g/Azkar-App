@@ -145,7 +145,7 @@ val StartupRegistrationSuite by testSuite("Native login registration") {
         withStartup { fixture ->
             withContext(Dispatchers.IO) { Files.writeString(fixture.legacyPath, "A user-managed startup entry") }
 
-            fixture.registration.setEnabled(true).getOrThrow()
+            assertThat(fixture.registration.setEnabled(true).getOrThrow()).isEqualTo(AutoLaunchState.ENABLED)
 
             val saved = withContext(Dispatchers.IO) { Files.readString(fixture.legacyPath) }
             assertThat(saved).isEqualTo("A user-managed startup entry")
@@ -250,7 +250,13 @@ private class StartupFixture {
         )
 
     fun writeLegacyRegistration() {
-        Files.writeString(legacyPath, "[Desktop Entry]\nName=Azkar\nExec=\"/opt/azkar/bin/azkar\" --start-hidden\n")
+        val entry =
+            """
+            [Desktop Entry]
+            Name=Azkar
+            Exec="/opt/azkar/bin/azkar" --start-hidden
+            """.trimIndent()
+        Files.writeString(legacyPath, entry + "\n")
     }
 }
 

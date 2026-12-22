@@ -695,9 +695,11 @@ internal fun DetailStatePanel(
 ) {
     val panel = modifier.heightIn(min = DETAIL_EMPTY_STATE_MIN_HEIGHT).fillMaxWidth()
     when (stage) {
-        DetailStage.LOADING -> CollectionsLoadingState(modifier = panel)
+        DetailStage.LOADING -> {
+            CollectionsLoadingState(modifier = panel)
+        }
 
-        DetailStage.MISSING ->
+        DetailStage.MISSING -> {
             CollectionsEmptyState(
                 title = stringResource(Res.string.collectionDetailMissingTitle),
                 hint = stringResource(Res.string.collectionDetailMissingHint),
@@ -710,8 +712,9 @@ internal fun DetailStatePanel(
                     )
                 },
             )
+        }
 
-        DetailStage.EMPTY ->
+        DetailStage.EMPTY -> {
             CollectionsEmptyState(
                 title = stringResource(Res.string.collectionDetailEmptyTitle),
                 hint = stringResource(Res.string.collectionDetailEmptyHint),
@@ -736,8 +739,9 @@ internal fun DetailStatePanel(
                     }
                 },
             )
+        }
 
-        DetailStage.MEMBERS -> Unit
+        DetailStage.MEMBERS -> {}
     }
 }
 
@@ -854,8 +858,9 @@ private fun DetailEditorHost(
                 // A collection is only created from the shelf, so the editor here never opens in this
                 // mode; the branch exists rather than a `create` call that would put a new row on the
                 // shelf while the user is reading someone else's collection.
-                CollectionEditorMode.CREATE -> Unit
-                CollectionEditorMode.EDIT ->
+                CollectionEditorMode.CREATE -> {}
+
+                CollectionEditorMode.EDIT -> {
                     collections.editCollection(
                         id = draft.collectionId,
                         name = name,
@@ -866,15 +871,17 @@ private fun DetailEditorHost(
                         nameLocale = draft.nameLocale,
                         tagLocale = activeLocale,
                     )
+                }
 
                 // Only the name travels: a duplicate starts clean, and inheriting the cover would
                 // leave two collections pointing at one file that either of them could delete.
-                CollectionEditorMode.DUPLICATE ->
+                CollectionEditorMode.DUPLICATE -> {
                     collections.duplicateCollection(
                         id = draft.collectionId,
                         newName = name,
                         nameLocale = draft.nameLocale,
                     )
+                }
             }
         },
     )

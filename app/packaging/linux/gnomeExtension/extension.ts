@@ -302,7 +302,7 @@ export default class AzkarPrayerPanel extends Extension {
     private _refreshMenu(menu: PopupMenu.PopupMenu, state: PrayerSnapshot) {
         // Restore keyboard focus to the corresponding control after rebuilding the menu.
         const path: number[] = [];
-        let actor = (global.stage as Clutter.Stage).get_key_focus();
+        let actor = global.stage.get_key_focus();
         while (actor && actor !== menu.actor) {
             const parent = actor.get_parent();
             if (!parent) break;
@@ -558,7 +558,7 @@ export default class AzkarPrayerPanel extends Extension {
     private _beginDrag([pressX]: [number, number]) {
         const [x, y] = this._summary.get_transformed_position();
         const [width, height] = this._summary.get_transformed_size();
-        const stage = global.stage as Clutter.Stage;
+        const stage = global.stage;
         const grab = stage.grab(this._button);
         if (stage.get_grab_actor() !== this._button) {
             this._log('Could not grab pointer for panel move');

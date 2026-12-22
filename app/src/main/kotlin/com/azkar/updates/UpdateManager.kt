@@ -191,13 +191,23 @@ class UpdateManager(
 
     private fun canCheckAutomatically(status: UpdateStatus): Boolean =
         when (status) {
-            is UpdateStatus.Downloading, is UpdateStatus.ReadyToInstall, UpdateStatus.Installing -> false
-            is UpdateStatus.Available -> !status.isDowngrade
-            is UpdateStatus.Failed ->
+            is UpdateStatus.Downloading, is UpdateStatus.ReadyToInstall, UpdateStatus.Installing -> {
+                false
+            }
+
+            is UpdateStatus.Available -> {
+                !status.isDowngrade
+            }
+
+            is UpdateStatus.Failed -> {
                 !status.previousInstall &&
                     status.retryVersion == null &&
                     !status.retryChannelSwitch
-            else -> true
+            }
+
+            else -> {
+                true
+            }
         }
 
     private suspend fun restoreInstallFailure() {
@@ -248,7 +258,7 @@ class UpdateManager(
     ): String {
         val suite = if (target == UpdateChannel.DEV) "dev" else "stable"
         return when (executableType) {
-            ExecutableType.DEB ->
+            ExecutableType.DEB -> {
                 buildString {
                     appendLine(
                         "curl -fsSL https://jamhour1g.github.io/Azkar-App/keys/azkar-repo.asc | " +
@@ -267,7 +277,9 @@ class UpdateManager(
                         append("sudo apt install azkar")
                     }
                 }
-            ExecutableType.RPM ->
+            }
+
+            ExecutableType.RPM -> {
                 buildString {
                     appendLine("sudo rpm --import https://jamhour1g.github.io/Azkar-App/keys/azkar-repo.asc")
                     appendLine("sudo tee /etc/yum.repos.d/azkar.repo >/dev/null <<'EOF'")
@@ -281,7 +293,11 @@ class UpdateManager(
                     appendLine("EOF")
                     append("sudo dnf ${if (downgrade) "downgrade" else "upgrade"} azkar")
                 }
-            else -> ""
+            }
+
+            else -> {
+                ""
+            }
         }
     }
 
@@ -477,10 +493,12 @@ class UpdateManager(
                         isDowngrade = isDowngrade,
                     )
             }
+
             UpdateResult.NotAvailable -> {
                 logger.info { "No update is available" }
                 _status.value = UpdateStatus.Current
             }
+
             is UpdateResult.Error -> {
                 logger.warn(result.exception) { "Update check returned an error" }
                 _status.value =

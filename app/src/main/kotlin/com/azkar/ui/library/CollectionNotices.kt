@@ -74,9 +74,11 @@ val CollectionNoticeKey.priority: NotificationPriority
     get() =
         when (this) {
             CollectionNoticeKey.FAILED -> NotificationPriority.HIGH
+
             CollectionNoticeKey.DELETED,
             CollectionNoticeKey.FAVORITE_REMOVED,
             CollectionNoticeKey.TAG_DELETED,
             -> NotificationPriority.MEDIUM
+
             else -> NotificationPriority.LOW
         }

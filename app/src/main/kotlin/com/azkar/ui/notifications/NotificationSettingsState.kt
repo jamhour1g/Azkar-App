@@ -398,10 +398,13 @@ class NotificationSettingsState(
             notice =
                 when (state) {
                     AutoLaunchState.DISABLED_BY_USER -> StartupNotice.DisabledByUser
+
                     AutoLaunchState.DISABLED_BY_POLICY,
                     AutoLaunchState.ENABLED_BY_POLICY,
                     -> StartupNotice.ManagedByPolicy
+
                     AutoLaunchState.UNSUPPORTED -> unsupportedStartupNotice
+
                     else -> null
                 }
         }

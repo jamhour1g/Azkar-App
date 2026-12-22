@@ -73,7 +73,7 @@ internal fun previewPrayerMenu(platform: DesktopPlatform): PrayerTrayMenuContent
                 {},
             ),
         iconRenderProperties = trayIconRenderProperties(platform),
-        schedule = prayerTraySchedule(previewPrayerStatus(), {}),
+        schedule = prayerTraySchedule(previewPrayerStatus()) {},
     )
 
 @Preview(widthDp = 174, heightDp = 40)

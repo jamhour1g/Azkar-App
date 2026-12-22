@@ -249,21 +249,14 @@ private class StubbedGraph private constructor(
     fun close() {
         // The notification scope outlives the fixture block for the same reason the settings scope
         // does, and it holds the presenter's expiry jobs, so it is cancelled rather than leaked.
-        runCatching {
+        for (name in listOf("notificationScope", "updateScope")) {
             koin
-                .get<CoroutineScope>(
+                .getOrNull<CoroutineScope>(
                     org.koin.core.qualifier
-                        .named("notificationScope"),
-                ).cancel()
+                        .named(name),
+                )?.cancel()
         }
-        runCatching {
-            koin
-                .get<CoroutineScope>(
-                    org.koin.core.qualifier
-                        .named("updateScope"),
-                ).cancel()
-        }
-        runCatching { koin.get<HttpClient>().close() }
+        koin.getOrNull<HttpClient>()?.close()
         stopKoin()
         settingsScope.cancel()
     }

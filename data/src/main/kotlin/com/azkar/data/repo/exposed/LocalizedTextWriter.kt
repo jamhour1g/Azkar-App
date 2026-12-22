@@ -1,4 +1,4 @@
-/**
+/*
  * Writing and clearing per-locale text, for every table that has one.
  *
  * The two translation tables that a remembrance owns were joined here first, because they are the

@@ -325,7 +325,7 @@ val ScreenSuite by testSuite("Screen smoke") {
         }
     }
 
-    /**
+    /*
      * The search field is the one control on this screen that has to stay bound to the catalogue.
      * A copy of it that reads and writes a local field renders perfectly and filters nothing, which is
      * exactly the kind of break a screenshot cannot see — the placeholder still looks right.
@@ -356,7 +356,7 @@ val ScreenSuite by testSuite("Screen smoke") {
         }
     }
 
-    /**
+    /*
      * The id is the assertion, not the click. Every collection on this screen is a card with a
      * callback, and a screen that opened the wrong one would look identical while being useless.
      */
@@ -445,7 +445,7 @@ val ScreenSuite by testSuite("Screen smoke") {
         }
     }
 
-    /**
+    /*
      * The strongest wiring assertion in this suite: the chip is not just painted in the right place,
      * it is the one bound to the state. A settings screen that rendered three chips and wired none of
      * them looks completely correct and does nothing.
@@ -623,7 +623,7 @@ val ScreenSuite by testSuite("Screen smoke") {
         }
     }
 
-    /**
+    /*
      * Asserted against [com.azkar.ui.library.CollectionSessionState.position] rather than the "1 / 54" counter drawn on
      * screen.
      *
@@ -663,7 +663,7 @@ val ScreenSuite by testSuite("Screen smoke") {
         }
     }
 
-    /**
+    /*
      * The reader resolves its passage out of the catalogue by id, and the catalogue is empty on the
      * first composition.
      *
@@ -704,7 +704,7 @@ val ScreenSuite by testSuite("Screen smoke") {
         }
     }
 
-    /**
+    /*
      * The rail's cards are the one thing on Home that a tap has to carry somewhere.
      *
      * The assertion is on the id rather than the name, because the name is only how the card was found

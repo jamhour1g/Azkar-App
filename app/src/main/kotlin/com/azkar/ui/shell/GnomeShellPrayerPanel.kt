@@ -297,16 +297,29 @@ private class ShellPanelService(
         val menu = frame.menu
         val entry =
             when (action) {
-                "open" -> menu.openApp
-                "visibility" -> menu.panelVisibility
-                "reminders" -> menu.reminders
-                "quit" -> menu.quit
-                else ->
+                "open" -> {
+                    menu.openApp
+                }
+
+                "visibility" -> {
+                    menu.panelVisibility
+                }
+
+                "reminders" -> {
+                    menu.reminders
+                }
+
+                "quit" -> {
+                    menu.quit
+                }
+
+                else -> {
                     menu.pauseMenu
                         ?.timedChoices
                         ?.entries
                         ?.firstOrNull { it.key.shellAction == action }
                         ?.value
+                }
             }
         entry?.takeIf { it.isEnabled }?.onClick?.invoke()
     }

@@ -1,4 +1,4 @@
-/**
+/*
  * Sample states shared by the IDE `@Preview` functions and the screenshot harness.
  *
  * These live in `src/main` so both IDE previews and test-source-set screenshots can use the same
@@ -66,11 +66,14 @@ import com.azkar.ui.notifications.ReminderQueueProgress
 import com.azkar.ui.shell.AzkarAppState
 import com.azkar.ui.shell.ThemePreference
 import com.azkar.ui.theme.AppTypography
+import io.github.oshai.kotlinlogging.KotlinLogging
 import org.jetbrains.compose.resources.stringResource
 import java.nio.file.Files
 import java.time.Duration
 import java.time.Instant
 import java.util.Locale
+
+private val logger = KotlinLogging.logger {}
 
 /** The instant fixtures are stamped with, so nothing shifts when the clock does. */
 private val FIXTURE_INSTANT: Instant = Instant.parse("2026-02-20T08:00:00Z")
@@ -356,7 +359,11 @@ fun rememberPreviewSettingsStore(): SettingsStore {
     val scope = rememberCoroutineScope()
     val store = remember(path, scope) { SettingsStore.create(file = path, scope = scope) }
     DisposableEffect(path) {
-        onDispose { runCatching { Files.deleteIfExists(path) } }
+        onDispose {
+            runCatching { Files.deleteIfExists(path) }.onFailure { failure ->
+                logger.warn(failure) { "Could not remove preview file" }
+            }
+        }
     }
     return store
 }

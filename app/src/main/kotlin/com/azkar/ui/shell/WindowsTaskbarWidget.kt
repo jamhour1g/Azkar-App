@@ -274,29 +274,40 @@ internal class WindowsTaskbarWidget(
         // Exceptions must never cross the upcall boundary.
         return runCatching {
             when (code) {
-                WM_SETCURSOR -> handleSetCursor(handle, wParam, lParam)
-                WM_MOUSEACTIVATE -> LRESULT(MA_NOACTIVATE)
+                WM_SETCURSOR -> {
+                    handleSetCursor(handle, wParam, lParam)
+                }
+
+                WM_MOUSEACTIVATE -> {
+                    LRESULT(MA_NOACTIVATE)
+                }
+
                 WM_MOUSEMOVE -> {
                     trackHover(handle)
                     LRESULT(0)
                 }
+
                 WM_MOUSELEAVE -> {
                     if (handle == window) hovered = false
                     LRESULT(0)
                 }
+
                 WM_LBUTTONDOWN -> {
                     handleLeftPress()
                     LRESULT(0)
                 }
+
                 WM_LBUTTONUP -> {
                     if (!moveEnabled()) frame?.slot?.let { onClick(scheduleWasOpenOnPress, it) }
                     scheduleWasOpenOnPress = false
                     LRESULT(0)
                 }
+
                 WM_RBUTTONUP -> {
                     handleRightRelease()
                     LRESULT(0)
                 }
+
                 WM_NCDESTROY -> {
                     if (handle == window) {
                         window = null
@@ -307,7 +318,10 @@ internal class WindowsTaskbarWidget(
                     }
                     user32.DefWindowProc(handle, code, wParam, lParam)
                 }
-                else -> user32.DefWindowProc(handle, code, wParam, lParam)
+
+                else -> {
+                    user32.DefWindowProc(handle, code, wParam, lParam)
+                }
             }
         }.getOrElse {
             logger.warn(it) { "Unable to handle a Windows prayer widget event" }

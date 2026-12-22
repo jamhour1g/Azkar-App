@@ -161,14 +161,30 @@ internal fun StartupNoticeText(
 ) {
     val message =
         when (notice) {
-            StartupNotice.DisabledByUser -> stringResource(Res.string.settingsStartupDisabledByUser)
-            StartupNotice.ManagedByPolicy -> stringResource(Res.string.settingsStartupManagedByPolicy)
-            StartupNotice.DevelopmentBuild -> stringResource(Res.string.settingsStartupDevelopmentBuild)
-            StartupNotice.Unsupported -> stringResource(Res.string.settingsStartupUnsupported)
-            is StartupNotice.Unavailable ->
+            StartupNotice.DisabledByUser -> {
+                stringResource(Res.string.settingsStartupDisabledByUser)
+            }
+
+            StartupNotice.ManagedByPolicy -> {
+                stringResource(Res.string.settingsStartupManagedByPolicy)
+            }
+
+            StartupNotice.DevelopmentBuild -> {
+                stringResource(Res.string.settingsStartupDevelopmentBuild)
+            }
+
+            StartupNotice.Unsupported -> {
+                stringResource(Res.string.settingsStartupUnsupported)
+            }
+
+            is StartupNotice.Unavailable -> {
                 stringResource(Res.string.settingsNotificationStartupFailed) +
                     notice.reason?.let { ": $it" }.orEmpty()
-            null -> return
+            }
+
+            null -> {
+                return
+            }
         }
     Text(
         text = message,

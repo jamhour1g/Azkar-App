@@ -151,7 +151,7 @@ internal fun CollectionSessionContent(
                 .padding(SESSION_PAGE_PADDING),
     ) {
         when {
-            session.collection == null ->
+            session.collection == null -> {
                 CollectionsEmptyState(
                     title = stringResource(Res.string.collectionSessionMissingTitle),
                     hint = stringResource(Res.string.collectionSessionMissingHint),
@@ -163,14 +163,16 @@ internal fun CollectionSessionContent(
                         )
                     },
                 )
+            }
 
-            !session.hasMembers ->
+            !session.hasMembers -> {
                 CollectionsEmptyState(
                     title = stringResource(Res.string.collectionDetailEmptyTitle),
                     hint = stringResource(Res.string.collectionDetailEmptyHint),
                 )
+            }
 
-            session.isFinished ->
+            session.isFinished -> {
                 CollectionsEmptyState(
                     title = stringResource(Res.string.collectionSessionFinishedTitle),
                     hint = stringResource(Res.string.collectionSessionFinishedBody),
@@ -182,14 +184,16 @@ internal fun CollectionSessionContent(
                         )
                     },
                 )
+            }
 
-            else ->
+            else -> {
                 SessionReading(
                     session = session,
                     onBack = onBack,
                     onOpenRemembrance = onOpenRemembrance,
                     showToast = showToast,
                 )
+            }
         }
     }
 }
