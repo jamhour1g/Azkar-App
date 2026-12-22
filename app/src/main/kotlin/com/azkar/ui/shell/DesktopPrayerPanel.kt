@@ -8,18 +8,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import com.azkar.generated.resources.Res
-import com.azkar.generated.resources.settingsDesktopPrayer
-import com.azkar.generated.resources.settingsDesktopPrayerExtension
-import com.azkar.generated.resources.settingsDesktopPrayerStandardPanel
-import com.azkar.generated.resources.settingsDesktopPrayerTaskbar
-import com.azkar.generated.resources.settingsDesktopPrayerTray
 import com.azkar.generated.resources.settingsPrayerPanelMenuCompact
 import com.azkar.generated.resources.settingsPrayerPanelMenuExtended
 import com.azkar.generated.resources.settingsPrayerPanelMenuHint
 import com.azkar.generated.resources.settingsPrayerTrayMenu
-import com.azkar.generated.resources.settingsStandardPrayerPanelMenu
 import com.azkar.generated.resources.settingsStandardPrayerPanelMenuHint
-import com.azkar.ui.components.AzkarToggleSwitch
 import com.azkar.ui.components.SelectRow
 import com.azkar.ui.notifications.DesktopPlatform
 import com.azkar.ui.notifications.GnomePrayerDisplay
@@ -31,11 +24,10 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
-import java.nio.file.Files
-import java.nio.file.Path
 
-internal sealed class DesktopPrayerPanel(
+internal abstract class DesktopPrayerPanel(
     val settingHint: StringResource,
+    val usesGnomeDisplay: Boolean = false,
 ) {
     /** True when this platform handles the desktop entry and its tray fallback. */
     @Composable
@@ -47,7 +39,7 @@ internal sealed class DesktopPrayerPanel(
     ): Boolean {
         val preferences = koinInject<NotificationPreferencesRepository>()
         val enabled =
-            if (this is GnomePrayerPanel) {
+            if (usesGnomeDisplay) {
                 preferences.gnomePrayerDisplay.collectAsState().value != GnomePrayerDisplay.TRAY
             } else {
                 preferences.desktopPrayerEnabled.collectAsState().value
@@ -71,11 +63,7 @@ internal sealed class DesktopPrayerPanel(
 
     companion object {
         val current: DesktopPrayerPanel? by lazy {
-            when (DesktopPlatform.current) {
-                DesktopPlatform.WINDOWS -> windowsPrayerPanel(System.getProperty("os.name"))
-                DesktopPlatform.LINUX -> if (gnomePanelAvailable()) GnomePrayerPanel() else null
-                else -> null
-            }
+            platformPrayerPanel()
         }
     }
 }
@@ -86,37 +74,6 @@ internal enum class DesktopPrayerPanelMode {
     DISABLED,
 }
 
-internal fun windowsPrayerPanel(osName: String?): WindowsPrayerPanel? =
-    when (osName) {
-        "Windows 10", "Windows 11" -> WindowsPrayerPanel()
-        else -> null
-    }
-
-private fun gnomePanelAvailable(): Boolean {
-    val desktop = System.getenv("XDG_CURRENT_DESKTOP").orEmpty()
-    val osRelease = runCatching { Files.readString(Path.of("/etc/os-release")) }.getOrDefault("")
-    return isGnomePrayerPanelSupported(desktop, osRelease)
-}
-
-internal fun isGnomePrayerPanelSupported(
-    desktop: String,
-    osRelease: String,
-): Boolean {
-    if (desktop.split(':').none { it.equals("GNOME", ignoreCase = true) }) return false
-    val fields =
-        osRelease
-            .lineSequence()
-            .mapNotNull { line ->
-                val separator = line.indexOf('=')
-                if (separator < 1) null else line.take(separator) to line.substring(separator + 1).trim('"', '\'')
-            }.toMap()
-    return when (fields["ID"]) {
-        "fedora" -> true
-        "ubuntu" -> (fields["VERSION_ID"]?.substringBefore('.')?.toIntOrNull() ?: 0) >= 24
-        else -> false
-    }
-}
-
 internal val prayerTrayLayoutAvailable: Boolean
     get() = DesktopPlatform.current == DesktopPlatform.WINDOWS || DesktopPlatform.current == DesktopPlatform.LINUX
 
@@ -124,77 +81,15 @@ internal val prayerTrayLayoutAvailable: Boolean
 internal fun DesktopPrayerPanelSetting() {
     val panel = DesktopPrayerPanel.current
     val preferences = koinInject<NotificationPreferencesRepository>()
-    when (panel) {
-        is GnomePrayerPanel -> {
-            val display by preferences.gnomePrayerDisplay.collectAsState()
-            GnomePrayerDisplaySetting(panel, preferences, display)
-            when (display) {
-                GnomePrayerDisplay.PANEL -> {
-                    PrayerMenuLayoutSetting(
-                        preferences,
-                        PrayerMenuSurface.PANEL,
-                        Res.string.settingsStandardPrayerPanelMenu,
-                    )
-                }
-
-                GnomePrayerDisplay.TRAY -> {
-                    PrayerMenuLayoutSetting(preferences, PrayerMenuSurface.TRAY, Res.string.settingsPrayerTrayMenu)
-                }
-
-                GnomePrayerDisplay.EXTENSION -> {}
-            }
-            return
-        }
-
-        is WindowsPrayerPanel -> {
-            val enabled by preferences.desktopPrayerEnabled.collectAsState()
-            val scope = rememberCoroutineScope()
-            SettingsSectionBlock(
-                title = stringResource(Res.string.settingsDesktopPrayerTaskbar),
-                subtitle = stringResource(panel.settingHint),
-                headingAction = {
-                    AzkarToggleSwitch(
-                        checked = enabled,
-                        onCheckedChange = { checked -> scope.launch { preferences.setDesktopPrayerEnabled(checked) } },
-                    )
-                },
-            )
-        }
-
-        null -> {}
-    }
-    if (prayerTrayLayoutAvailable) {
+    if (panel != null) {
+        PlatformPrayerPanelSetting(panel, preferences)
+    } else if (prayerTrayLayoutAvailable) {
         PrayerMenuLayoutSetting(preferences, PrayerMenuSurface.TRAY, Res.string.settingsPrayerTrayMenu)
     }
 }
 
 @Composable
-private fun GnomePrayerDisplaySetting(
-    panel: GnomePrayerPanel,
-    preferences: NotificationPreferencesRepository,
-    display: GnomePrayerDisplay,
-) {
-    val scope = rememberCoroutineScope()
-    SelectRow(
-        label = stringResource(Res.string.settingsDesktopPrayer),
-        hint = stringResource(panel.settingHint),
-        selected = display,
-        options = GnomePrayerDisplay.entries,
-        optionLabel = {
-            stringResource(
-                when (it) {
-                    GnomePrayerDisplay.EXTENSION -> Res.string.settingsDesktopPrayerExtension
-                    GnomePrayerDisplay.PANEL -> Res.string.settingsDesktopPrayerStandardPanel
-                    GnomePrayerDisplay.TRAY -> Res.string.settingsDesktopPrayerTray
-                },
-            )
-        },
-        onSelect = { scope.launch { preferences.setGnomePrayerDisplay(it) } },
-    )
-}
-
-@Composable
-private fun PrayerMenuLayoutSetting(
+internal fun PrayerMenuLayoutSetting(
     preferences: NotificationPreferencesRepository,
     surface: PrayerMenuSurface,
     label: StringResource,

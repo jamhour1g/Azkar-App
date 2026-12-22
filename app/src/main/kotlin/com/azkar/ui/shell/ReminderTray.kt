@@ -151,7 +151,14 @@ internal fun DesktopPrayerSurfaces(
             )
         }
     val panel = DesktopPrayerPanel.current
-    val gnomeDisplay = if (panel is GnomePrayerPanel) preferences.gnomePrayerDisplay.collectAsState().value else null
+    val gnomeDisplay =
+        if (panel?.usesGnomeDisplay ==
+            true
+        ) {
+            preferences.gnomePrayerDisplay.collectAsState().value
+        } else {
+            null
+        }
     // Hide applies to the selected surface. Selecting a different surface starts it visible.
     var panelHidden by remember(gnomeDisplay) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
