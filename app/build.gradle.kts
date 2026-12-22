@@ -28,6 +28,14 @@ version = providers.gradleProperty("appVersion").orElse(defaultAppVersion).get()
 // `DesktopWindowClassSuite` holds the two sides to that agreement.
 val desktopMainClass = "com.azkar.MainKt"
 val installerPlatform = AzkarInstallerPlatform.current()
+// Installer platform detection falls back to Linux for unknown hosts.
+val isLinuxHost = providers.systemProperty("os.name").orNull.equals("Linux", ignoreCase = true)
+val panelPlatform =
+    when {
+        isLinuxHost -> "linux"
+        installerPlatform.os == "windows" -> "windows"
+        else -> "noPanel"
+    }
 
 kotlin {
     composeCompiler {
@@ -234,6 +242,17 @@ val stageSkikoCompanions =
 // The Gradle `application` plugin is deliberately NOT applied: `org.jetbrains.compose`
 // contributes its own `run` task and the two collide.
 tasks.jar {
+    // Reject stale Kotlin output if a build directory is reused across platforms.
+    val platform = panelPlatform
+    inputs.property("panelPlatform", platform)
+    eachFile {
+        val shellClass = path.removePrefix("com/azkar/ui/shell/")
+        val linuxOnly = shellClass.startsWith("Gnome") || shellClass.startsWith("LinuxPrayerPanel")
+        val windowsOnly = shellClass.startsWith("WindowsPrayer") || shellClass.startsWith("WindowsTaskbar")
+        check((!linuxOnly || platform == "linux") && (!windowsOnly || platform == "windows")) {
+            "Unexpected panel class $path for $platform. Clean the app build directory and rebuild."
+        }
+    }
     from(stageSkikoCompanions)
     archiveFileName.set("azkar-app.jar")
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
@@ -252,7 +271,15 @@ val gallery =
     }
 configurations[gallery.implementationConfigurationName].extendsFrom(configurations.implementation.get())
 kotlin {
-    sourceSets.named("test") { kotlin.srcDir("src/preview/shared/kotlin") }
+    sourceSets.named("main") { kotlin.srcDir("src/$panelPlatform/kotlin") }
+    sourceSets.named("test") {
+        kotlin.srcDir("src/preview/shared/kotlin")
+        // Exercise both panels on every CI host without shipping the other platform's implementation.
+        for (platform in listOf("linux", "windows") - panelPlatform) {
+            kotlin.srcDir("src/$platform/kotlin")
+        }
+        kotlin.exclude("**/PlatformPrayerPanel.kt")
+    }
     sourceSets.named("gallery") {
         kotlin.srcDirs("src/preview/galleryFixtures/kotlin", "src/preview/shared/kotlin")
     }
@@ -405,8 +432,6 @@ val collectProguardRules =
 
 val iconAssets = layout.projectDirectory.dir("assets/icons")
 
-// Installer platform detection falls back to Linux for unknown hosts.
-val isLinuxHost = providers.systemProperty("os.name").orNull.equals("Linux", ignoreCase = true)
 if (isLinuxHost) {
     val extensionSource = layout.projectDirectory.dir("packaging/linux/gnomeExtension")
     val extensionDevScripts = extensionSource.dir("scripts/dev")

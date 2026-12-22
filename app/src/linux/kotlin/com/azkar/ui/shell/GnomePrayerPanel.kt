@@ -62,7 +62,7 @@ private const val PANEL_LABEL_PROPERTY = "XAyatanaLabel"
 private const val PAUSE_MENU_ID = 100
 private const val INDEFINITE_PAUSE_ID = 101
 
-internal class GnomePrayerPanel : DesktopPrayerPanel(Res.string.settingsDesktopPrayerGnomeHint) {
+internal class GnomePrayerPanel : DesktopPrayerPanel(Res.string.settingsDesktopPrayerGnomeHint, usesGnomeDisplay = true) {
     @Composable
     override fun Show(
         status: State<DesktopPrayerStatus?>,
