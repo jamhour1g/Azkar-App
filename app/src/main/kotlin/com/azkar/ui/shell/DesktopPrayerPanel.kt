@@ -20,6 +20,7 @@ import com.azkar.ui.notifications.NotificationPreferencesRepository
 import com.azkar.ui.notifications.PrayerMenuLayout
 import com.azkar.ui.notifications.PrayerMenuSurface
 import com.azkar.ui.theme.AzkarSpacing
+import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -97,7 +98,7 @@ internal fun PrayerMenuLayoutSetting(
     val panel = surface == PrayerMenuSurface.PANEL
     val hint = if (panel) Res.string.settingsStandardPrayerPanelMenuHint else Res.string.settingsPrayerPanelMenuHint
     val layout by (if (panel) preferences.prayerPanelMenuLayout else preferences.prayerTrayMenuLayout).collectAsState()
-    val scope = rememberCoroutineScope()
+    val scope = rememberCoroutineScope { CoroutineName("PrayerMenuLayoutSetting") }
     SelectRow(
         label = stringResource(label),
         hint = stringResource(hint),

@@ -108,6 +108,7 @@ import com.azkar.ui.theme.AzkarColors
 import com.azkar.ui.theme.AzkarTheme
 import com.azkar.ui.theme.AzkarVariantsPreview
 import com.azkar.ui.theme.isRtlLayout
+import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -925,7 +926,7 @@ private fun CoverEditorSection(
     covers: CollectionCoverCache?,
     onPickCover: suspend (title: String) -> String?,
 ) {
-    val scope = rememberCoroutineScope()
+    val scope = rememberCoroutineScope { CoroutineName("CoverEditorSection") }
     var picking by remember { mutableStateOf(false) }
     // Read here, where the current locale is the one on screen, rather than stored on the draft or the
     // environment: both outlive a language switch, and a chooser that opened captioned in the language

@@ -60,6 +60,7 @@ import com.azkar.ui.notifications.NotificationContent
 import com.azkar.ui.theme.AzkarMotion
 import com.azkar.ui.theme.AzkarTheme
 import com.azkar.ui.theme.isRtlLayout
+import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -157,7 +158,7 @@ fun NotificationCard(
 ) {
     val currentPauseChanged = rememberUpdatedState(onPauseChanged)
     LaunchedEffect(Unit) { currentPauseChanged.value(false) }
-    val favoriteScope = rememberCoroutineScope()
+    val favoriteScope = rememberCoroutineScope { CoroutineName("NotificationCard") }
     val colors = AzkarTheme.colors
     // A fixed card is handed a bounded box and the passage takes what is left of it; a fitted card is
     // handed only a width and every part of it is as tall as it needs to be. `fillMaxSize` rather than

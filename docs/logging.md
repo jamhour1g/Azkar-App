@@ -174,6 +174,28 @@ failure is one that nothing else will ever see — a background job that has to 
 caller a channel for it as well, so the failure is not only a line: see
 [Reporting what a method lost](#reporting-what-a-method-lost).
 
+## Uncaught failures and coroutine cancellation
+
+Desktop startup installs a JVM default uncaught exception handler. It logs the thread name and
+stack trace for failures that reach it, including unhandled root `launch` failures, then forwards
+to any previous handler. It skips logging `CancellationException`. The handler cannot recover a
+failed job or observe failures stored in a `Deferred`. Await those results at the call site.
+
+Each independent service uses `backgroundScope` with a supervisor, dispatcher, `CoroutineName`
+and `CoroutineExceptionHandler`. A failed child logs its owning scope, current coroutine name,
+dispatcher and stack trace once. For example, search for `scope=Notifications coroutine=ReminderScheduler`
+to isolate scheduler failures. The supervisor keeps unrelated jobs running.
+
+Give shared-scope jobs a stable operation name with `launch(CoroutineName("…"))`. Keep user data
+out of names. Compose scopes use `rememberCoroutineScope { CoroutineName("…") }` to retain the
+composition's cancellation and error handling. For local debugging, add
+`-Dkotlinx.coroutines.debug=on` to the app JVM options to see coroutine names and IDs on threads.
+
+Use `runCatchingCancellable` when a coroutine needs a `Result`. It rethrows cancellation and
+checks the job before and after the call, so a late result from a cancelled search cannot update
+the UI. Blocking calls may still run until they return. Check `ensureActive()` before committing
+side effects inside longer operations, and put required cleanup in `finally`.
+
 ## Runtime configuration
 
 `app/src/main/resources/logback.xml` sets the root level from `AZKAR_LOG_LEVEL`, defaulting to

@@ -74,6 +74,7 @@ import com.azkar.ui.library.model.survivingRename
 import com.azkar.ui.theme.AzkarTheme
 import com.azkar.ui.theme.AzkarVariantsPreview
 import com.azkar.ui.theme.isRtlLayout
+import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
@@ -385,7 +386,7 @@ internal fun TagNameDialog(
     initialTranslations: List<TranslationEntry> = emptyList(),
     initialNameLocale: Locale = AzkarTheme.locale,
 ) {
-    val scope = rememberCoroutineScope()
+    val scope = rememberCoroutineScope { CoroutineName("TagNameDialog") }
     // Resolved here rather than inside `remember`, because a `stringResource` is a composable call and
     // this block is not a composition — the same reason the messages cannot be read from the coroutine
     // in [TagNameDraft.submit], which is not one either.

@@ -9,6 +9,7 @@ import com.azkar.ui.home.PrayerKey
 import com.azkar.ui.notifications.presentation.NotificationPresentationSettings
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -89,7 +90,7 @@ class NotificationPreferencesRepository(
 
     /** Begins following the DataStore once; safe to call from both the process service and a screen. */
     fun observe(scope: CoroutineScope) {
-        scope.launch {
+        scope.launch(CoroutineName("QueueObserver")) {
             // Prayer progress and other unrelated writes must never replace an in-flight pause.
             settings.changes.distinctUntilChangedBy { it[QUEUE_KEY] }.collect {
                 mutex.withLock {
@@ -98,7 +99,7 @@ class NotificationPreferencesRepository(
                 }
             }
         }
-        scope.launch {
+        scope.launch(CoroutineName("NotificationPreferencesObserver")) {
             settings.changes.collect { stored ->
                 _queueProgress.value = json.decodePreference(stored[QUEUE_PROGRESS_KEY], ReminderQueueProgress())
                 _prayerLocation.value = json.decodePreference(stored[PRAYER_LOCATION_KEY], PrayerLocationSettings())

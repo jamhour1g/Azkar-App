@@ -62,9 +62,11 @@ import com.azkar.ui.theme.windowSizeFor
 import com.azkar.updates.UpdateManager
 import com.azkar.updates.UpdateToastGate
 import com.azkar.updates.runUpdateCheckSchedule
+import com.azkar.util.runCatchingCancellable
 import dev.nucleusframework.autolaunch.AutoLaunch
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.client.HttpClient
+import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
@@ -114,6 +116,7 @@ private const val UPDATE_NOTIFICATION_PREVIEW_FLAG = "--update-notification-prev
  * Quit action shuts the process down.
  */
 suspend fun main(args: Array<String>) {
+    Thread.setDefaultUncaughtExceptionHandler(UncaughtExceptionLogger(Thread.getDefaultUncaughtExceptionHandler()))
     if (args.contentEquals(arrayOf("--packaging-smoke-test"))) {
         verifyPackagedRuntime()
         return
@@ -223,7 +226,7 @@ private fun rememberShowWindow(
     visible: MutableState<Boolean>,
     activation: MutableIntState,
 ): () -> Unit {
-    val scope = rememberCoroutineScope()
+    val scope = rememberCoroutineScope { CoroutineName("rememberShowWindow") }
     return remember(visible, activation, scope) {
         {
             scope.launch {
@@ -321,7 +324,7 @@ private fun rememberQuitAction(
     dispatcher: NotificationPublisher,
     exitApplication: () -> Unit,
 ): () -> Unit {
-    val shutdownScope = rememberCoroutineScope()
+    val shutdownScope = rememberCoroutineScope { CoroutineName("rememberQuitAction") }
     return remember(
         koin,
         startup.databaseWarmUp,
@@ -434,9 +437,7 @@ private fun UpdateLifecycle(
  *
  * The scheduler's scope goes first so nothing new is scheduled while the rest is being torn down;
  * the publisher next, so the overlay's stack stops; then the database, the one HTTP client, and
- * Koin itself. Anything that can fail during shutdown is inside a `runCatching` on purpose — a tray
- * menu item that threw on the way out would leave the window gone and the process alive, which is
- * the one state with no way back into it.
+ * Koin itself. Cancellation during publisher disposal must still let the rest of Quit run.
  */
 private suspend fun shutdown(
     koin: org.koin.core.Koin,
@@ -446,16 +447,19 @@ private suspend fun shutdown(
     exitApplication: () -> Unit,
 ) {
     notificationScope.coroutineContext[Job]?.cancelChildren()
-    runCatching { dispatcher.dispose() }
-        .onFailure { failure -> logger.warn(failure) { "Unable to dispose the notification publisher" } }
-    notificationScope.cancel()
-    koin.get<CoroutineScope>(named("updateScope")).cancel()
-    databaseWarmUp.close()
-    runCatching { koin.get<HttpClient>().close() }
-        .onFailure { failure -> logger.warn(failure) { "Unable to close the HTTP client" } }
-    stopKoin()
-    logger.info { "Azkar is shutting down" }
-    exitApplication()
+    try {
+        runCatchingCancellable { dispatcher.dispose() }
+            .onFailure { failure -> logger.warn(failure) { "Unable to dispose the notification publisher" } }
+    } finally {
+        notificationScope.cancel()
+        koin.get<CoroutineScope>(named("updateScope")).cancel()
+        databaseWarmUp.close()
+        runCatching { koin.get<HttpClient>().close() }
+            .onFailure { failure -> logger.warn(failure) { "Unable to close the HTTP client" } }
+        stopKoin()
+        logger.info { "Azkar is shutting down" }
+        exitApplication()
+    }
 }
 
 /**

@@ -58,6 +58,7 @@ import com.azkar.ui.shell.stepTransition
 import com.azkar.ui.theme.AzkarTheme
 import com.azkar.ui.theme.AzkarVariantsPreview
 import com.azkar.ui.theme.isRtlLayout
+import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
@@ -284,7 +285,7 @@ private fun SessionReading(
     val forwards = session.advancesForwards()
     val isRtl = isRtlLayout()
     val clipboard = LocalClipboard.current
-    val scope = rememberCoroutineScope()
+    val scope = rememberCoroutineScope { CoroutineName("SessionReading") }
     val toastTitle = stringResource(Res.string.collectionsToastTitle)
     val copiedLabel = stringResource(Res.string.libraryActionCopyCopied)
 

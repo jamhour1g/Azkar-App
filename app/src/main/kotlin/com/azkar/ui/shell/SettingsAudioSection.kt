@@ -58,6 +58,7 @@ import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
 import io.github.vinceglb.filekit.dialogs.FileKitType
 import io.github.vinceglb.filekit.dialogs.openFilePicker
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
@@ -239,7 +240,7 @@ private fun AudioChoiceHeader(choice: AudioChoiceModel) {
 
 @Composable
 private fun AudioFileSelector(choice: AudioChoiceModel) {
-    val scope = rememberCoroutineScope()
+    val scope = rememberCoroutineScope { CoroutineName("AudioFileSelector") }
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(AzkarSpacing.sm),
@@ -293,7 +294,7 @@ private fun AudioPreviewButtons(
     choice: AudioChoiceModel,
     onFailure: (Boolean) -> Unit,
 ) {
-    val scope = rememberCoroutineScope()
+    val scope = rememberCoroutineScope { CoroutineName("AudioPreview") }
     Row(horizontalArrangement = Arrangement.spacedBy(AzkarSpacing.xs)) {
         TooltipIconButton(
             icon = Icons.Filled.PlayArrow,

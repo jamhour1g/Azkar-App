@@ -5,6 +5,7 @@ import com.azkar.settings.SettingsStore
 import de.infix.testBalloon.framework.core.testSuite
 import dev.nucleusframework.autolaunch.AutoLaunchResult
 import dev.nucleusframework.autolaunch.AutoLaunchState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -20,6 +21,13 @@ import kotlin.time.Duration.Companion.milliseconds
 // TestBalloon generates the test entry point, but the IDE does not see that usage.
 @Suppress("unused")
 val StartupRegistrationSuite by testSuite("Native login registration") {
+    test("a cancelled native state read escapes the result") {
+        val cancellation = CancellationException("cancelled")
+        val registration = StartupRegistration(readState = { throw cancellation }, packaged = true)
+        val thrown = runCatching { registration.state() }.exceptionOrNull()
+        assertThat(thrown).isInstanceOf(CancellationException::class.java)
+    }
+
     test("successful enable verifies OS state and retires the legacy launcher") {
         withStartup { fixture ->
             fixture.writeLegacyRegistration()

@@ -27,6 +27,7 @@ import com.azkar.ui.theme.AzkarTheme
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.coroutineScope
@@ -80,7 +81,7 @@ internal class WindowsPrayerPanel(
         LaunchedEffect(preferences) {
             preferences.windowsTaskbarPosition.collect { position.value = it }
         }
-        val scope = rememberCoroutineScope()
+        val scope = rememberCoroutineScope { CoroutineName("WindowsPrayerPanel") }
         val savePosition: (Int?) -> Unit = { selected ->
             scope.launch { preferences.setWindowsTaskbarPosition(selected) }
         }

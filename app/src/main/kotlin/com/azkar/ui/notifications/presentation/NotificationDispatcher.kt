@@ -7,6 +7,7 @@ import com.azkar.ui.notifications.NotificationContent
 import com.azkar.ui.notifications.NotificationNotice
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -64,7 +65,7 @@ class NotificationDispatcher(
         val preferences = audioPreferences?.value
         notice.content?.let { audioRequest(it, preferences) }?.let { audio ->
             if (audio.enabled(preferences)) {
-                audioScope?.launch { playAudio(audio, preferences) }
+                audioScope?.launch(CoroutineName("NotificationAudio")) { playAudio(audio, preferences) }
             }
         }
         val overlayId = overlay.present(notice)

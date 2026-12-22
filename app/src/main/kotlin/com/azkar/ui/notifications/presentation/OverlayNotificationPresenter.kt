@@ -1,6 +1,7 @@
 package com.azkar.ui.notifications.presentation
 
 import com.azkar.ui.notifications.NotificationNotice
+import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -195,7 +196,7 @@ class OverlayNotificationPresenter(
     private fun startExpiryLocked(id: Long) {
         expiryJobs.remove(id)?.cancel()
         expiryJobs[id] =
-            scope.launch {
+            scope.launch(CoroutineName("OverlayExpiry")) {
                 while (isActive) {
                     val wait = nextWakeMillisLocked(id) ?: return@launch
                     // Capped so that a pause is noticed promptly: without the cap a card that

@@ -41,6 +41,7 @@ import com.azkar.ui.theme.LocalWindowSizeClass
 import com.azkar.ui.theme.isRtlLayout
 import com.azkar.ui.theme.rememberSystemTheme
 import com.azkar.ui.theme.windowSizeClassFor
+import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
@@ -75,7 +76,7 @@ fun AzkarApp(
     // Also outside the locale key, and for a second reason: the schedules and which ones are owed
     // belong to the app rather than to a language, so a language switch must not re-arm a reminder
     // that has already been announced, nor drop the badges for the ones that are waiting.
-    val reminderScope = rememberCoroutineScope()
+    val reminderScope = rememberCoroutineScope { CoroutineName("AzkarApp") }
     // The shelf comes out of the container rather than being built here, and the reminder sources
     // come out of it the same way: the library is told which collections the queue draws from
     // through a seam it does not own, so the queue's storage stays on the notifications side.
@@ -297,7 +298,7 @@ private fun EntryProviderScope<AzkarDestination>.tagsEntry(
     library: LibraryContent,
 ) {
     entry(AzkarDestination.Tags) {
-        val scope = rememberCoroutineScope()
+        val scope = rememberCoroutineScope { CoroutineName("AzkarContent") }
         val catalogue = library.catalogue
         val gateway = library.tagsGateway
         // The locale is read here rather than captured so the whole entry — and the state it holds —

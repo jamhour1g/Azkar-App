@@ -20,8 +20,8 @@ import com.azkar.ui.home.PrayerRowState
 import com.azkar.ui.home.PrayerTimesModel
 import com.azkar.ui.notifications.NotificationPreferencesRepository
 import com.azkar.ui.notifications.PrayerLocationSettings
+import com.azkar.util.runCatchingCancellable
 import io.github.oshai.kotlinlogging.KotlinLogging
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.getString
 import org.koin.compose.koinInject
@@ -111,8 +111,7 @@ internal fun rememberDesktopPrayerStatus(locale: Locale): State<DesktopPrayerSta
     val location by preferences.prayerLocation.collectAsState()
     val source = remember(locale, location) { DesktopPrayerStatusState(locale, location) }
     LaunchedEffect(source) {
-        val startFailure = runCatching { source.start() }.exceptionOrNull()
-        if (startFailure is CancellationException) throw startFailure
+        val startFailure = runCatchingCancellable { source.start() }.exceptionOrNull()
         if (startFailure != null) {
             logger.error(startFailure) { "Unable to start desktop prayer countdown" }
             return@LaunchedEffect
@@ -121,8 +120,7 @@ internal fun rememberDesktopPrayerStatus(locale: Locale): State<DesktopPrayerSta
         var previousTickFailed = false
         while (true) {
             delay(1.seconds)
-            val tickFailure = runCatching { source.tick() }.exceptionOrNull()
-            if (tickFailure is CancellationException) throw tickFailure
+            val tickFailure = runCatchingCancellable { source.tick() }.exceptionOrNull()
             if (tickFailure != null && !previousTickFailed) {
                 logger.error(tickFailure) { "Desktop prayer countdown update failed. Retrying" }
             } else if (tickFailure == null && previousTickFailed) {

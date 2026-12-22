@@ -48,6 +48,7 @@ import com.azkar.ui.components.pressableClick
 import com.azkar.ui.shell.NotificationPriority
 import com.azkar.ui.shell.ShowToast
 import com.azkar.ui.theme.AzkarTheme
+import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -95,7 +96,7 @@ fun RemembranceReaderScreen(
 
     val presenter = detail.presenter
     val clipboard = LocalClipboard.current
-    val scope = rememberCoroutineScope()
+    val scope = rememberCoroutineScope { CoroutineName("RemembranceReaderScreen") }
     val toastTitle = stringResource(Res.string.collectionsToastTitle)
     val copiedLabel = stringResource(Res.string.libraryActionCopyCopied)
 

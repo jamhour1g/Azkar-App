@@ -51,6 +51,7 @@ import com.azkar.ui.theme.AzkarWindowSize
 import com.azkar.ui.theme.LocalUiLocale
 import com.azkar.util.runCatchingCancellable
 import io.github.oshai.kotlinlogging.KotlinLogging
+import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -157,7 +158,7 @@ fun HomeScreen(
     val prayerLocation by notificationPreferences.prayerLocation.collectAsState()
     val audio by notificationPreferences.audio.collectAsState()
     val prayerTimes = remember(uiLocale, prayerLocation) { PrayerTimesState(uiLocale, prayerLocation) }
-    val notificationScope = rememberCoroutineScope()
+    val notificationScope = rememberCoroutineScope { CoroutineName("HomeScreen") }
     // Both of these come from the container: the settings switches observe the stored file, and the
     // home dashboard reads through the same gateway the library shelf writes through, so a
     // collection added on one screen is on the other's rail without either screen reloading it.

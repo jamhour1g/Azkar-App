@@ -16,6 +16,7 @@ import com.azkar.i18n.LocaleStore
 import com.azkar.i18n.activateLocale
 import com.azkar.i18n.isSameLanguageAs
 import com.azkar.ui.theme.AppTypography
+import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -223,7 +224,7 @@ class ToastController(
 
 @Composable
 fun rememberToastController(state: AzkarAppState): ToastController {
-    val scope = rememberCoroutineScope()
+    val scope = rememberCoroutineScope { CoroutineName("rememberToastController") }
     return remember(state, scope) { ToastController(state, scope) }
 }
 
