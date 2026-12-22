@@ -99,6 +99,10 @@ internal fun renderWindowsTaskbar(
             }
         }
 
+private val WindowsTaskbarContent.statusIcon: ImageVector
+    @Composable
+    get() = if (remindersPaused) AzkarIcons.BellOff else AzkarIcons.Clock
+
 @Composable
 internal fun WindowsTaskbarSummary(
     content: WindowsTaskbarContent,
@@ -120,9 +124,8 @@ internal fun WindowsTaskbarSummary(
             content.locale,
             content.typography,
         ).labelMedium.copy(fontSize = 12.sp, lineHeight = 16.sp)
-    val statusIcon = if (content.remindersPaused) AzkarIcons.BellOff else AzkarIcons.Clock
     if (vertical) {
-        VerticalTaskbarSummary(statusIcon, content.remaining, label, foreground, accent, surface)
+        VerticalTaskbarSummary(content, label, foreground, accent, surface)
         return
     }
     Row(
@@ -135,7 +138,7 @@ internal fun WindowsTaskbarSummary(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(statusIcon, contentDescription = null, modifier = Modifier.size(14.dp), tint = accent)
+        Icon(content.statusIcon, contentDescription = null, modifier = Modifier.size(14.dp), tint = accent)
         val secondary = if (dark) Color(0xFFCED3DC) else Color(0xFF505967)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
             Text(
@@ -169,8 +172,7 @@ internal fun WindowsTaskbarSummary(
 
 @Composable
 private fun VerticalTaskbarSummary(
-    statusIcon: ImageVector,
-    remaining: String,
+    content: WindowsTaskbarContent,
     label: TextStyle,
     foreground: Color,
     accent: Color,
@@ -181,9 +183,9 @@ private fun VerticalTaskbarSummary(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Icon(statusIcon, contentDescription = null, modifier = Modifier.size(14.dp), tint = accent)
+        Icon(content.statusIcon, contentDescription = null, modifier = Modifier.size(14.dp), tint = accent)
         Text(
-            remaining,
+            content.remaining,
             style = label.copy(fontSize = 10.sp),
             color = foreground,
             maxLines = 2,
