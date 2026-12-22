@@ -10,6 +10,9 @@
     <string name="trayMenuOpen">Open Azkar</string>
     <string name="trayMenuPause">Pause reminders</string>
     <string name="trayMenuResume">Resume reminders</string>
+    <string name="trayMenuResumeMinutes">Resume reminders (%1$d min)</string>
+    <string name="trayMenuResumeHours">Resume reminders (%1$d hr)</string>
+    <string name="trayMenuResumeHoursMinutes">Resume reminders (%1$d hr %2$d min)</string>
     <string name="trayMenuPauseIndefinitely">Pause until I resume</string>
     <string name="reminderPauseChooseDuration">Duration</string>
     <string name="reminderPauseHint">Reminders resume automatically when the selected time is up.</string>

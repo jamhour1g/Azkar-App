@@ -203,6 +203,7 @@ class NotificationRuntime(
     private suspend fun tick(since: Instant) {
         val location = preferences.prayerLocation.value
         val instant = clock()
+        logger.debug { "Notification scheduler tick at=$instant" }
         val prayerZone = ZoneId.of(location.zoneId)
         deliverPrayerIfDue(
             now = instant.atZone(prayerZone).toLocalDateTime(),
@@ -231,6 +232,7 @@ class NotificationRuntime(
                     graceMinutes = PRAYER_GRACE_MINUTES,
                 )
             ) {
+                logger.info { "Prayer due prayer=${key.id} date=$dateKey time=$time zone=${location.zoneId}" }
                 val updated =
                     progress.copy(
                         lastDeliveredLocalDates = progress.lastDeliveredLocalDates + (key.id to dateKey),
@@ -250,6 +252,7 @@ class NotificationRuntime(
                         content = content,
                     ),
                 )
+                logger.info { "Prayer published prayer=${key.id} at=${clock()}" }
             }
         }
     }
@@ -292,7 +295,8 @@ class NotificationRuntime(
         config: ReminderQueueConfig,
         since: Instant,
     ) {
-        if (config.activePauseUntil(now.toInstant()) != null) return
+        val pauseUntil = config.activePauseUntil(now.toInstant())
+        logger.debug { "Reminder queue enabled=${config.enabled} pauseUntil=$pauseUntil" }
         val slot =
             DeliveryPolicy.dueQueueSlot(
                 now = now.toLocalDateTime(),
@@ -301,7 +305,12 @@ class NotificationRuntime(
             ) ?: return
         // A poll after resuming can still find a slot from before the pause ended.
         val slotMillis = ZonedDateTime.ofLocal(slot, now.zone, now.offset).toInstant().toEpochMilli()
-        if (slotMillis >= (config.pausedUntilEpochMillis ?: Long.MIN_VALUE)) deliverQueueAtSlot(slot, config)
+        val deadline = config.pausedUntilEpochMillis
+        if (deadline != null && (pauseUntil != null || slotMillis < deadline)) {
+            logger.debug { "Reminder skipped slot=$slot pauseUntil=${Instant.ofEpochMilli(deadline)}" }
+        } else {
+            deliverQueueAtSlot(slot, config)
+        }
     }
 
     @Suppress("ReturnCount")
@@ -312,6 +321,7 @@ class NotificationRuntime(
         val progress = preferences.queueProgress.value
         if (progress.lastDeliveredSlot == slot.toString()) return
 
+        logger.info { "Reminder due slot=$slot" }
         val snapshot = collections.fetchSnapshot()
         val sources = resolveQueueSources(snapshot, config) ?: return
         val fingerprint = fingerprint(config, sources.availableIds)
@@ -319,11 +329,11 @@ class NotificationRuntime(
 
         if (cycle.cycleOrder.isEmpty()) {
             // Consume an all-skipped weighted cycle once for this interval.
-            preferences.saveQueueProgress(cycle.copy(lastDeliveredSlot = slot.toString()))
+            preferences.commitQueueSlot(config, cycle.copy(lastDeliveredSlot = slot.toString()))
             return
         }
 
-        publishNextPassage(snapshot, cycle, slot)
+        publishNextPassage(snapshot, cycle, slot, config)
     }
 
     /**
@@ -340,6 +350,7 @@ class NotificationRuntime(
         snapshot: CollectionsSnapshot,
         cycle: ReminderQueueProgress,
         slot: LocalDateTime,
+        config: ReminderQueueConfig,
     ): Boolean {
         val next =
             cycle.cycleOrder
@@ -348,20 +359,20 @@ class NotificationRuntime(
         return next?.let { (remembrance, id) ->
             val locale = reminderLocale()
             val content = buildRemembranceContent(remembrance, cycle, locale)
-            preferences.saveQueueProgress(
-                cycle.copy(
-                    nextIndex = cycle.nextIndex + 1,
-                    lastDeliveredSlot = slot.toString(),
-                ),
-            )
-            publisher.publish(
+            val notice =
                 NotificationNotice(
                     title = getString(Res.string.notificationReminderTitle),
                     message = remembrance.toNoticeText(locale),
                     action = NotificationAction.Remembrance(id),
                     content = content,
-                ),
-            )
+                )
+            val nextProgress = cycle.copy(nextIndex = cycle.nextIndex + 1, lastDeliveredSlot = slot.toString())
+            if (!preferences.commitQueueSlot(config, nextProgress)) {
+                logger.info { "Reminder skipped slot=$slot because queue settings changed" }
+                return@let false
+            }
+            publisher.publish(notice)
+            logger.info { "Reminder published slot=$slot id=$id at=${clock()}" }
             true
         } ?: false
     }
@@ -443,7 +454,7 @@ class NotificationRuntime(
         }
     }
 
-    private suspend fun ensureQueueCycle(
+    private fun ensureQueueCycle(
         progress: ReminderQueueProgress,
         config: ReminderQueueConfig,
         sources: ResolvedQueueSources,
@@ -465,7 +476,6 @@ class NotificationRuntime(
                 },
             )
         return ReminderQueueProgress(sourceFingerprint = fingerprint, cycleOrder = order)
-            .also { preferences.saveQueueProgress(it) }
     }
 
     private data class ResolvedQueueSources(

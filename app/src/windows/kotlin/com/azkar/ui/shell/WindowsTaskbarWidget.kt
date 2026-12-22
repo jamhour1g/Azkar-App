@@ -44,6 +44,7 @@ internal data class WindowsTaskbarContent(
     val typography: AppTypography,
     val scheduleOpen: Boolean = false,
     val menuOpen: Boolean = false,
+    val remindersPaused: Boolean = false,
 )
 
 private val logger = KotlinLogging.logger {}

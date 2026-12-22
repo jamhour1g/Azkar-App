@@ -28,6 +28,21 @@ beforeEach(() => {
 
 afterEach(() => extension.disable());
 
+test('shows the pause icon and updates remaining minutes in the open actions menu until expiry', () => {
+    shell.publish(pauseSnapshot);
+    const icon = shell.indicator?.children[0]?.children.at(-1);
+    expect(icon?.visible).toBe(false);
+    shell.publish({ ...snapshot, remindersPaused: true, reminders: 'Resume reminders (2 min)' });
+    expect(icon?.visible).toBe(true);
+    shell.press(3);
+    expect(shell.visibleLabels()).toContain('Resume reminders (2 min)');
+    shell.publish({ ...snapshot, remindersPaused: true, reminders: 'Resume reminders (1 min)' });
+    expect(shell.visibleLabels()).toContain('Resume reminders (1 min)');
+    shell.publish(pauseSnapshot);
+    expect(icon?.visible).toBe(false);
+    expect(shell.visibleLabels()).toContain('Pause reminders');
+});
+
 test('shows the current prayer and updates the countdown when Azkar publishes a new snapshot', () => {
     expect(shell.indicator?.container.visible).toBe(false);
 

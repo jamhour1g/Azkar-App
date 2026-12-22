@@ -54,14 +54,23 @@ private fun pauseMenuFixture(onClick: (String) -> Unit): PrayerTrayMenuContent {
 private fun checkWindowsPauseSubmenu() {
     val clicks = mutableListOf<String>()
     val menu = pauseMenuFixture(clicks::add)
+    val remaining = mutableStateOf<Int?>(null)
     var dismissals = 0
     runSkikoComposeUiTest(size = Size(320f, 320f)) {
         setContent {
             val open = remember { mutableStateOf(false) }
             AzkarTheme(uiLocale = Locale.ENGLISH) {
+                val currentMenu =
+                    remaining.value?.let { minutes ->
+                        menu.copy(
+                            remindersPaused = true,
+                            pauseMenu = null,
+                            reminders = menu.reminders.copy(label = timedResumeLabel(minutes)),
+                        )
+                    } ?: menu
                 WindowsTaskbarPositionMenu(
                     manual = false,
-                    content = menu,
+                    content = currentMenu,
                     onDismiss = { dismissals++ },
                     onMove = {},
                     onAutomatic = {},
@@ -85,12 +94,30 @@ private fun checkWindowsPauseSubmenu() {
         runOnIdle {
             assertThat(clicks).containsExactly("8 hours")
             assertThat(dismissals).isEqualTo(1)
+            remaining.value = 480
         }
+        onNodeWithText("Resume reminders (8 hr)").assertIsDisplayed()
+        runOnIdle { remaining.value = 479 }
+        onNodeWithText("Resume reminders (7 hr 59 min)").assertIsDisplayed()
+        runOnIdle { remaining.value = 60 }
+        onNodeWithText("Resume reminders (1 hr)").assertIsDisplayed()
+        runOnIdle { remaining.value = 59 }
+        onNodeWithText("Resume reminders (59 min)").assertIsDisplayed()
+        onNodeWithText("Pause reminders").assertDoesNotExist()
     }
 }
 
 @Suppress("unused")
 val DesktopPrayerPanelSuite by testSuite("The desktop prayer panel") {
+    test("the resume countdown rounds partial minutes up until expiry") {
+        assertThat(remainingPauseMinutes(28_800_000)).isEqualTo(480)
+        assertThat(remainingPauseMinutes(60_001)).isEqualTo(2)
+        assertThat(remainingPauseMinutes(60_000)).isEqualTo(1)
+        assertThat(remainingPauseMinutes(1)).isEqualTo(1)
+        assertThat(remainingPauseMinutes(0)).isZero()
+        assertThat(remainingPauseMinutes(-1)).isZero()
+    }
+
     test("the same prayer panel is offered on Windows 10 and 11") {
         assertThat(windowsPrayerPanel("Windows 10")).isNotNull()
         assertThat(windowsPrayerPanel("Windows 11")).isNotNull()

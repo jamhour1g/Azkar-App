@@ -48,6 +48,7 @@ export default class AzkarPrayerPanel extends Extension {
     private _position: Position | null = null;
     private _button!: PanelMenu.Button;
     private _summary!: St.BoxLayout;
+    private _pauseIcon!: St.Icon;
     private _prayer!: St.Label;
     private _countdown!: St.Label;
     private _schedule!: PopupMenu.PopupMenu;
@@ -107,6 +108,12 @@ export default class AzkarPrayerPanel extends Extension {
         });
         this._summary.add_child(this._prayer);
         this._summary.add_child(this._countdown);
+        this._pauseIcon = new St.Icon({
+            gicon: this._panelIcon('bell-off'),
+            style_class: 'system-status-icon',
+            visible: false,
+        });
+        this._summary.add_child(this._pauseIcon);
         this._button.add_child(this._summary);
         this._schedule = this._createMenu();
         this._actions = this._createMenu();
@@ -253,6 +260,7 @@ export default class AzkarPrayerPanel extends Extension {
             }
         }
         const showPrayer = !state.hidden && !!state.prayer;
+        this._pauseIcon.visible = state.remindersPaused;
         this._prayer.visible = showPrayer;
         this._prayer.text = showPrayer ? `${state.prayer} · ${state.time}` : '';
         this._countdown.visible = showPrayer;
@@ -260,6 +268,7 @@ export default class AzkarPrayerPanel extends Extension {
         this._button.accessible_name = showPrayer
             ? `${state.prayer}, ${state.time}, ${state.remaining}`
             : state.appName;
+        if (state.remindersPaused) this._button.accessible_name += `, ${state.reminders}`;
     }
 
     private _runAction(action: Action) {

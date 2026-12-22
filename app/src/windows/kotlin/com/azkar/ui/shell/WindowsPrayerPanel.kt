@@ -85,7 +85,13 @@ internal class WindowsPrayerPanel(
             scope.launch { preferences.setWindowsTaskbarPosition(selected) }
         }
         val theme = OverlayTheme(rememberAzkarDarkTheme(appState.themePreference), appState.locale, appState.typography)
-        val content = status.value?.taskbarContent(theme, popups.schedule != null, popups.menu != null)
+        val content =
+            status.value
+                ?.taskbarContent(
+                    theme,
+                    popups.schedule != null,
+                    popups.menu != null,
+                )?.copy(remindersPaused = menuContent.remindersPaused)
         val present =
             rememberWindowsTaskbarWidget(
                 content = content,

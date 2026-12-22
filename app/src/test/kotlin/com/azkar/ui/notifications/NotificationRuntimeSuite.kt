@@ -50,6 +50,50 @@ import kotlin.time.Duration.Companion.milliseconds
  * on the same minute cannot turn a statement about the scheduler into a statement about the calendar.
  */
 val NotificationRuntimeSuite by testSuite("The notification scheduler") {
+    test("prayer delivery preserves a timed pause across subsequent reminder slots") {
+        withInMemorySettings { _, store, _ ->
+            val preferences = NotificationPreferencesRepository(store) { "/notification.mp3" to "/prayer.mp3" }
+            preferences.savePrayerLocation(TEST_LOCATION)
+            val prayer = prayerInstantAt(prayerTime(PrayerKey.DHUHR))
+            val start = prayer.minusSeconds(10 * 60)
+            val paused =
+                TEST_QUEUE_CONFIG
+                    .copy(cadence = QueueCadence.CONTINUOUS, intervalMinutes = 5)
+                    .pausedFor(ReminderPauseDuration.HALF_HOUR, start)
+            preferences.updateQueue { paused }
+            val world = SchedulerWorld()
+            world.clock.set(start)
+
+            withScheduler(world, preferences) {
+                settleOnRealClock()
+                world.clock.set(prayer)
+                assertThat(world.publisher.awaitNotice()?.action).isEqualTo(NotificationAction.PrayerTimes)
+                world.clock.set(prayer.plusSeconds(10 * 60))
+                settleOnRealClock()
+                assertThat(world.publisher.notices.map { it.action }).containsExactly(NotificationAction.PrayerTimes)
+                assertThat(preferences.queue.value).isEqualTo(paused)
+                assertThat(preferences.queueProgress.value).isEqualTo(ReminderQueueProgress())
+
+                world.clock.set(prayer.plusSeconds(25 * 60))
+                settleOnRealClock()
+                assertThat(world.publisher.notices.map { it.action })
+                    .containsExactly(NotificationAction.PrayerTimes, NotificationAction.Remembrance(PASSAGE_ID))
+            }
+        }
+    }
+
+    test("a pause during reminder preparation prevents committing the stale slot") {
+        withInMemorySettings { _, store, _ ->
+            val preferences = NotificationPreferencesRepository(store)
+            preferences.updateQueue { TEST_QUEUE_CONFIG }
+            val original = preferences.queue.value
+            preferences.updateQueue { it.pausedFor(ReminderPauseDuration.HALF_HOUR, localInstantAt(QUEUE_SLOT)) }
+            val progress = ReminderQueueProgress(lastDeliveredSlot = QUEUE_SLOT.toString())
+            assertThat(preferences.commitQueueSlot(original, progress)).isFalse()
+            assertThat(preferences.queueProgress.value).isEqualTo(ReminderQueueProgress())
+        }
+    }
+
     test("a reminder pause expires without replaying a slot that fell inside it") {
         withInMemorySettings { _, store, _ ->
             val preferences = NotificationPreferencesRepository(store) { "/notification.mp3" to "/prayer.mp3" }
