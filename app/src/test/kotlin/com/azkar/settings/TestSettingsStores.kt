@@ -8,7 +8,6 @@ import kotlinx.coroutines.job
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
-import kotlin.io.path.deleteIfExists
 
 /**
  * Runs [block] against a fresh settings file and a scope, and takes both away afterwards.
@@ -89,8 +88,10 @@ fun copyForNextLaunch(file: Path): Path =
  */
 fun CoroutineScope.deleteDirectoryWhenIdle(directory: Path) {
     coroutineContext.job.invokeOnCompletion {
-        runCatching { Files.list(directory).use { entries -> entries.forEach { it.deleteIfExists() } } }
-        runCatching { directory.deleteIfExists() }
+        if (Files.exists(directory)) {
+            Files.list(directory).use { entries -> entries.forEach { Files.deleteIfExists(it) } }
+            Files.deleteIfExists(directory)
+        }
     }
 }
 

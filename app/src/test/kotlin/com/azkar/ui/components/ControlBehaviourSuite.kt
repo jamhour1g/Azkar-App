@@ -19,6 +19,7 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -50,9 +51,6 @@ private const val STAR_TOOLTIP = "Add to favourites"
 /**
  * Material 3's floor for an `OutlinedTextField`, and the reason a caller asking for a shorter field
  * does not get one.
- *
- * It cannot be configured in this artifact: `OutlinedTextFieldDefaults.minHeight` is a private
- * constant with only a getter, and the `String`-value overload takes no `contentPadding` at all.
  */
 private val MATERIAL_FIELD_FLOOR = 56.dp
 
@@ -728,8 +726,39 @@ val ControlBehaviourSuite by testSuite("Control behaviour") {
             waitForIdle()
             resetRecompositionCounts()
             onNode(hasSetTextAction()).performTextInput("Ar-Rah")
+            waitForIdle()
             assertThat(value).isEqualTo("Ar-Rah")
             onNodeWithTag("hosted-field").assertTrackedRecompositions(atLeast = 1, atMost = 2)
+        }
+    }
+
+    test("a controlled field respects filtered edits and external replacements without echoing them") {
+        runRecompositionTrackingUiTest {
+            var value by mutableStateOf("")
+            val edits = mutableListOf<String>()
+            setTrackedContent {
+                Themed {
+                    AzkarOutlinedField(
+                        value = value,
+                        onValueChange = { input ->
+                            edits += input
+                            value = input.filter(Char::isDigit)
+                        },
+                        placeholder = "Count",
+                    )
+                }
+            }
+            val field = onNode(hasSetTextAction())
+            field.performTextInput("1x")
+            waitForIdle()
+            field.assertTextEquals("1")
+            field.performTextInput("y")
+            waitForIdle()
+            field.assertTextEquals("1")
+            runOnIdle { value = "42" }
+            waitForIdle()
+            field.assertTextEquals("42")
+            runOnIdle { assertThat(edits).containsExactly("1x", "1y") }
         }
     }
 

@@ -33,25 +33,6 @@ kotlin {
     composeCompiler {
         includeSourceInformation = true
     }
-    compilerOptions {
-        // The Compose Styles API (`androidx.compose.foundation.style.Style`,
-        // `Modifier.styleable`, `rememberUpdatedStyleState`) is still flagged experimental and
-        // every use of it is an error until the module opts in.
-        //
-        // It is declared here rather than in `azkar-common` because `:data` and `:domain` have no
-        // Compose dependency at all — the flag would name a package those modules cannot resolve.
-        //
-        // The skill's own prerequisites also ask for `compileSdk 37` / Compose BOM `2026.04.01`.
-        // Those are Android-only and do not apply to this build; the desktop foundation artifact
-        // (`foundation-desktop`) ships the API on its own, which is why only the opt-in is needed.
-        freeCompilerArgs.add("-opt-in=androidx.compose.foundation.style.ExperimentalFoundationStyleApi")
-    }
-}
-
-tasks.withType<dev.detekt.gradle.Detekt>().configureEach {
-    // Detekt runs its own Kotlin analysis rather than reusing KotlinCompile's arguments. Keep it
-    // aligned with the module compiler opt-in so Compose Styles API usages resolve cleanly.
-    optIn.add("androidx.compose.foundation.style.ExperimentalFoundationStyleApi")
 }
 
 java {
@@ -227,27 +208,28 @@ configurations.configureEach {
 
 // Compose 1.14 splits Skiko into three libraries. Nucleus sets skiko.library.path
 // but only unpacks the original library. Route its companions through Nucleus's JNI extraction.
-val stageSkikoCompanions by tasks.registering(Sync::class) {
-    val os = mapOf("macos" to "darwin", "windows" to "win32")[installerPlatform.os] ?: installerPlatform.os
-    val arch = if (installerPlatform.arch == "arm64") "aarch64" else installerPlatform.arch
-    val nativeDir = "nucleus/native/$os-$arch"
-    val companions =
-        configurations.runtimeClasspath.get().filter {
-            it.name.startsWith("skiko-ganesh-awt-runtime-") || it.name.startsWith("skiko-platform-awt-runtime-")
+val stageSkikoCompanions =
+    tasks.register<Sync>("stageSkikoCompanions") {
+        val os = mapOf("macos" to "darwin", "windows" to "win32")[installerPlatform.os] ?: installerPlatform.os
+        val arch = if (installerPlatform.arch == "arm64") "aarch64" else installerPlatform.arch
+        val nativeDir = "nucleus/native/$os-$arch"
+        val companions =
+            configurations.runtimeClasspath.get().filter {
+                it.name.startsWith("skiko-ganesh-awt-runtime-") || it.name.startsWith("skiko-platform-awt-runtime-")
+            }
+        into(layout.buildDirectory.dir("generated/skikoCompanions"))
+        from(companions.elements.map { jars -> jars.map { zipTree(it.asFile) } }) {
+            include("*skiko-ganesh-${installerPlatform.id}.*", "*skiko-platform-${installerPlatform.id}.*")
+            exclude("*.sha256")
+            into(nativeDir)
         }
-    into(layout.buildDirectory.dir("generated/skikoCompanions"))
-    from(companions.elements.map { jars -> jars.map { zipTree(it.asFile) } }) {
-        include("*skiko-ganesh-${installerPlatform.id}.*", "*skiko-platform-${installerPlatform.id}.*")
-        exclude("*.sha256")
-        into(nativeDir)
+        doLast {
+            val manifest = destinationDir.resolve("META-INF/nucleus/native-libraries/azkar-skiko")
+            manifest.parentFile.mkdirs()
+            val libraries = destinationDir.resolve(nativeDir).listFiles().orEmpty()
+            manifest.writeText(libraries.map { "$nativeDir/${it.name}" }.sorted().joinToString("\n"))
+        }
     }
-    doLast {
-        val manifest = destinationDir.resolve("META-INF/nucleus/native-libraries/azkar-skiko")
-        manifest.parentFile.mkdirs()
-        val libraries = destinationDir.resolve(nativeDir).listFiles().orEmpty()
-        manifest.writeText(libraries.map { "$nativeDir/${it.name}" }.sorted().joinToString("\n"))
-    }
-}
 
 // The Gradle `application` plugin is deliberately NOT applied: `org.jetbrains.compose`
 // contributes its own `run` task and the two collide.

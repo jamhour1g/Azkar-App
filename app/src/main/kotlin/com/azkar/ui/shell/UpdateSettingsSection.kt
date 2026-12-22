@@ -65,8 +65,11 @@ import com.azkar.updates.UpdateManager
 import com.azkar.updates.UpdateStatus
 import dev.nucleusframework.updater.UpdateFile
 import dev.nucleusframework.updater.UpdateInfo
+import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+
+private val logger = KotlinLogging.logger {}
 
 private const val LINUX_REPOSITORY_GUIDE_URL = "https://github.com/jamhour1g/Azkar-App#start-with-azkar"
 
@@ -102,7 +105,9 @@ internal fun UpdateSettingsSection(manager: UpdateManager) {
                     }
                 },
                 onOpenLinuxRepositoryGuide = {
-                    runCatching { uriHandler.openUri(LINUX_REPOSITORY_GUIDE_URL) }
+                    runCatching { uriHandler.openUri(LINUX_REPOSITORY_GUIDE_URL) }.onFailure { failure ->
+                        logger.warn(failure) { "Could not open Linux repository guide" }
+                    }
                 },
                 onAction = { performUpdateAction(manager, scope, clipboard) },
             )

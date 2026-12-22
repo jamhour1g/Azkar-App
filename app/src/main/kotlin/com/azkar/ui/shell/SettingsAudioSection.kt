@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.PlayArrow
@@ -43,6 +44,7 @@ import com.azkar.generated.resources.settingsAudioStopPreview
 import com.azkar.generated.resources.settingsAudioTitle
 import com.azkar.generated.resources.settingsAudioVolume
 import com.azkar.ui.components.TooltipIconButton
+import com.azkar.ui.components.rememberControlledField
 import com.azkar.ui.notifications.AudioPreferences
 import com.azkar.ui.notifications.DesktopAudioPlayer
 import com.azkar.ui.notifications.NotificationSettingsState
@@ -244,10 +246,9 @@ private fun AudioFileSelector(choice: AudioChoiceModel) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         OutlinedTextField(
-            value = choice.path,
-            onValueChange = choice.onPath,
+            state = rememberControlledField(choice.path, choice.onPath),
             label = { Text(choice.pathLabel) },
-            singleLine = true,
+            lineLimits = TextFieldLineLimits.SingleLine,
             modifier = Modifier.weight(1f),
         )
         TooltipIconButton(
