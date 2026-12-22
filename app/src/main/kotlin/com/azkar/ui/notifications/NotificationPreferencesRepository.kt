@@ -109,9 +109,14 @@ class NotificationPreferencesRepository(
     }
 
     suspend fun refresh() {
-        val stored = settings.changes.first()
-        _queue.value = json.decodePreference(stored[QUEUE_KEY], ReminderQueueConfig())
-        _queueProgress.value = json.decodePreference(stored[QUEUE_PROGRESS_KEY], ReminderQueueProgress())
+        // A startup snapshot must not restore a stale pause after a concurrent resume.
+        val stored =
+            mutex.withLock {
+                val snapshot = settings.changes.first()
+                _queue.value = json.decodePreference(snapshot[QUEUE_KEY], ReminderQueueConfig())
+                _queueProgress.value = json.decodePreference(snapshot[QUEUE_PROGRESS_KEY], ReminderQueueProgress())
+                snapshot
+            }
         _prayerLocation.value = json.decodePreference(stored[PRAYER_LOCATION_KEY], PrayerLocationSettings())
         _desktopPrayerEnabled.value = stored[DESKTOP_PRAYER_KEY] ?: DEFAULT_DESKTOP_PRAYER_ENABLED
         gnomePrayerDisplayState.value = stored.gnomePrayerDisplay()
