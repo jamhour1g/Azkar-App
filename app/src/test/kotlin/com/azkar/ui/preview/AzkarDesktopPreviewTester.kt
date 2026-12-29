@@ -8,6 +8,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -26,18 +27,26 @@ import dejavu.setTrackedContent
 import io.github.takahirom.roborazzi.captureRoboImage
 
 @OptIn(com.github.takahirom.roborazzi.ExperimentalRoborazziApi::class)
+@Composable
+private fun DefaultDesktopComposePreviewTester.CaptureParameter.PreviewViewport() {
+    // Desktop dialogs center on the whole test window, which can be larger than the requested preview.
+    // Center its capture bounds on the same point so portrait and short previews include both edges.
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        // Roborazzi supplies dark mode, but leaves explicit day mode to the host theme.
+        if (preview.previewInfo.uiMode and 0x30 == 0x10) {
+            CompositionLocalProvider(LocalPreviewDarkTheme provides false) { content() }
+        } else {
+            content()
+        }
+    }
+}
+
+@OptIn(com.github.takahirom.roborazzi.ExperimentalRoborazziApi::class)
 private val screenshotTester =
     DefaultDesktopComposePreviewTester(
         capturer =
             DefaultDesktopComposePreviewTester.Capturer { parameter ->
-                setContent {
-                    // Roborazzi supplies dark mode, but leaves explicit day mode to the host theme.
-                    if (parameter.preview.previewInfo.uiMode and 0x30 == 0x10) {
-                        CompositionLocalProvider(LocalPreviewDarkTheme provides false) { parameter.content() }
-                    } else {
-                        parameter.content()
-                    }
-                }
+                setContent { parameter.PreviewViewport() }
                 advanceMainClockFor(parameter)
                 onNodeWithTag(AZKAR_PREVIEW_CAPTURE_TAG, useUnmergedTree = true)
                     .captureRoboImage(parameter.filePath, parameter.roborazziOptions.withLosslessWebp())
@@ -54,13 +63,7 @@ private val recompositionTester =
                 var probe by mutableIntStateOf(0)
                 setTrackedContent {
                     Box(Modifier.fillMaxSize()) {
-                        if (parameter.preview.previewInfo.uiMode and 0x30 == 0x10) {
-                            CompositionLocalProvider(
-                                LocalPreviewDarkTheme provides false,
-                            ) { parameter.content() }
-                        } else {
-                            parameter.content()
-                        }
+                        parameter.PreviewViewport()
                         PreviewTrackingProbe(probe)
                     }
                 }

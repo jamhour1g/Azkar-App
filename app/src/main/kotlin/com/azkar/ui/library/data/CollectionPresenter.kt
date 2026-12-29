@@ -112,7 +112,15 @@ class CollectionPresenter(
             id = remembrance.id ?: MISSING_ID,
             category = primaryCategory(remembrance),
             primaryPreview = preview(localizedPrimaryText(remembrance), PREVIEW_MAX_LENGTH),
-            secondaryPreview = preview(localizedSecondaryText(remembrance), PREVIEW_MAX_LENGTH),
+            secondaryPreview =
+                preview(
+                    RemembranceI18n
+                        .resolveTranslations(remembrance, uiLocale)
+                        ?.explanationPair
+                        ?.text
+                        .orEmpty(),
+                    PREVIEW_MAX_LENGTH,
+                ),
             source = remembrance.source ?: sourceUnknown,
             isFavorite = remembrance.isFavorite,
             inCustomCollections = inCustomCollections,
@@ -256,27 +264,32 @@ class CollectionPresenter(
      * specific tag and matching on the language alone is what survives a reader whose Arabic locale
      * carries a region the data does not.
      */
-    fun arabicText(remembrance: Remembrance): String =
-        remembrance.translations[ARABIC_LOCALE]
-            ?.translationPair
-            ?.text
-            ?.takeIf(::hasText)
-            .orEmpty()
+    fun arabicText(remembrance: Remembrance): String = remembrance.textIn(ARABIC_LOCALE)
 
-    /**
-     * The English meaning of the remembrance, whatever the interface is written in.
-     *
-     * The mirror of [arabicText], and for the mirror's reason: the panel this fills is captioned as a
-     * translation, and a translation panel showing the reader's own language is not a translation. In
-     * an Arabic window this is the only English on the card, and in an English window it is the whole
-     * point of having one beside the Arabic.
-     */
-    fun englishText(remembrance: Remembrance): String =
-        remembrance.translations[ENGLISH_LOCALE]
-            ?.translationPair
-            ?.text
-            ?.takeIf(::hasText)
-            .orEmpty()
+    fun englishText(remembrance: Remembrance): String = remembrance.textIn(ENGLISH_LOCALE)
+
+    /** Resolve the original, an available translation, and any explanation independently. */
+    internal fun readingPassage(remembrance: Remembrance): ReadingPassage {
+        val arabic = arabicText(remembrance)
+        val local = RemembranceI18n.resolveTranslations(remembrance, uiLocale)
+        val primary = local?.translationPair?.text.orEmpty()
+        val original =
+            arabic.ifBlank { primary }.ifBlank {
+                remembrance.translations.values
+                    .firstNotNullOfOrNull {
+                        it.translationPair.text.takeIf(
+                            ::hasText,
+                        )
+                    }.orEmpty()
+            }
+        val translation = if (primary.isBlank() || primary == original) englishText(remembrance) else primary
+        return ReadingPassage(
+            original = original,
+            translation = translation.takeUnless { it.trim() == original.trim() }.orEmpty(),
+            explanation = local?.explanationPair?.text.orEmpty(),
+            source = remembrance.source.orEmpty(),
+        )
+    }
 
     private fun hasText(value: String?): Boolean = !value.isNullOrBlank()
 

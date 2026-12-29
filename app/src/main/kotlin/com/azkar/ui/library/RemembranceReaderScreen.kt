@@ -1,19 +1,24 @@
 package com.azkar.ui.library
 
+import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -24,20 +29,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.azkar.generated.resources.Res
-import com.azkar.generated.resources.collectionsToastTitle
 import com.azkar.generated.resources.libraryActionCopy
-import com.azkar.generated.resources.libraryActionCopyCopied
-import com.azkar.generated.resources.libraryActionFavorite
 import com.azkar.generated.resources.remembranceReaderBack
 import com.azkar.generated.resources.remembranceReaderMissingHint
 import com.azkar.generated.resources.remembranceReaderMissingTitle
@@ -45,11 +45,8 @@ import com.azkar.ui.components.ActionIcons
 import com.azkar.ui.components.AzkarCard
 import com.azkar.ui.components.TooltipIconButton
 import com.azkar.ui.components.pressableClick
-import com.azkar.ui.shell.NotificationPriority
 import com.azkar.ui.shell.ShowToast
 import com.azkar.ui.theme.AzkarTheme
-import kotlinx.coroutines.CoroutineName
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -95,96 +92,39 @@ fun RemembranceReaderScreen(
     }
 
     val presenter = detail.presenter
-    val clipboard = LocalClipboard.current
-    val scope = rememberCoroutineScope { CoroutineName("RemembranceReaderScreen") }
-    val toastTitle = stringResource(Res.string.collectionsToastTitle)
-    val copiedLabel = stringResource(Res.string.libraryActionCopyCopied)
+    val copyPassage = passageCopyAction(showToast)
+    val passage = remember(remembrance, presenter) { presenter.readingPassage(remembrance) }
+    val copyable = passage.copyText
+    val scroll = rememberScrollState()
+    Box(modifier.fillMaxSize().background(colors.background)) {
+        Column(
+            modifier =
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .widthIn(max = 960.dp)
+                    .fillMaxSize()
+                    .verticalScroll(scroll)
+                    .padding(READER_PAGE_PADDING),
+        ) {
+            ReaderHeader(
+                onBack = onBack,
+                tags = presenter.categories(remembrance),
+                isFavorite = remembrance.isFavorite,
+                onCopy = if (copyable.isNotBlank()) ({ copyPassage(copyable) }) else null,
+                onToggleFavorite = { detail.toggleFavorite() },
+            )
 
-    val arabic = presenter.arabicText(remembrance)
-    val translation = presenter.localizedPrimaryText(remembrance)
-    val citation = presenter.localizedSecondaryText(remembrance)
-    val source = presenter.sourceLabel(remembrance)
-
-    // The Arabic and the meaning, and nothing else. A citation is a reference rather than part of the
-    // passage, so pasting one without the other leaves the reader with something they cannot use, and
-    // pasting all four turns the clipboard into a wall of text where the two lines that matter are lost.
-    val copyable =
-        remember(arabic, translation) {
-            listOf(arabic, translation).filter { it.isNotBlank() }.joinToString(COPY_LINE_BREAK)
+            AzkarCard(
+                modifier = Modifier.padding(top = READER_REGION_GAP).fillMaxWidth(),
+                shape = RoundedCornerShape(READER_CARD_SHAPE),
+                contentPadding = READER_CARD_PADDING,
+            ) {
+                RemembranceText(passage)
+            }
         }
-
-    Column(
-        modifier =
-            modifier
-                .fillMaxSize()
-                .background(colors.background)
-                .padding(READER_PAGE_PADDING)
-                .verticalScroll(rememberScrollState()),
-    ) {
-        ReaderHeader(
-            onBack = onBack,
-            tags = presenter.categories(remembrance),
-            isFavorite = remembrance.isFavorite,
-            onCopy =
-                if (copyable.isNotBlank()) {
-                    (
-                        {
-                            scope.launch {
-                                clipboard.setPlainText(copyable)
-                                showToast(toastTitle, copiedLabel, NotificationPriority.LOW)
-                            }
-                        }
-                    )
-                } else {
-                    null
-                },
-            onToggleFavorite = { detail.toggleFavorite() },
-        )
-
-        ReaderPassageCard(
-            arabic = arabic,
-            citation = citation,
-            translation = translation,
-            source = source,
-            modifier = Modifier.fillMaxWidth().padding(top = READER_REGION_GAP),
-        )
-    }
-}
-
-/**
- * The passage itself, in the one card the page is made of.
- *
- * Its own function so that the two decisions this screen makes about the text — the full citation
- * rather than the publisher, and no cap on the meaning — are stated once, next to each other, rather
- * than buried in the middle of the page's layout.
- */
-@Composable
-private fun ReaderPassageCard(
-    arabic: String,
-    citation: String,
-    translation: String,
-    source: String,
-    modifier: Modifier = Modifier,
-) {
-    AzkarCard(
-        modifier = modifier,
-        shape = RoundedCornerShape(READER_CARD_SHAPE),
-        contentPadding = READER_CARD_PADDING,
-    ) {
-        RemembranceText(
-            arabic = arabic,
-            citation = citation,
-            translation = translation,
-            // The full citation rather than the publisher, because the reference is the reason to
-            // come to this page for anything but the Arabic. The tiles clamp it because a card has
-            // eleven characters; a page has the width to answer "which hadith".
-            source = source,
-            // No cap here, and that is the difference between this page and the card. A visitor
-            // who came for the meaning is owed all of it: an ellipsis at the end of a translation
-            // is a sentence the reader has to go and find somewhere else, and this is the one
-            // screen in the app with the width to finish it. The card's three lines are not a
-            // house rule this page has to obey.
-            translationLines = Int.MAX_VALUE,
+        VerticalScrollbar(
+            adapter = rememberScrollbarAdapter(scroll),
+            modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
         )
     }
 }
@@ -261,7 +201,7 @@ private fun ReaderHeader(
             if (onToggleFavorite != null) {
                 TooltipIconButton(
                     icon = ActionIcons.favorite(on = isFavorite),
-                    tooltip = stringResource(Res.string.libraryActionFavorite),
+                    tooltip = favoriteActionLabel(isFavorite),
                     onClick = onToggleFavorite,
                     buttonSize = READER_ACTION_SIZE,
                     iconSize = READER_ACTION_GLYPH,
@@ -271,12 +211,13 @@ private fun ReaderHeader(
         }
 
         if (tags.isNotEmpty()) {
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth().padding(top = READER_TAGS_GAP),
                 horizontalArrangement = Arrangement.spacedBy(READER_TAG_GAP),
+                verticalArrangement = Arrangement.spacedBy(READER_TAG_GAP),
             ) {
                 tags.forEach { tag ->
-                    ReaderTag(label = tag, modifier = Modifier.weight(1f, fill = false))
+                    ReaderTag(label = tag)
                 }
             }
         }
@@ -386,9 +327,9 @@ private val READER_CARD_SHAPE = 20.dp
 
 private val READER_CARD_PADDING = 24.dp
 
-private val READER_ACTION_SIZE = 32.dp
+private val READER_ACTION_SIZE = 38.dp
 
-private val READER_ACTION_GLYPH = 14.dp
+private val READER_ACTION_GLYPH = 18.dp
 
 private val READER_ACTION_GAP = 8.dp
 
@@ -416,7 +357,4 @@ private val READER_TAG_PAD_X = 10.dp
 
 private val READER_TAG_PAD_Y = 4.dp
 
-private val READER_TAG_SP = 11.sp
-
-/** Two lines of the same passage, separated by a blank one rather than run together. */
-private const val COPY_LINE_BREAK = "\n\n"
+private val READER_TAG_SP = 12.sp

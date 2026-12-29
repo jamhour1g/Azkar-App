@@ -6,11 +6,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -36,6 +39,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -62,6 +66,7 @@ import com.azkar.ui.preview.previewCollectionStats
 import com.azkar.ui.preview.previewCollectionStatsVariants
 import com.azkar.ui.theme.AzkarComponentShowcasePreview
 import com.azkar.ui.theme.AzkarTheme
+import com.azkar.ui.theme.isRtlLayout
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -95,51 +100,64 @@ internal fun CollectionMemberToolbar(
     actions: MemberToolbarActions,
     modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val stacked = maxWidth < 790.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            maxItemsInEachRow = if (stacked) 1 else 2,
+            horizontalArrangement = Arrangement.spacedBy(TOOLBAR_GAP),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (stats.hasMembers) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    MemberProgress(stats = stats, modifier = Modifier.weight(1f))
+                    if (gates.canResetProgress) {
+                        ToolbarIconAction(
+                            icon = Icons.Filled.RestartAlt,
+                            tooltip = stringResource(Res.string.collectionDetailActionResetProgress),
+                            onClick = actions.onRequestReset,
+                        )
+                    }
+                    if (gates.canStart) {
+                        ToolbarStartButton(inProgress = stats.completedMembers > 0, onClick = actions.onStart)
+                    }
+                }
+            }
+            MemberViewOptions(view, sort, actions)
+        }
+    }
+}
+
+@Composable
+private fun MemberViewOptions(
+    view: CollectionMemberView,
+    sort: CollectionMemberSort,
+    actions: MemberToolbarActions,
+) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(TOOLBAR_GAP),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        MemberProgress(stats = stats, modifier = Modifier.weight(1f))
-
-        Spacer(Modifier.width(TOOLBAR_GAP))
-
-        // Start and reset, together, because they are the same verb pointed both ways: one moves the
-        // counts forward and the other throws them away. Split across a band and a row they read as
-        // two unrelated controls, and the reader who had lost their place had to decide which end of
-        // the page to look at to find out.
-        //
-        // Neither is drawn when it has nothing to do. A start button on an empty collection and a
-        // disabled reset on one nobody has recited are both controls that say "you cannot do anything
-        // here" before the reader has worked out whether they have done anything at all.
-        if (gates.canStart) {
-            ToolbarStartButton(
-                inProgress = stats.completedMembers > 0,
-                onClick = actions.onStart,
-            )
-            Spacer(Modifier.width(TOOLBAR_GAP))
-        }
-        if (gates.canResetProgress) {
-            ToolbarIconAction(
-                icon = Icons.Filled.RestartAlt,
-                tooltip = stringResource(Res.string.collectionDetailActionResetProgress),
-                onClick = actions.onRequestReset,
-            )
-            Spacer(Modifier.width(TOOLBAR_GAP))
-        }
-
         MemberViewToggle(view = view, onViewSelected = actions.onViewSelected)
-
-        Spacer(Modifier.width(TOOLBAR_GAP))
-
-        Text(
-            text = stringResource(Res.string.collectionMembersSortBy),
-            color = AzkarTheme.colors.textSecondary,
-            fontSize = TOOLBAR_LABEL_SP,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-        )
-        Spacer(Modifier.width(TOOLBAR_SORT_GAP))
-        ToolbarSortPicker(sort = sort, onSortSelected = actions.onSortSelected)
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(TOOLBAR_SORT_GAP),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(Res.string.collectionMembersSortBy),
+                color = AzkarTheme.colors.textSecondary,
+                fontSize = TOOLBAR_LABEL_SP,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+            )
+            ToolbarSortPicker(sort = sort, onSortSelected = actions.onSortSelected)
+        }
     }
 }
 
@@ -168,7 +186,7 @@ private fun ToolbarStartButton(
     Row(
         modifier =
             modifier
-                .height(TOOLBAR_ACTION_SIZE)
+                .heightIn(min = TOOLBAR_ACTION_SIZE)
                 .clip(RoundedCornerShape(TOOLBAR_SEGMENT_SHAPE))
                 .background(colors.primary)
                 // Scale 1f for the reason [MemberViewSegment] gives: the press feedback is the tint,
@@ -243,14 +261,15 @@ private fun MemberProgress(
             color = colors.textPrimary,
             fontSize = TOOLBAR_COUNT_SP,
             fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
         )
         CompletionTrack(
             completion = stats.completion,
             fillBrush =
                 mirrorHorizontalGradient(
                     listOf(colors.primary, colors.primaryStrong),
-                    isRtl = false,
+                    isRtl = isRtlLayout(),
                 ),
             modifier =
                 Modifier
@@ -326,7 +345,7 @@ private fun MemberViewToggle(
     Row(
         modifier =
             modifier
-                .height(TOOLBAR_ACTION_SIZE)
+                .heightIn(min = TOOLBAR_ACTION_SIZE)
                 .clip(shape)
                 .border(1.dp, AzkarTheme.colors.border, shape),
         verticalAlignment = Alignment.CenterVertically,
@@ -374,7 +393,7 @@ private fun MemberViewSegment(
     Row(
         modifier =
             modifier
-                .height(TOOLBAR_ACTION_SIZE)
+                .heightIn(min = TOOLBAR_ACTION_SIZE)
                 .background(if (selected) colors.primary else Color.Transparent)
                 .pressableClick(scale = 1f, onClick = onClick)
                 .padding(horizontal = TOOLBAR_SEGMENT_PAD_X),
@@ -431,7 +450,7 @@ private fun ToolbarSortPicker(
             modifier =
                 Modifier
                     .width(TOOLBAR_SORT_WIDTH)
-                    .height(TOOLBAR_ACTION_SIZE)
+                    .heightIn(min = TOOLBAR_ACTION_SIZE)
                     .clip(shape)
                     .border(1.dp, colors.border, shape)
                     .pressableClick { expanded = true }
@@ -636,11 +655,11 @@ private fun CollectionMemberSort.resource() =
     }
 
 private val TOOLBAR_ACTION_GLYPH = 16.dp
-private val TOOLBAR_ACTION_SIZE = 30.dp
+private val TOOLBAR_ACTION_SIZE = 36.dp
 private val TOOLBAR_CHEVRON_GLYPH = 14.dp
 private val TOOLBAR_COUNT_SP = 13.sp
 private val TOOLBAR_GAP = 16.dp
-private val TOOLBAR_LABEL_SP = 11.sp
+private val TOOLBAR_LABEL_SP = 12.sp
 private val TOOLBAR_MENU_PAD = 4.dp
 private val TOOLBAR_MENU_SHAPE = 10.dp
 private val TOOLBAR_OPTION_SHAPE = 8.dp

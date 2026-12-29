@@ -5,14 +5,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
 import androidx.compose.material3.HorizontalDivider
@@ -26,13 +22,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import com.azkar.domain.model.CollectionSummary
-import com.azkar.domain.model.TagSummary
 import com.azkar.domain.model.TagUsage
 import com.azkar.domain.model.TagUsageRemembrance
 import com.azkar.generated.resources.Res
 import com.azkar.generated.resources.collectionsMemberCount
+import com.azkar.generated.resources.previewMorningCollection
+import com.azkar.generated.resources.previewMorningPassage
+import com.azkar.generated.resources.previewQuietCollection
 import com.azkar.generated.resources.tagsUsageCollections
 import com.azkar.generated.resources.tagsUsageCollectionsTitle
 import com.azkar.generated.resources.tagsUsageCount
@@ -43,14 +40,15 @@ import com.azkar.generated.resources.tagsUsageOpenHint
 import com.azkar.generated.resources.tagsUsageRemembrances
 import com.azkar.generated.resources.tagsUsageRemembrancesTitle
 import com.azkar.generated.resources.tagsUsageTitle
-import com.azkar.ui.components.AzkarDialogSurface
+import com.azkar.ui.components.ActionIcons
+import com.azkar.ui.components.AzkarDialog
 import com.azkar.ui.components.AzkarIcons
+import com.azkar.ui.components.DialogFrame
 import com.azkar.ui.components.pressableClick
 import com.azkar.ui.theme.AzkarTheme
 import com.azkar.ui.theme.AzkarVariantsPreview
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import java.time.Instant
 import java.util.Locale
 
 /**
@@ -110,28 +108,18 @@ private fun TagUsageDialog(
     onOpenCollection: (Long) -> Unit,
     onOpenRemembrance: (Long) -> Unit,
 ) {
-    Dialog(onDismissRequest = onDismiss) {
-        AzkarDialogSurface(modifier = Modifier.widthIn(min = PANEL_MIN_WIDTH, max = PANEL_MAX_WIDTH)) {
-            Column {
-                if (usage != null) {
-                    TagDialogHeader(
-                        markName = usage.tag.name,
-                        title = stringResource(Res.string.tagsUsageTitle),
-                        subtitle = usageSubtitle(usage),
-                    )
-                    UsageBody(
-                        usage = usage,
-                        onOpenCollection = onOpenCollection,
-                        onOpenRemembrance = onOpenRemembrance,
-                    )
-                } else {
-                    Text(
-                        text = stringResource(Res.string.tagsUsageLoading),
-                        color = AzkarTheme.colors.textPrimary,
-                        fontSize = PANEL_TITLE_SP,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
+    AzkarDialog(onDismissRequest = onDismiss) {
+        DialogFrame(
+            title = stringResource(Res.string.tagsUsageTitle),
+            subtitle = usage?.let { it.tag.displayName(AzkarTheme.locale) + " · " + usageSubtitle(it) },
+            icon = ActionIcons.addMembers,
+            width = 560.dp,
+            onDismiss = onDismiss,
+        ) {
+            if (usage == null) {
+                Text(stringResource(Res.string.tagsUsageLoading), color = AzkarTheme.colors.textSecondary)
+            } else {
+                UsageBody(usage, onOpenCollection, onOpenRemembrance)
             }
         }
     }
@@ -182,13 +170,7 @@ private fun UsageBody(
         )
         return
     }
-    Column(
-        modifier =
-            Modifier
-                .padding(top = BODY_GAP)
-                .heightIn(max = PANEL_LIST_HEIGHT)
-                .verticalScroll(rememberScrollState()),
-    ) {
+    Column {
         UsageSection(
             title = stringResource(Res.string.tagsUsageCollectionsTitle),
             count = usage.collections.size,
@@ -409,29 +391,15 @@ internal fun TagUsagePanelPreview() {
     )
 }
 
-/**
- * One tag, two collections and three passages carrying it, with no holder at all.
- *
- * Every word the panel draws comes from the [TagUsage] rather than from the vocabulary, so a fixed
- * one describes this page completely.
- */
+@Composable
 private fun previewUsage(): TagUsage =
     TagUsage(
-        tag =
-            TagSummary(
-                id = 1L,
-                name = "morning",
-                createdAt = Instant.parse("2026-10-01T09:00:00Z"),
-                updatedAt = null,
-                collectionCount = 2,
-                remembranceCount = 3,
-                deletedAt = null,
-            ),
+        tag = previewTagSummary("morning", collections = 2, remembrances = 3, added = true),
         collections =
             listOf(
                 CollectionSummary(
                     id = 11L,
-                    name = "Morning azkar",
+                    name = stringResource(Res.string.previewMorningCollection),
                     description = "",
                     iconKey = "sunrise",
                     coverImagePath = null,
@@ -440,7 +408,7 @@ private fun previewUsage(): TagUsage =
                 ),
                 CollectionSummary(
                     id = 12L,
-                    name = "Quiet hours",
+                    name = stringResource(Res.string.previewQuietCollection),
                     description = "",
                     iconKey = "moon",
                     coverImagePath = null,
@@ -452,12 +420,12 @@ private fun previewUsage(): TagUsage =
             listOf(
                 TagUsageRemembrance(
                     id = 21L,
-                    texts = mapOf(Locale.ENGLISH to "Remember, the reward of the morning deeds is great."),
+                    texts = mapOf(AzkarTheme.locale to stringResource(Res.string.previewMorningPassage)),
                     source = "أذكار الصباح",
                 ),
                 TagUsageRemembrance(
                     id = 22L,
-                    texts = mapOf(Locale.forLanguageTag("ar") to "سبحان الله وبحمده"),
+                    texts = mapOf(Locale.forLanguageTag("ar") to "الحَمْدُ لِلَّهِ"),
                     source = null,
                 ),
                 TagUsageRemembrance(id = 23L, texts = emptyMap(), source = null),
@@ -476,9 +444,5 @@ private val SMALL_GAP = 8.dp
 private val SECTION_PADDING = 12.dp
 private val HINT_PADDING = 10.dp
 
-private val PANEL_MIN_WIDTH = 420.dp
-private val PANEL_MAX_WIDTH = 560.dp
-private val PANEL_LIST_HEIGHT = 380.dp
-private val PANEL_TITLE_SP = 16.sp
 private val PANEL_BODY_SP = 13.sp
 private val PANEL_HINT_SP = 11.sp

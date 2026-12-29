@@ -1,11 +1,13 @@
 package com.azkar.ui.theme
 
 import androidx.compose.material3.Typography
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.azkar.i18n.usesArabicTypeface
@@ -154,6 +156,8 @@ private fun TextStyle.step(
     copy(
         fontFamily = family,
         fontWeight = step.weight,
+        letterSpacing = if (arabic) 0.sp else letterSpacing,
+        textDirection = TextDirection.Content,
         fontSize = step.sizeSp.sp,
         lineHeight = if (arabic) step.arabicLeadingSp.sp else step.latinLeadingSp.sp,
     )
@@ -289,3 +293,18 @@ object AzkarSpacing {
     val screenPaddingTop = 24.dp
     val screenPaddingBottom = 32.dp
 }
+
+/** Mixed-language passages can use both bundled faces. Leave custom system font choices intact. */
+@Composable
+internal fun passageFont(text: String): FontFamily? {
+    val current = AzkarTheme.typography.bodyLarge.fontFamily
+    if (current != AmiriFamily && current != InterFamily) return current
+    return when (text.readingScript()) {
+        Character.UnicodeScript.ARABIC -> AmiriFamily
+        Character.UnicodeScript.LATIN -> InterFamily
+        else -> current
+    }
+}
+
+internal fun String.readingScript(): Character.UnicodeScript? =
+    firstOrNull(Char::isLetter)?.let { Character.UnicodeScript.of(it.code) }

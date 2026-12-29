@@ -8,6 +8,7 @@ import com.azkar.generated.resources.Res
 import com.azkar.generated.resources.settingsDesktopPrayerTaskbar
 import com.azkar.generated.resources.settingsPrayerTrayMenu
 import com.azkar.ui.components.AzkarToggleSwitch
+import com.azkar.ui.components.SettingRow
 import com.azkar.ui.notifications.NotificationPreferencesRepository
 import com.azkar.ui.notifications.PrayerMenuSurface
 import kotlinx.coroutines.CoroutineName
@@ -23,10 +24,10 @@ internal fun PlatformPrayerPanelSetting(
 ) {
     val enabled by preferences.desktopPrayerEnabled.collectAsState()
     val scope = rememberCoroutineScope { CoroutineName("PlatformPrayerPanelSetting") }
-    SettingsSectionBlock(
-        title = stringResource(Res.string.settingsDesktopPrayerTaskbar),
-        subtitle = stringResource(panel.settingHint),
-        headingAction = {
+    SettingRow(
+        label = stringResource(Res.string.settingsDesktopPrayerTaskbar),
+        hint = stringResource(panel.settingHint),
+        trailing = {
             AzkarToggleSwitch(
                 checked = enabled,
                 onCheckedChange = { checked -> scope.launch { preferences.setDesktopPrayerEnabled(checked) } },

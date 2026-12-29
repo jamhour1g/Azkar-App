@@ -81,6 +81,7 @@ class CollectionsState(
 
     /** Whether a whole-library read is under way. Written by the catalogue, never by this view. */
     val loading: Boolean get() = catalogue.loading
+    val loadFailed: Boolean get() = catalogue.loadFailed
 
     /** How far through each collection the user has got, which the cards draw as a bar. */
     val recitedCounts: Map<Long, Int> get() = catalogue.recitedCounts
@@ -259,7 +260,7 @@ class CollectionsState(
     }
 
     /** The shelf's own search field. Applied to names and descriptions only. */
-    var collectionQuery: String by mutableStateOf("")
+    var collectionQuery: String by mutableStateOf(initialRemembranceQuery)
 
     /**
      * The label the shelf is being narrowed by, or `null` for every label.
@@ -307,19 +308,21 @@ class CollectionsState(
         }
 
     val visibleCollections: List<RemembranceCollection>
-        get() =
-            CollectionFiltering.shelf(
-                collections = allCollections,
-                scope = scopeFilter,
-                query = collectionQuery,
-                sort = sort,
-                recitedCounts = catalogue.recitedCounts,
-                tagIds = labelFilter?.let { setOf(it) }.orEmpty(),
-                reminderCollectionIds = reminderCollectionIds,
-                // The name the sort breaks its ties on has to be the one on the cards, or a shelf
-                // sorted by anything else orders rows by a name nobody is reading.
-                uiLocale = uiLocale,
-            )
+        get() = filteredCollections(collectionQuery)
+
+    private fun filteredCollections(query: String) =
+        CollectionFiltering.shelf(
+            collections = allCollections,
+            scope = scopeFilter,
+            query = query,
+            sort = sort,
+            recitedCounts = catalogue.recitedCounts,
+            tagIds = labelFilter?.let { setOf(it) }.orEmpty(),
+            reminderCollectionIds = reminderCollectionIds,
+            // The name the sort breaks its ties on has to be the one on the cards, or a shelf
+            // sorted by anything else orders rows by a name nobody is reading.
+            uiLocale = uiLocale,
+        )
 
     val shelfTiles: List<CollectionTile>
         get() =
@@ -344,15 +347,36 @@ class CollectionsState(
     /** Cross-collection hits, grouped by the collection each was found in. Empty unless searching. */
     val searchGroups: List<SearchGroup>
         get() =
-            CollectionFiltering.groupSearchResults(
-                collections = allCollections,
-                remembrances = allRemembrances,
-                query = settledRemembranceQuery,
-            )
+            if (!isSearchingRemembrances || searchPending) {
+                emptyList()
+            } else {
+                CollectionFiltering.groupSearchResults(
+                    collections = filteredCollections(""),
+                    remembrances = allRemembrances,
+                    query = settledRemembranceQuery,
+                    uiLocale = uiLocale,
+                )
+            }
+
+    val searchPending: Boolean get() = remembranceQuery.isNotBlank() && remembranceQuery != settledRemembranceQuery
+
+    val hasFilters: Boolean get() = scopeFilter != CollectionScope.ALL || labelFilter != null
+
+    fun clearFilters() {
+        scopeFilter = CollectionScope.ALL
+        labelFilter = null
+    }
+
+    fun onSearchQueryChanged(value: String) {
+        collectionQuery = value
+        onRemembranceQueryChanged(value)
+    }
 
     val isSearchingRemembrances: Boolean get() = settledRemembranceQuery.isNotBlank()
 
-    val isEmpty: Boolean get() = !catalogue.loading && visibleCollections.isEmpty() && !isSearchingRemembrances
+    val isEmpty: Boolean get() =
+        !loadFailed && !catalogue.loading && visibleCollections.isEmpty() &&
+            !isSearchingRemembrances
 
     // ---- filter input --------------------------------------------------------------------------
 

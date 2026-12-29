@@ -6,6 +6,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,14 +24,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.azkar.generated.resources.*
 import com.azkar.ui.components.AzkarIcons
 import com.azkar.ui.components.NavButton
 import com.azkar.ui.components.TooltipIconActionButton
+import com.azkar.ui.components.TooltipIconButton
 import com.azkar.ui.components.pressableClick
 import com.azkar.ui.theme.AzkarTheme
 import org.jetbrains.compose.resources.stringResource
@@ -72,42 +79,84 @@ fun MainScreenHeader(
     modifier: Modifier = Modifier,
 ) {
     val colors = AzkarTheme.colors
-
-    Box(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .background(colors.cardBackground)
-                .padding(start = 32.dp, end = 32.dp, top = 14.dp, bottom = 14.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        BrandLockup(onClick = callbacks.onHome, modifier = Modifier.align(Alignment.CenterStart))
-
+    BoxWithConstraints(modifier.fillMaxWidth().background(colors.cardBackground)) {
+        val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+        val narrow = maxWidth < 460.dp * scale
+        val presentation =
+            when {
+                maxWidth < 340.dp * scale -> HeaderTabStyle.ICON
+                narrow -> HeaderTabStyle.LABEL
+                else -> HeaderTabStyle.BOTH
+            }
+        val inset = if (narrow) 12.dp else 26.dp
         Row(
-            modifier = Modifier.align(Alignment.Center),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = inset, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            NavButton(
-                text = stringResource(Res.string.home),
+            if (!narrow) {
+                BoxWithConstraints(Modifier.weight(1f)) {
+                    BrandLockup(
+                        onClick = callbacks.onHome,
+                        showTagline = maxWidth >= 222.dp * scale,
+                        showName = maxWidth >= 128.dp * scale,
+                    )
+                }
+            }
+            HeaderTab(
+                title = stringResource(Res.string.home),
+                icon = AzkarIcons.Home,
                 selected = activeTab == AzkarDestination.Home,
+                presentation = presentation,
                 onClick = callbacks.onHome,
-                leadingIcon = AzkarIcons.Home,
             )
-            NavButton(
-                text = stringResource(Res.string.azkarLibrary),
+            HeaderTab(
+                title = stringResource(Res.string.azkarLibrary),
+                icon = AzkarIcons.BookOpen,
                 selected = activeTab.rootTab == AzkarDestination.Library,
+                presentation = presentation,
                 onClick = callbacks.onLibrary,
-                leadingIcon = AzkarIcons.BookOpen,
             )
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                TooltipIconActionButton(
+                    icon = AzkarIcons.Settings,
+                    tooltip = stringResource(Res.string.settingsTitle),
+                    onClick = callbacks.onSettings,
+                    tint = colors.textSecondary,
+                )
+            }
         }
+    }
+}
 
-        TooltipIconActionButton(
-            icon = AzkarIcons.Settings,
-            tooltip = stringResource(Res.string.settingsTitle),
-            onClick = callbacks.onSettings,
-            tint = colors.textSecondary,
-            modifier = Modifier.align(Alignment.CenterEnd),
+private enum class HeaderTabStyle { ICON, LABEL, BOTH }
+
+@Composable
+private fun HeaderTab(
+    title: String,
+    icon: ImageVector,
+    selected: Boolean,
+    presentation: HeaderTabStyle,
+    onClick: () -> Unit,
+) {
+    if (presentation == HeaderTabStyle.ICON) {
+        val colors = AzkarTheme.colors
+        TooltipIconButton(
+            icon = icon,
+            tooltip = title,
+            onClick = onClick,
+            buttonSize = 40.dp,
+            iconSize = 20.dp,
+            background = if (selected) colors.highlight else Color.Transparent,
+            tint = if (selected) colors.primaryStrong else colors.textSecondary,
+            modifier = Modifier.semantics { this.selected = selected },
+        )
+    } else {
+        NavButton(
+            text = title,
+            selected = selected,
+            onClick = onClick,
+            leadingIcon = icon.takeIf { presentation == HeaderTabStyle.BOTH },
         )
     }
 }
@@ -126,6 +175,8 @@ fun MainScreenHeader(
 @Composable
 private fun BrandLockup(
     onClick: () -> Unit,
+    showTagline: Boolean,
+    showName: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val colors = AzkarTheme.colors
@@ -151,6 +202,7 @@ private fun BrandLockup(
             contentDescription = stringResource(Res.string.azkar),
             modifier = Modifier.size(34.dp),
         )
+        if (!showName) return@Row
         Spacer(Modifier.width(10.dp))
         Column {
             Text(
@@ -159,11 +211,15 @@ private fun BrandLockup(
                 fontSize = 19.sp,
                 fontWeight = FontWeight.Bold,
             )
-            Text(
-                text = stringResource(Res.string.yourCompanion),
-                color = colors.textSecondary,
-                fontSize = 12.sp,
-            )
+            if (showTagline) {
+                Text(
+                    text = stringResource(Res.string.yourCompanion),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    color = colors.textSecondary,
+                    fontSize = 12.sp,
+                )
+            }
         }
     }
 }

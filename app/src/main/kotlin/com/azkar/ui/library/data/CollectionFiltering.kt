@@ -201,7 +201,7 @@ object CollectionFiltering {
         normalizedQuery: String,
     ): Boolean {
         if (normalizedQuery.isEmpty()) return true
-        return searchableCollectionText(collection).contains(normalizedQuery)
+        return searchableCollectionText(collection).contains(normalizedQuery.searchKey())
     }
 
     /**
@@ -219,7 +219,7 @@ object CollectionFiltering {
             parts += name
             description?.takeIf { it.isNotBlank() }?.let(parts::add)
         }
-        return parts.joinToString(" ").lowercase(Locale.ROOT)
+        return parts.joinToString(" ").searchKey()
     }
 
     /**
@@ -363,21 +363,22 @@ object CollectionFiltering {
     fun matchesRemembrance(
         remembrance: Remembrance,
         normalizedQuery: String,
-    ): Boolean =
-        normalizedQuery.isEmpty() ||
-            remembrance.source?.lowercase(Locale.ROOT)?.contains(normalizedQuery) == true ||
+    ): Boolean {
+        val key = normalizedQuery.searchKey()
+        return key.isEmpty() ||
+            remembrance.source?.searchKey()?.contains(key) == true ||
             remembrance.tags.any { tag ->
-                tag.translations.values.any { it.lowercase(Locale.ROOT).contains(normalizedQuery) } ||
-                    tag.name.lowercase(Locale.ROOT).contains(normalizedQuery)
+                tag.translations.values.any { it.searchKey().contains(key) } || tag.name.searchKey().contains(key)
             } ||
             remembrance.translations.values.any { translations ->
                 translations.translationPair.text
-                    .lowercase(Locale.ROOT)
-                    .contains(normalizedQuery) ||
+                    .searchKey()
+                    .contains(key) ||
                     translations.explanationPair.text
-                        .lowercase(Locale.ROOT)
-                        .contains(normalizedQuery)
+                        .searchKey()
+                        .contains(key)
             }
+    }
 
     /**
      * The untagged remembrances with no membership outside the Uncategorized holding shelf.
@@ -419,4 +420,13 @@ object CollectionFiltering {
         val memberIds = collection.members.mapNotNull { it.id }.toSet()
         return catalogue.filterNot { it.id in memberIds }
     }
+}
+
+// Ignore elongation and recitation marks for matching only. Keep letters including hamza distinct.
+private val arabicSearchMarks =
+    Regex("[\u0610-\u061A\u0640\u064B-\u0652\u0670\u06D6-\u06DC\u06DF-\u06E4\u06E7\u06E8\u06EA-\u06ED]")
+
+private fun String.searchKey(): String {
+    val folded = lowercase(Locale.ROOT)
+    return if (folded.any { it in '\u0600'..'\u06ff' }) arabicSearchMarks.replace(folded, "") else folded
 }

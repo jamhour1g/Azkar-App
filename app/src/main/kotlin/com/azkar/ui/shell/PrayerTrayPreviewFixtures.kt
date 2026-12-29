@@ -8,23 +8,29 @@ import com.azkar.generated.resources.trayMenuHidePanel
 import com.azkar.generated.resources.trayMenuOpen
 import com.azkar.generated.resources.trayMenuPause
 import com.azkar.generated.resources.trayMenuQuit
+import com.azkar.generated.resources.trayNextPrayerCountdown
+import com.azkar.generated.resources.trayTimeHoursMinutes
 import com.azkar.ui.components.ActionIcons
+import com.azkar.ui.components.AzkarClock
 import com.azkar.ui.components.AzkarIcons
 import com.azkar.ui.home.PrayerKey
 import com.azkar.ui.home.PrayerRowState
 import com.azkar.ui.home.nameResource
 import com.azkar.ui.notifications.DesktopPlatform
+import com.azkar.ui.theme.AzkarTheme
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun previewPrayerStatus(): DesktopPrayerStatus {
-    val times = listOf("4:51 AM", "11:30 AM", "2:19 PM", "4:39 PM", "5:59 PM")
+    val times = listOf(291, 690, 859, 999, 1079).map { AzkarClock.format(it, AzkarTheme.locale) }
     val prayers =
         PrayerKey.entries.zip(times).map { (key, time) ->
             PrayerRowState(key, stringResource(key.nameResource), time, time, key == PrayerKey.DHUHR, true)
         }
     val next = prayers.first { it.isNext }
-    return DesktopPrayerStatus(next.name, next.timeLabel, "2h 33m", "", prayers, false)
+    val remaining = stringResource(Res.string.trayTimeHoursMinutes, 2, 33)
+    val countdown = stringResource(Res.string.trayNextPrayerCountdown, next.name, remaining)
+    return DesktopPrayerStatus(next.name, next.timeLabel, remaining, countdown, prayers, false)
 }
 
 @Composable

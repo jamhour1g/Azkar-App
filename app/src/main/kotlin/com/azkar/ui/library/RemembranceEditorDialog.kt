@@ -1,14 +1,11 @@
 package com.azkar.ui.library
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -16,7 +13,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -25,10 +21,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import com.azkar.domain.model.Remembrance
 import com.azkar.generated.resources.Res
-import com.azkar.generated.resources.collectionsActionCancel
 import com.azkar.generated.resources.remembranceEditorArabicLabel
 import com.azkar.generated.resources.remembranceEditorArabicPlaceholder
 import com.azkar.generated.resources.remembranceEditorArabicRequired
@@ -37,11 +31,14 @@ import com.azkar.generated.resources.remembranceEditorEnglishPlaceholder
 import com.azkar.generated.resources.remembranceEditorSave
 import com.azkar.generated.resources.remembranceEditorTitle
 import com.azkar.generated.resources.remembranceEditorTranslationHelp
-import com.azkar.ui.components.AzkarDialogSurface
+import com.azkar.ui.components.ActionIcons
+import com.azkar.ui.components.AzkarDialog
 import com.azkar.ui.components.AzkarOutlinedField
-import com.azkar.ui.components.PrimaryButton
-import com.azkar.ui.components.SecondaryButton
+import com.azkar.ui.components.DialogButtons
+import com.azkar.ui.components.DialogFrame
+import com.azkar.ui.components.dialogInitialFocus
 import com.azkar.ui.library.data.CollectionPresenter
+import com.azkar.ui.library.data.textIn
 import com.azkar.ui.theme.AzkarTheme
 import org.jetbrains.compose.resources.stringResource
 
@@ -68,7 +65,7 @@ internal fun RemembranceEditorDialog(
     onDismiss: () -> Unit,
     onConfirm: (arabic: String, english: String?) -> Unit,
 ) {
-    Dialog(onDismissRequest = onDismiss) {
+    AzkarDialog(onDismissRequest = onDismiss) {
         RemembranceEditorContent(remembrance, onDismiss, onConfirm)
     }
 }
@@ -88,90 +85,46 @@ internal fun RemembranceEditorContent(
                 english = remembrance.textIn(CollectionPresenter.ENGLISH_LOCALE),
             )
         }
-    // The Box inside AzkarDialogSurface has no arrangement of its own, so the children need a
-    // Column of their own to stack. The reset dialog learned this the hard way.
-    AzkarDialogSurface(
-        modifier = Modifier.widthIn(min = 380.dp, max = 560.dp).testTag("remembrance-editor-dialog"),
+    DialogFrame(
+        title = stringResource(Res.string.remembranceEditorTitle),
+        icon = ActionIcons.edit,
+        onDismiss = onDismiss,
+        width = 600.dp,
+        modifier = Modifier.testTag("remembrance-editor-dialog"),
+        actions = {
+            DialogButtons(
+                confirmLabel = stringResource(Res.string.remembranceEditorSave),
+                onDismiss = onDismiss,
+                onConfirm = {
+                    if (draft.submit()) onConfirm(draft.arabic.trim(), draft.submittedEnglish)
+                },
+            )
+        },
     ) {
-        Column {
-            Text(
-                text = stringResource(Res.string.remembranceEditorTitle),
-                color = colors.textPrimary,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-            )
-            Spacer(Modifier.height(14.dp))
-            EditorField(
-                value = draft.arabic,
-                onValueChange = draft::typeArabic,
-                spec = arabicBoxSpec(),
-            )
-            if (draft.arabicRejected) {
-                ValidationNote(stringResource(Res.string.remembranceEditorArabicRequired))
-            }
-            Spacer(Modifier.height(12.dp))
-            EditorField(
-                value = draft.english,
-                onValueChange = draft::typeEnglish,
-                spec = englishBoxSpec(),
-            )
-            Text(
-                text = stringResource(Res.string.remembranceEditorTranslationHelp),
-                color = colors.textSecondary,
-                fontSize = 11.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 6.dp),
-            )
-            Spacer(Modifier.height(18.dp))
-            EditorButtons(draft = draft, onDismiss = onDismiss, onConfirm = onConfirm)
+        EditorField(
+            value = draft.arabic,
+            onValueChange = draft::typeArabic,
+            spec = arabicBoxSpec(),
+            initialFocus = true,
+        )
+        if (draft.arabicRejected) {
+            ValidationNote(stringResource(Res.string.remembranceEditorArabicRequired))
         }
-    }
-}
-
-/**
- * Cancel and Save, right-aligned, with Save refusing to close the dialog on an empty Arabic box.
- *
- * The refusal is the whole reason the buttons live beside the draft rather than beside the dialog:
- * whether the dialog may close and what it closes with are one decision, and a Save wired straight
- * to [onConfirm] is a Save that hands an empty string to the caller and lets it decide.
- */
-@Composable
-private fun EditorButtons(
-    draft: Draft,
-    onDismiss: () -> Unit,
-    onConfirm: (arabic: String, english: String?) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.End,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        SecondaryButton(
-            text = stringResource(Res.string.collectionsActionCancel),
-            onClick = onDismiss,
+        Spacer(Modifier.height(12.dp))
+        EditorField(
+            value = draft.english,
+            onValueChange = draft::typeEnglish,
+            spec = englishBoxSpec(),
         )
-        Spacer(Modifier.width(8.dp))
-        PrimaryButton(
-            text = stringResource(Res.string.remembranceEditorSave),
-            onClick = {
-                if (draft.submit()) {
-                    onConfirm(draft.arabic.trim(), draft.submittedEnglish)
-                }
-            },
+        Text(
+            text = stringResource(Res.string.remembranceEditorTranslationHelp),
+            color = colors.textSecondary,
+            fontSize = 11.sp,
+            modifier = Modifier.padding(top = 6.dp),
         )
     }
 }
 
-/**
- * Everything about one editor box that follows from the *language* it holds rather than from its text.
- *
- * The two boxes in this dialog differ only in that choice, and it decides all four of these at once:
- * the label, the placeholder, the height and the caret. Bundling them means a box cannot end up with an
- * Arabic label above an English caret, which is exactly the mistake four independent parameters invite
- * once somebody adds a third language.
- */
 @Immutable
 private data class EditorBoxSpec(
     val label: String,
@@ -219,6 +172,7 @@ private fun EditorField(
     value: String,
     onValueChange: (String) -> Unit,
     spec: EditorBoxSpec,
+    initialFocus: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier) {
@@ -227,7 +181,7 @@ private fun EditorField(
             value = value,
             onValueChange = onValueChange,
             placeholder = spec.placeholder,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = if (initialFocus) Modifier.fillMaxWidth().dialogInitialFocus() else Modifier.fillMaxWidth(),
             singleLine = false,
             minHeight = spec.minHeight,
             textDirection = spec.direction,
@@ -293,9 +247,6 @@ private class Draft(
         return arabic.isNotBlank()
     }
 }
-
-/** What this remembrance renders in [locale], or an empty string when it carries nothing for it. */
-private fun Remembrance.textIn(locale: java.util.Locale): String = translations[locale]?.translationPair?.text.orEmpty()
 
 @Composable
 private fun FieldLabel(text: String) {

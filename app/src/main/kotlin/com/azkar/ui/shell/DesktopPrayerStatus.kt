@@ -13,6 +13,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import com.azkar.generated.resources.Res
 import com.azkar.generated.resources.desktopPrayerTomorrowTime
 import com.azkar.generated.resources.trayNextPrayerCountdown
+import com.azkar.generated.resources.trayTimeHours
+import com.azkar.generated.resources.trayTimeHoursMinutes
+import com.azkar.generated.resources.trayTimeMinutes
+import com.azkar.generated.resources.trayTimeUnderMinute
 import com.azkar.ui.components.AzkarClock
 import com.azkar.ui.components.AzkarIcons
 import com.azkar.ui.home.PrayerKey
@@ -62,38 +66,36 @@ internal class DesktopPrayerStatusState(
 ) {
     private val model = PrayerTimesModel(locale, location)
     private val currentStatus = mutableStateOf<DesktopPrayerStatus?>(null)
-    private var countdownFormat: String? = null
-    private var tomorrowTimeFormat = ""
+    private var labels: DesktopPrayerLabels? = null
     private var lastKey: PrayerKey? = null
 
     val status: State<DesktopPrayerStatus?> = currentStatus
 
     suspend fun start() {
-        if (countdownFormat != null) return
+        if (labels != null) return
         model.load()
-        tomorrowTimeFormat = getString(Res.string.desktopPrayerTomorrowTime)
-        countdownFormat = getString(Res.string.trayNextPrayerCountdown)
+        labels = DesktopPrayerLabels.load(locale)
         tick()
     }
 
     /** Read the wall clock on each tick so the display catches up after sleep or a clock change. */
     fun tick(now: ZonedDateTime = ZonedDateTime.now(ZoneId.of(location.zoneId))) {
-        val format = countdownFormat ?: return
+        val display = labels ?: return
         val schedule = model.snapshot(now)
         val next = schedule.nextPrayer ?: return
         if (next.key != lastKey) {
             lastKey = next.key
             logger.info { "Next prayer is ${next.name} at ${next.at.toLocalDateTime()}" }
         }
-        val remaining = formatRemaining(next.remaining)
+        val remaining = display.formatRemaining(next.remaining)
         val prayerTime = AzkarClock.format(next.at.toLocalTime(), locale)
         val nextIsTomorrow = next.at.toLocalDate() != now.toLocalDate()
         val updatedStatus =
             DesktopPrayerStatus(
                 prayerName = next.name,
-                timeLabel = if (nextIsTomorrow) String.format(locale, tomorrowTimeFormat, prayerTime) else prayerTime,
+                timeLabel = if (nextIsTomorrow) display.tomorrowTime(prayerTime) else prayerTime,
                 remainingLabel = remaining,
-                countdownLabel = String.format(locale, format, next.name, remaining),
+                countdownLabel = display.countdown(next.name, remaining),
                 today = schedule.rows,
                 nextIsTomorrow = nextIsTomorrow,
             )
@@ -135,17 +137,52 @@ internal fun rememberDesktopPrayerStatus(locale: Locale): State<DesktopPrayerSta
     return source.status
 }
 
-/** Whole remaining minutes, with durations below a minute displayed as `<1m`. */
-internal fun formatRemaining(duration: Duration): String {
-    val totalSeconds = maxOf(0L, duration.seconds)
-    if (totalSeconds < 60) return "<1m"
+/** Resolve the active language once so each tick can format synchronously for the native panels. */
+internal class DesktopPrayerLabels private constructor(
+    private val locale: Locale,
+    private val tomorrow: String,
+    private val next: String,
+    private val durations: DurationFormats,
+) {
+    private data class DurationFormats(
+        val underMinute: String,
+        val minutesOnly: String,
+        val hoursOnly: String,
+        val hoursMinutes: String,
+    )
 
-    val totalMinutes = totalSeconds / 60
-    val hours = totalMinutes / 60
-    val minutes = totalMinutes % 60
-    return when {
-        hours > 0 && minutes > 0 -> String.format(Locale.ROOT, "%dh %dm", hours, minutes)
-        hours > 0 -> String.format(Locale.ROOT, "%dh", hours)
-        else -> String.format(Locale.ROOT, "%dm", totalMinutes)
+    fun tomorrowTime(time: String): String = String.format(locale, tomorrow, time)
+
+    fun countdown(
+        name: String,
+        remaining: String,
+    ): String = String.format(locale, next, name, remaining)
+
+    fun formatRemaining(duration: Duration): String {
+        val totalMinutes = duration.toMinutes()
+        if (totalMinutes < 1) return durations.underMinute
+        val hours = totalMinutes / 60
+        val minutes = totalMinutes % 60
+        return when {
+            hours == 0L -> String.format(locale, durations.minutesOnly, minutes)
+            minutes == 0L -> String.format(locale, durations.hoursOnly, hours)
+            else -> String.format(locale, durations.hoursMinutes, hours, minutes)
+        }
+    }
+
+    companion object {
+        suspend fun load(locale: Locale): DesktopPrayerLabels =
+            DesktopPrayerLabels(
+                locale = locale,
+                tomorrow = getString(Res.string.desktopPrayerTomorrowTime),
+                next = getString(Res.string.trayNextPrayerCountdown),
+                durations =
+                    DurationFormats(
+                        underMinute = getString(Res.string.trayTimeUnderMinute),
+                        minutesOnly = getString(Res.string.trayTimeMinutes),
+                        hoursOnly = getString(Res.string.trayTimeHours),
+                        hoursMinutes = getString(Res.string.trayTimeHoursMinutes),
+                    ),
+            )
     }
 }

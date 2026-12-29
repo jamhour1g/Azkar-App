@@ -157,7 +157,7 @@ class CollectionSessionState(
     }
 
     /**
-     * The first passage after [from] that has not been counted yet, or null at the end of the shelf.
+     * Whether an uncounted passage follows the current one.
      *
      * Scans on from the current passage rather than asking the whole collection, because "the next
      * one after this" is a question about position: a global query would wrap round to the beginning
@@ -165,6 +165,12 @@ class CollectionSessionState(
      *
      * A member with no id cannot be counted against, so it is never a candidate.
      */
+    val canSkip: Boolean
+        get() {
+            val source = collection ?: return false
+            return nextUncountedAfter(source, current ?: return false) != null
+        }
+
     private fun nextUncountedAfter(
         source: RemembranceCollection,
         from: Remembrance,
@@ -254,7 +260,10 @@ class CollectionSessionState(
     fun readId(): Long? = current?.id
 
     /** Forgets the collection's progress and starts the session over. */
-    fun restart() = detail.resetProgress()
+    fun restart() {
+        pinnedId = null
+        detail.resetProgress()
+    }
 }
 
 private const val UPCOMING_COUNT = 3

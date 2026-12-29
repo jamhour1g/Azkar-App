@@ -38,6 +38,7 @@ import com.azkar.testing.assertTrackedStable
 import com.azkar.testing.withDesktopDejavu
 import com.azkar.ui.notifications.NotificationAction
 import com.azkar.ui.notifications.NotificationContent
+import com.azkar.ui.theme.AppTypography
 import com.azkar.ui.theme.AzkarTheme
 import de.infix.testBalloon.framework.core.testSuite
 import dejavu.resetRecompositionCounts
@@ -150,13 +151,14 @@ private fun cardTest(
     darkTheme: Boolean = false,
     cardWidth: Dp = DEFAULT_CARD_WIDTH,
     cardHeight: Dp = DEFAULT_CARD_HEIGHT,
+    typography: AppTypography = AppTypography(),
     maxRecompositions: Int = 0,
     content: @Composable () -> Unit,
     block: SkikoComposeUiTest.() -> Unit,
 ) {
     trackedCardUiTest {
         setTrackedContent {
-            AzkarTheme(darkTheme = darkTheme, uiLocale = locale) {
+            AzkarTheme(darkTheme = darkTheme, uiLocale = locale, typography = typography) {
                 Box(
                     modifier = Modifier.fillMaxSize().padding(12.dp),
                     contentAlignment = Alignment.Center,
@@ -631,6 +633,47 @@ val NotificationCardSuite by testSuite("The overlay notification card") {
         }
         cardTest(cardHeight = 120.dp, content = { passageCard(passage = long) }) {
             onNodeWithText("سُبْحَانَ", substring = true).assertIsDisplayed()
+        }
+    }
+
+    test("the minimum fixed height leaves enough room for a full prayer time") {
+        cardTest(
+            cardWidth = 300.dp,
+            cardHeight = 120.dp,
+            typography = AppTypography(scalePercent = AppTypography.MAX_SCALE_PERCENT),
+            locale = ARABIC,
+            darkTheme = true,
+            content = { prayerCard() },
+        ) {
+            val time = onNodeWithText("5:12 PM", useUnmergedTree = true).assertIsDisplayed().getBoundsInRoot()
+            val city =
+                onNodeWithText("Ramallah, Palestine", useUnmergedTree = true)
+                    .assertIsDisplayed()
+                    .getBoundsInRoot()
+            assertThat(time.height.value).isGreaterThanOrEqualTo(55f)
+            assertThat(time.top.value).isGreaterThanOrEqualTo(city.bottom.value)
+        }
+    }
+
+    test("a long title still leaves a usable dismiss control on the narrowest card") {
+        val title = "A very long notice about the status of the latest application update"
+        cardTest(
+            cardWidth = 300.dp,
+            cardHeight = 120.dp,
+            content = {
+                NotificationCard(
+                    item = plainNotice().copy(title = title),
+                    onOpen = {},
+                    onDismiss = {},
+                    onPauseChanged = {},
+                    modifier = Modifier.testTag(CARD_TAG),
+                )
+            },
+        ) {
+            val dismiss = onNodeWithContentDescription(ENGLISH_DISMISS_LABEL).assertIsDisplayed().getBoundsInRoot()
+            val label = onNodeWithText(title, useUnmergedTree = true).getBoundsInRoot()
+            assertThat(dismiss.width.value).isGreaterThanOrEqualTo(32f)
+            assertThat(label.right.value).isLessThanOrEqualTo(dismiss.left.value)
         }
     }
 

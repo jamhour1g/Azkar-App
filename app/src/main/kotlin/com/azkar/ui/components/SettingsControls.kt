@@ -7,17 +7,21 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -33,6 +37,47 @@ import com.azkar.ui.notifications.presentation.OverlayPlacement
 import com.azkar.ui.theme.AzkarSpacing
 import com.azkar.ui.theme.AzkarTheme
 import org.jetbrains.compose.resources.stringResource
+import java.text.NumberFormat
+
+/**
+ * Measure the control first. Keep a readable label column, or give both items their own line.
+ * Measuring once preserves focus and edited values when a resize changes the arrangement.
+ */
+@Composable
+internal fun SettingsRowLayout(
+    modifier: Modifier = Modifier,
+    control: (@Composable () -> Unit)?,
+    label: @Composable () -> Unit,
+) {
+    Layout(
+        modifier = modifier.fillMaxWidth(),
+        content = {
+            Box { label() }
+            if (control != null) Box { control() }
+        },
+    ) { children, constraints ->
+        val available = constraints.copy(minWidth = 0, minHeight = 0)
+        val action = children.getOrNull(1)?.measure(available)
+        val gap = AzkarSpacing.md.roundToPx()
+        val inline = action != null && constraints.maxWidth - action.width - gap >= 184.sp.roundToPx()
+        val labelWidth = if (inline) constraints.maxWidth - action.width - gap else constraints.maxWidth
+        val copy = children.first().measure(available.copy(maxWidth = labelWidth))
+        val height =
+            when {
+                action == null -> copy.height
+                inline -> maxOf(copy.height, action.height)
+                else -> copy.height + gap + action.height
+            }
+        val width = if (constraints.hasBoundedWidth) constraints.maxWidth else copy.width + (action?.width ?: 0) + gap
+        layout(width, height.coerceIn(constraints.minHeight, constraints.maxHeight)) {
+            copy.placeRelative(0, if (inline) (height - copy.height) / 2 else 0)
+            action?.placeRelative(
+                if (inline) width - action.width else 0,
+                if (inline) (height - action.height) / 2 else copy.height + gap,
+            )
+        }
+    }
+}
 
 /**
  * One labelled control, with room for a switch, a dropdown or a stepper on the trailing edge.
@@ -51,12 +96,8 @@ fun SettingRow(
     trailing: @Composable () -> Unit,
 ) {
     val colors = AzkarTheme.colors
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(AzkarSpacing.md),
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
+    SettingsRowLayout(modifier = modifier.padding(vertical = 4.dp), control = trailing) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = label,
                 color = if (enabled) colors.textPrimary else colors.textSecondary,
@@ -64,10 +105,9 @@ fun SettingRow(
                 fontWeight = FontWeight.SemiBold,
             )
             if (hint != null) {
-                Text(text = hint, color = colors.textSecondary, fontSize = 11.sp)
+                Text(text = hint, color = colors.textSecondary, fontSize = 12.sp)
             }
         }
-        trailing()
     }
 }
 
@@ -119,14 +159,7 @@ fun StepperRow(
     }
 }
 
-/**
- * The minus/number/plus trio, without the label, for the rows that carry one inline.
- *
- * [STEPPER_WIDTH] is fixed rather than measured so that the steppers in a list line up with each
- * other and with the column heading above them. Rows measured independently would each centre a
- * three-digit and a one-digit value differently, and a column that wobbles is a column the eye reads
- * as broken.
- */
+/** Reserve room for three scaled digits while allowing longer localized values to grow. */
 @Composable
 fun StepperControl(
     value: Int,
@@ -135,6 +168,8 @@ fun StepperControl(
     enabled: Boolean = true,
 ) {
     val colors = AzkarTheme.colors
+    val locale = AzkarTheme.locale
+    val number = remember(locale) { NumberFormat.getIntegerInstance(locale) }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(AzkarSpacing.xs),
@@ -146,11 +181,12 @@ fun StepperControl(
             enabled = enabled && value > range.first,
         )
         Text(
-            text = value.toString(),
+            text = number.format(value),
+            textAlign = TextAlign.Center,
             color = if (enabled) colors.textPrimary else colors.textSecondary,
             fontSize = 15.sp,
             fontWeight = FontWeight.Bold,
-            modifier = Modifier.width(34.dp),
+            modifier = Modifier.widthIn(min = with(LocalDensity.current) { 34.sp.toDp() }),
             maxLines = 1,
         )
         CircleIconButton(
@@ -162,13 +198,10 @@ fun StepperControl(
     }
 }
 
-/** The width the stepper column occupies, shared by [StepperControl] and the heading above it. */
-val STEPPER_WIDTH = 76.dp
-
 /** One line of quiet explanation under a control. */
 @Composable
 fun HintText(text: String) {
-    Text(text = text, color = AzkarTheme.colors.textSecondary, fontSize = 11.sp)
+    Text(text = text, color = AzkarTheme.colors.textSecondary, fontSize = 12.sp)
 }
 
 /**

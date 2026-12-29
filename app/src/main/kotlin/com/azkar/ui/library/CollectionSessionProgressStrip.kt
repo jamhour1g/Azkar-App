@@ -3,8 +3,8 @@ package com.azkar.ui.library
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -18,7 +18,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.azkar.generated.resources.Res
@@ -76,27 +75,21 @@ internal fun CollectionSessionProgressStrip(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(STRIP_TRACK_GAP),
             ) {
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(STRIP_REMAINING_GAP),
                 ) {
                     Text(
                         text = captions.completed,
                         color = colors.textPrimary,
                         fontSize = STRIP_CAPTION_SP,
                         fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
                     )
                     if (captions.remaining != null) {
-                        Spacer(Modifier.width(STRIP_REMAINING_GAP))
                         Text(
                             text = captions.remaining,
                             color = colors.textSecondary,
                             fontSize = STRIP_CAPTION_SP,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }

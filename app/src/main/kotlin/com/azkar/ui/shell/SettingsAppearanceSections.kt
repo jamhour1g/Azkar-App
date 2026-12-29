@@ -4,10 +4,11 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,9 +21,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -42,6 +44,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
@@ -68,8 +71,8 @@ import com.azkar.generated.resources.settingsTypographyHeader
 import com.azkar.generated.resources.settingsTypographySizeHint
 import com.azkar.generated.resources.settingsTypographySizeLabel
 import com.azkar.ui.components.AzkarIcons
-import com.azkar.ui.components.AzkarOutlinedField
-import com.azkar.ui.components.pressableClick
+import com.azkar.ui.components.AzkarSelectTrigger
+import com.azkar.ui.i18n.rememberPercentFormat
 import com.azkar.ui.library.AzkarDropdown
 import com.azkar.ui.notifications.presentation.NotificationPresentationSettings
 import com.azkar.ui.preview.previewAzkarAppState
@@ -80,6 +83,7 @@ import com.azkar.ui.theme.AzkarTheme
 import com.azkar.ui.theme.AzkarVariantsPreview
 import com.azkar.ui.theme.SystemFontCatalogue
 import com.azkar.ui.theme.azkarTypography
+import com.azkar.ui.theme.isRtlLayout
 import org.jetbrains.compose.resources.stringResource
 
 // `ui/shell/SettingsAppearanceSections.kt` — everything on this page that decides what the reader
@@ -158,43 +162,51 @@ internal fun SettingsThemeSection(
         subtitle = stringResource(Res.string.settingsThemeBody),
         modifier = modifier,
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(AzkarSpacing.md)) {
-            ThemeTile(
-                option =
-                    ThemeOption(
-                        ThemePreference.DARK,
-                        stringResource(Res.string.settingsThemeDark),
-                        AzkarIcons.Moon,
-                    ),
-                selected = state.themePreference == ThemePreference.DARK,
-                onSelect = state::selectTheme,
-                preview = { DarkPreview() },
-                modifier = Modifier.weight(1f),
-            )
-            ThemeTile(
-                option =
-                    ThemeOption(
-                        ThemePreference.LIGHT,
-                        stringResource(Res.string.settingsThemeLight),
-                        AzkarIcons.Sun,
-                    ),
-                selected = state.themePreference == ThemePreference.LIGHT,
-                onSelect = state::selectTheme,
-                preview = { LightPreview() },
-                modifier = Modifier.weight(1f),
-            )
-            ThemeTile(
-                option =
-                    ThemeOption(
-                        ThemePreference.SYSTEM,
-                        stringResource(Res.string.settingsThemeSystem),
-                        Icons.Filled.BrightnessAuto,
-                    ),
-                selected = state.themePreference == ThemePreference.SYSTEM,
-                onSelect = state::selectTheme,
-                preview = { SystemPreview() },
-                modifier = Modifier.weight(1f),
-            )
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val stacked = maxWidth < 474.dp * LocalDensity.current.fontScale
+            FlowRow(
+                modifier = Modifier.fillMaxWidth().selectableGroup(),
+                horizontalArrangement = Arrangement.spacedBy(AzkarSpacing.md),
+                verticalArrangement = Arrangement.spacedBy(AzkarSpacing.sm),
+                maxItemsInEachRow = if (stacked) 1 else 3,
+            ) {
+                ThemeTile(
+                    option =
+                        ThemeOption(
+                            ThemePreference.DARK,
+                            stringResource(Res.string.settingsThemeDark),
+                            AzkarIcons.Moon,
+                        ),
+                    selected = state.themePreference == ThemePreference.DARK,
+                    onSelect = state::selectTheme,
+                    preview = { DarkPreview() },
+                    modifier = Modifier.weight(1f),
+                )
+                ThemeTile(
+                    option =
+                        ThemeOption(
+                            ThemePreference.LIGHT,
+                            stringResource(Res.string.settingsThemeLight),
+                            AzkarIcons.Sun,
+                        ),
+                    selected = state.themePreference == ThemePreference.LIGHT,
+                    onSelect = state::selectTheme,
+                    preview = { LightPreview() },
+                    modifier = Modifier.weight(1f),
+                )
+                ThemeTile(
+                    option =
+                        ThemeOption(
+                            ThemePreference.SYSTEM,
+                            stringResource(Res.string.settingsThemeSystem),
+                            Icons.Filled.BrightnessAuto,
+                        ),
+                    selected = state.themePreference == ThemePreference.SYSTEM,
+                    onSelect = state::selectTheme,
+                    preview = { SystemPreview() },
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
     }
 }
@@ -241,7 +253,7 @@ private fun ThemeTile(
                 .clip(RoundedCornerShape(TILE_CORNER))
                 .background(if (selected) colors.highlight else Color.Transparent)
                 .border(1.dp, if (selected) colors.primary else colors.border, RoundedCornerShape(TILE_CORNER))
-                .pressableClick(scale = 1f) { onSelect(option.preference) }
+                .selectable(selected = selected, role = Role.RadioButton) { onSelect(option.preference) }
                 .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(AzkarSpacing.md),
     ) {
@@ -315,7 +327,8 @@ private fun LightPreview(modifier: Modifier = Modifier) {
  */
 @Composable
 private fun SystemPreview(modifier: Modifier = Modifier) {
-    PreviewFrame(background = seamBrush(), modifier = modifier) {
+    val background = if (isRtlLayout()) seamBrush(PreviewLightSurface, PreviewDarkSurface) else seamBrush()
+    PreviewFrame(background = background, modifier = modifier) {
         Row(modifier = Modifier.fillMaxSize()) {
             Box(
                 modifier = Modifier.weight(1f).fillMaxHeight().padding(end = PREVIEW_SEAM_GAP),
@@ -519,31 +532,12 @@ private fun TypographyFontDropdown(
     val listState = rememberLazyListState()
     val density = LocalDensity.current
     Box(modifier = Modifier.width(FONT_FIELD_WIDTH)) {
-        AzkarOutlinedField(
-            value = label(selected),
-            onValueChange = {},
-            placeholder = "",
-            singleLine = true,
-            active = expanded,
+        AzkarSelectTrigger(
+            fillWidth = true,
+            label = label(selected),
+            expanded = expanded,
             modifier = Modifier.fillMaxWidth(),
-            trailingContent = {
-                Icon(
-                    imageVector = Icons.Filled.ArrowDropDown,
-                    contentDescription = null,
-                    tint = if (expanded) AzkarTheme.colors.primary else AzkarTheme.colors.textSecondary,
-                    modifier = Modifier.size(18.dp),
-                )
-            },
-        )
-        Box(
-            modifier =
-                Modifier
-                    .matchParentSize()
-                    .clip(RoundedCornerShape(10.dp))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                    ) { expanded = !expanded },
+            onClick = { expanded = !expanded },
         )
         if (expanded) {
             LaunchedEffect(selected) {
@@ -681,6 +675,7 @@ private fun TypographySizeRow(
     state: AzkarAppState,
     modifier: Modifier = Modifier,
 ) {
+    val percent = rememberPercentFormat()
     SettingsValueRow(
         label = stringResource(Res.string.settingsTypographySizeLabel),
         value = null,
@@ -689,9 +684,9 @@ private fun TypographySizeRow(
             AzkarDropdown(
                 selected = state.typography.scalePercent,
                 options = AppTypography.SCALE_STEPS,
-                label = { "$it%" },
+                label = { percent.format(it / 100.0) },
                 onSelect = state::setTextScale,
-                fieldWidth = 90.dp,
+                fieldWidth = 114.dp,
             )
         },
         modifier = modifier,
@@ -702,7 +697,7 @@ private fun TypographySizeRow(
  * Wide enough for a family name like "SF Pro Display" without the chevron crowding it, and narrow enough
  * that the field does not out-measure the sentence of prose beside it.
  */
-private val FONT_FIELD_WIDTH = 180.dp
+private val FONT_FIELD_WIDTH = 240.dp
 
 /** The picker stays this size while the installed-family list scrolls inside it. */
 private val FONT_MENU_SIZE = DpSize(width = 320.dp, height = 360.dp)

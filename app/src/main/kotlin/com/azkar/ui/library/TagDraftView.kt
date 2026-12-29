@@ -40,5 +40,20 @@ internal interface TagDraftView {
     fun addTag(raw: String): Boolean
 
     /** The options to draw, folded together with anything chosen here that storage has yet to hear of. */
-    fun tagOptions(available: List<TagOption>): List<TagOption>
+    fun tagOptions(available: List<TagOption>): List<TagOption> {
+        val unheard =
+            tags
+                .filter { chosen -> available.none { it.value.equals(chosen, ignoreCase = true) } }
+                .map(TagOption::of)
+        val options = (available + unheard).distinctBy { it.value.lowercase() }
+        val query = tagQuery.trim()
+        if (query.isEmpty()) {
+            return options
+        }
+        return options.filter {
+            it.label.contains(query, ignoreCase = true) ||
+                it.value.contains(query, ignoreCase = true) ||
+                isTagSelected(it.value)
+        }
+    }
 }

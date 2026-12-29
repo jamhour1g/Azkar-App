@@ -233,6 +233,9 @@ class CollectionsCatalogue(
                 .distinctBy { it.id }
                 .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.displayName(uiLocale) })
 
+    var loadFailed: Boolean by mutableStateOf(false)
+        private set
+
     var loading: Boolean by mutableStateOf(false)
         private set
 
@@ -362,6 +365,7 @@ class CollectionsCatalogue(
     private fun startRead(showSpinner: Boolean) {
         val version = loadVersion.incrementAndFetch()
         if (showSpinner) {
+            loadFailed = false
             loading = true
             infoLine = loadingLabel
         }
@@ -385,6 +389,7 @@ class CollectionsCatalogue(
         val snapshot =
             result.getOrElse { failure ->
                 logger.error(failure) { "Unable to load the library shelf" }
+                loadFailed = true
                 readStarted = false
                 allCollections = emptyList()
                 allRemembrances = emptyList()
@@ -397,6 +402,7 @@ class CollectionsCatalogue(
                 infoLine = loadFailedLabel
                 return
             }
+        loadFailed = false
         allCollections = snapshot.collections
         allRemembrances = snapshot.remembrances
         recitedCounts = snapshot.recitedCounts
@@ -491,22 +497,25 @@ class CollectionsCatalogue(
     fun mutate(
         description: String,
         onSuccess: CollectionNoticeKey?,
+        completed: (Boolean) -> Unit = {},
         operation: suspend () -> Unit,
     ) {
         // Held outside the callback because `runCatching` yields a `Result<Unit>`, whose `onSuccess`
         // hands back that `Unit` — naming the notice in the lambda would shadow it with the wrong type.
         val notice = onSuccess
         scope.launch {
-            runCatchingCancellable { operation() }
-                .onSuccess {
-                    if (notice != null) {
-                        onNotice = CollectionNotice.Message(notice)
+            val result =
+                runCatchingCancellable { operation() }
+                    .onSuccess {
+                        if (notice != null) {
+                            onNotice = CollectionNotice.Message(notice)
+                        }
+                    }.onFailure { failure ->
+                        logger.error(failure) { "Unable to $description" }
+                        infoLine = loadFailedLabel
+                        onNotice = CollectionNotice.Message(CollectionNoticeKey.FAILED)
                     }
-                }.onFailure { failure ->
-                    logger.error(failure) { "Unable to $description" }
-                    infoLine = loadFailedLabel
-                    onNotice = CollectionNotice.Message(CollectionNoticeKey.FAILED)
-                }
+            completed(result.isSuccess)
         }
     }
 
@@ -527,8 +536,10 @@ class CollectionsCatalogue(
         translations: Map<Locale, LocalizedPair> = emptyMap(),
         onCreated: (Long) -> Unit,
         nameLocale: Locale = Locale.ENGLISH,
+        completed: (Boolean) -> Unit = {},
     ) {
         mutate(
+            completed = completed,
             description = "create the collection \"$name\"",
             onSuccess = CollectionNoticeKey.CREATED,
         ) {
@@ -566,9 +577,11 @@ class CollectionsCatalogue(
         translations: Map<Locale, LocalizedPair>? = null,
         nameLocale: Locale? = null,
         tagLocale: Locale? = null,
+        completed: (Boolean) -> Unit = {},
     ) {
-        if (id == uncategorizedCollectionId) return
+        if (id == uncategorizedCollectionId) return completed(false)
         mutate(
+            completed = completed,
             description = "edit collection $id",
             onSuccess = CollectionNoticeKey.EDITED,
         ) {
@@ -587,9 +600,13 @@ class CollectionsCatalogue(
         }
     }
 
-    fun deleteCollection(id: Long) {
-        if (id == uncategorizedCollectionId || id == favoritesCollectionId) return
+    fun deleteCollection(
+        id: Long,
+        completed: (Boolean) -> Unit = {},
+    ) {
+        if (id == uncategorizedCollectionId || id == favoritesCollectionId) return completed(false)
         mutate(
+            completed = completed,
             description = "delete collection $id",
             onSuccess = CollectionNoticeKey.DELETED,
         ) {
@@ -706,9 +723,11 @@ class CollectionsCatalogue(
         id: Long,
         newName: String,
         nameLocale: Locale = Locale.ENGLISH,
+        completed: (Boolean) -> Unit = {},
     ) {
-        if (id == uncategorizedCollectionId) return
+        if (id == uncategorizedCollectionId) return completed(false)
         mutate(
+            completed = completed,
             description = "duplicate collection $id",
             onSuccess = CollectionNoticeKey.DUPLICATED,
         ) {

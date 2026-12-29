@@ -113,6 +113,12 @@ val CollectionsStateSuite by testSuite("The collections shelf state") {
         // every tile on it would open onto an empty page with nothing to say why.
         assertThat(state.allCollections).isEmpty()
         assertThat(state.allRemembrances).isEmpty()
+        assertThat(state.loadFailed).isTrue()
+        assertThat(state.isEmpty).isFalse()
+        gateway.failure = null
+        state.loadData()
+        assertThat(state.loadFailed).isFalse()
+        assertThat(state.allCollections).isNotEmpty()
         assertThat(state.loading).isFalse()
     }
 
@@ -743,6 +749,36 @@ val CollectionsStateSuite by testSuite("The collections shelf state") {
         }
     }
 
+    test("one search keeps passage results in scope and discards stale hits while typing") {
+        runTest {
+            val gateway =
+                FakeCollectionsGateway(
+                    collections = listOf(morningCollection(name = "Daily", members = listOf(morning))),
+                    remembrances = listOf(morning),
+                )
+            val state = stateWith(gateway, this)
+            state.loadData()
+            state.onSearchQueryChanged("morning")
+            assertThat(state.searchPending).isTrue()
+            advanceUntilIdle()
+            assertThat(state.visibleCollections).isEmpty()
+            assertThat(state.searchGroups.map { it.collectionName }).containsExactly("Daily")
+            state.scopeFilter = CollectionScope.CUSTOM
+            assertThat(state.searchGroups).isEmpty()
+            state.labelFilter = 42L
+            assertThat(state.hasFilters).isTrue()
+            state.clearFilters()
+            assertThat(state.hasFilters).isFalse()
+            assertThat(state.collectionQuery).isEqualTo("morning")
+            assertThat(state.searchGroups.map { it.collectionName }).containsExactly("Daily")
+            state.onSearchQueryChanged("different")
+            assertThat(state.searchGroups).isEmpty()
+            state.onSearchQueryChanged("")
+            assertThat(state.searchPending).isFalse()
+            assertThat(state.visibleCollections.map { it.name }).containsExactly("Daily")
+        }
+    }
+
     test("clearing the search shows the shelf again without waiting out the debounce") {
         runTest {
             val gateway =
@@ -824,6 +860,45 @@ val CollectionsStateSuite by testSuite("The collections shelf state") {
 
         assertThat(state.allCollections).isEmpty()
         assertThat(state.noticeKey).isEqualTo(CollectionNoticeKey.FAILED)
+    }
+
+    test("a second submission while the collection is saving cannot create a duplicate") {
+        runTest {
+            val state = stateWith(FakeCollectionsGateway(), this)
+            state.loadData()
+            advanceUntilIdle()
+            val draft = CollectionEditorDraft.create()
+            draft.updateName("Daily")
+            var closed = 0
+            repeat(2) { draft.save(state.catalogue, Locale.ENGLISH) { closed++ } }
+            assertThat(draft.saving).isTrue()
+            advanceUntilIdle()
+            assertThat(closed).isEqualTo(1)
+            assertThat(state.allCollections.map { it.name }).containsExactly("Daily")
+        }
+    }
+
+    test("a rejected save preserves the collection draft until retry succeeds") {
+        val gateway = FakeCollectionsGateway()
+        val (state, _) = loaded(gateway)
+        val draft = CollectionEditorDraft.create()
+        draft.updateName("For the car")
+        draft.updateDescription("Travel")
+        draft.toggleTag("travel")
+        draft.updateCoverImage("travel.jpg")
+        var closed = 0
+        gateway.failure = IllegalStateException("disk full")
+        draft.save(state.catalogue, Locale.ENGLISH) { closed++ }
+        assertThat(closed).isEqualTo(0)
+        assertThat(draft.saveFailed).isTrue()
+        assertThat(draft.saving).isFalse()
+        assertThat(draft.description).isEqualTo("Travel")
+        assertThat(draft.coverImagePath).isEqualTo("travel.jpg")
+        assertThat(draft.submittedTagNames).containsExactly("travel")
+        gateway.failure = null
+        draft.save(state.catalogue, Locale.ENGLISH) { closed++ }
+        assertThat(closed).isEqualTo(1)
+        assertThat(state.allCollections.map { it.name }).containsExactly("For the car")
     }
 
     test("a rename keeps the collection where the shelf had it") {
@@ -928,6 +1003,18 @@ val CollectionsStateSuite by testSuite("The collections shelf state") {
 
         assertThat(state.allCollections).isEmpty()
         assertThat(state.noticeKey).isEqualTo(CollectionNoticeKey.DELETED)
+    }
+
+    test("the detail view leaves only after a successful deletion") {
+        val gateway = FakeCollectionsGateway(collections = listOf(customCollection(id = 20L, name = "For the car")))
+        val (state, _) = loaded(gateway)
+        val outcomes = mutableListOf<Boolean>()
+        gateway.failure = IllegalStateException("file in use")
+        state.catalogue.deleteCollection(20L) { outcomes += it }
+        gateway.failure = null
+        state.catalogue.deleteCollection(20L) { outcomes += it }
+        assertThat(outcomes).containsExactly(false, true)
+        assertThat(state.allCollections).isEmpty()
     }
 
     test("a failed delete leaves the collection on screen and says so") {

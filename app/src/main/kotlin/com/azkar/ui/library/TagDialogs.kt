@@ -1,23 +1,17 @@
 package com.azkar.ui.library
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -29,21 +23,18 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import com.azkar.domain.model.TagSummary
 import com.azkar.generated.resources.Res
-import com.azkar.generated.resources.collectionsActionCancel
 import com.azkar.generated.resources.contentLanguageNote
-import com.azkar.generated.resources.contentPrimaryLanguage
 import com.azkar.generated.resources.contentTranslationFor
 import com.azkar.generated.resources.contentTranslationRemove
+import com.azkar.generated.resources.previewEveningCollection
+import com.azkar.generated.resources.previewLongTagName
 import com.azkar.generated.resources.tagsActionDelete
 import com.azkar.generated.resources.tagsActionSave
 import com.azkar.generated.resources.tagsDialogDeleteBody
@@ -53,20 +44,20 @@ import com.azkar.generated.resources.tagsDialogNameLabel
 import com.azkar.generated.resources.tagsDialogNamePlaceholder
 import com.azkar.generated.resources.tagsDialogNameRequired
 import com.azkar.generated.resources.tagsDialogNameTaken
-import com.azkar.generated.resources.tagsDialogRenameCurrent
 import com.azkar.generated.resources.tagsDialogRenameNote
 import com.azkar.generated.resources.tagsDialogRenameTitle
 import com.azkar.generated.resources.tagsUsageCollections
 import com.azkar.generated.resources.tagsUsageRemembrances
 import com.azkar.i18n.displayNameIn
 import com.azkar.i18n.textDirectionOf
-import com.azkar.ui.components.AzkarDialogSurface
+import com.azkar.ui.components.AzkarDialog
 import com.azkar.ui.components.AzkarFilterChip
 import com.azkar.ui.components.AzkarOutlinedField
+import com.azkar.ui.components.ConfirmAction
+import com.azkar.ui.components.DialogButtons
+import com.azkar.ui.components.DialogFrame
 import com.azkar.ui.components.IconActionButton
-import com.azkar.ui.components.PrimaryButton
-import com.azkar.ui.components.SecondaryButton
-import com.azkar.ui.library.data.CollectionPresenter
+import com.azkar.ui.components.dialogInitialFocus
 import com.azkar.ui.library.data.TagSaveResult
 import com.azkar.ui.library.model.TranslationEntry
 import com.azkar.ui.library.model.missingLanguages
@@ -80,108 +71,6 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import java.util.Locale
-
-// * `ui/library/TagDialogs.kt` — the three questions this screen asks before it changes anything, and
-// * the chrome they share.
-// *
-// * They live apart from the page because every one of them is a separate window with its own reasons
-// * for existing, and none of them is any of the others: one field asked once for a new name and once
-// * for a corrected one, and one confirmation that names what hiding a label costs. Keeping them here
-// * leaves the page itself reading as a page.
-// *
-// * They share [TagDialogHeader] and [TagMarkTile], which is the point of the redesign. Each of these
-// * windows was a bold word, a label and a field — enough to answer the question and nothing to look
-// * at, which made three of them on one screen feel like three unrelated popups rather than three views
-// * of the same vocabulary. What they now share is the mark: the tile a tag wears everywhere else in
-// * the app, sitting beside the title, so the window is already about *this* tag before a word of it is
-// * read. On the name dialog it is drawn from what is being typed, which makes it the one control on
-// * screen that answers "what will this look like" while the name is still unfinished.
-//
-
-/**
- * A title, what it is a title *of*, and the tile that says which tag.
- *
- * The subtitle is the reminder-dialog's, in the colour that reminder uses for it — the reminder dialog
- * already establishes that a dialog may name its subject under its own title, and a window whose
- * subject is a name rather than a sentence needs somewhere to put it.
- *
- * [subtitle] is null rather than empty for the create window, which has no subject yet. A row of
- * empty space under a title is worse than a tighter window.
- */
-@Composable
-internal fun TagDialogHeader(
-    markName: String,
-    title: String,
-    subtitle: String?,
-    modifier: Modifier = Modifier,
-) {
-    val colors = AzkarTheme.colors
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        TagMarkTile(name = markName)
-        Spacer(Modifier.width(MARK_GAP))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                color = colors.textPrimary,
-                fontSize = TITLE_SP,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (subtitle != null) {
-                Text(
-                    text = subtitle,
-                    color = colors.primaryStrong,
-                    fontSize = SUBTITLE_SP,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = SUBTITLE_GAP),
-                )
-            }
-        }
-    }
-}
-
-/**
- * The tile a tag wears in the list, at window size.
- *
- * Deliberately the *same* tile and not a lookalike: [tagAvatarBrush] and [iconForCollection] are the
- * list's own, so the mark here is the one the row will carry. Drawn from what is typed rather than
- * from the saved name, which is the only thing on this window that changes as you type, and it
- * changes because the answer is genuinely different — a tag named "evening" is not the tag the user
- * had in mind when they named it "morning".
- *
- * A blank name still gets a tile rather than a hole, because [CollectionPresenter.iconKeyFor] falls
- * back to a glyph for a name it does not recognise and the fallback is the point: it is what an
- * unrecognised name will look like.
- */
-@Composable
-internal fun TagMarkTile(
-    name: String,
-    modifier: Modifier = Modifier,
-    size: Dp = MARK_SIZE,
-) {
-    val colors = AzkarTheme.colors
-    Box(
-        modifier =
-            modifier
-                .size(size)
-                .clip(RoundedCornerShape(MARK_SHAPE))
-                .background(tagAvatarBrush(name)),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = iconForCollection(CollectionPresenter.iconKeyFor(name)),
-            contentDescription = null,
-            tint = colors.primaryStrong.copy(alpha = MARK_GLYPH_ALPHA),
-            modifier = Modifier.size(size * MARK_GLYPH_RATIO),
-        )
-    }
-}
 
 /**
  * The two answers a save can be refused with, resolved once before the coroutine that needs them.
@@ -313,41 +202,13 @@ private class TagNameDraft(
     }
 }
 
-/**
- * The canonical name, its field, and whatever note the last refusal left under it.
- *
- * Split out of [TagNameDialog] because the language line above the box is not part of the field: it
- * exists to say *which* language this box writes in, and it is the only place in the app that knows a
- * box's language before anything has been typed into it.
- */
 @Composable
 private fun TagPrimaryNameBlock(
     draft: TagNameDraft,
     nameLocale: Locale,
-    note: String?,
-    modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier) {
-        FieldLabel(text = stringResource(Res.string.tagsDialogNameLabel))
-        Text(
-            text =
-                stringResource(
-                    Res.string.contentPrimaryLanguage,
-                    nameLocale.displayNameIn(AzkarTheme.locale),
-                ),
-            color = AzkarTheme.colors.textSecondary,
-            fontSize = NOTE_SP,
-        )
-        Spacer(Modifier.height(SMALL_GAP))
-        TagNameField(
-            name = draft.name,
-            problem = draft.problem,
-            onNameChanged = draft::rename,
-        )
-        if (note != null) {
-            TagNameNote(note)
-        }
-    }
+    PrimaryNameLabel(label = stringResource(Res.string.tagsDialogNameLabel), locale = nameLocale)
+    TagNameField(name = draft.name, problem = draft.problem, onNameChanged = draft::rename)
 }
 
 /**
@@ -371,8 +232,7 @@ private fun TagPrimaryNameBlock(
  * same in both. [initialTranslations] seeds the other-language fields when renaming; a create has
  * none, because the tag does not exist yet.
  *
- * @param subtitle what the window is about, under the title; null for a tag that does not exist yet.
- * @param note the rule this field applies, printed under it. See [TagNameNote].
+ * @param subtitle describes how tags work or where the edited name will appear.
  */
 @Composable
 internal fun TagNameDialog(
@@ -382,7 +242,6 @@ internal fun TagNameDialog(
     onSubmit: suspend (String, Map<Locale, String>) -> TagSaveResult?,
     onDismiss: () -> Unit,
     subtitle: String? = null,
-    note: String? = null,
     initialTranslations: List<TranslationEntry> = emptyList(),
     initialNameLocale: Locale = AzkarTheme.locale,
 ) {
@@ -410,25 +269,24 @@ internal fun TagNameDialog(
             )
         }
 
-    Dialog(onDismissRequest = onDismiss) {
-        AzkarDialogSurface(modifier = Modifier.widthIn(min = DIALOG_MIN_WIDTH, max = DIALOG_MAX_WIDTH)) {
-            Column {
-                TagDialogHeader(markName = draft.name, title = title, subtitle = subtitle)
-                Spacer(Modifier.height(BODY_GAP))
-                TagPrimaryNameBlock(draft = draft, nameLocale = initialNameLocale, note = note)
-                Spacer(Modifier.height(BODY_GAP))
-                TagTranslationSection(
-                    nameLocale = initialNameLocale,
-                    edits = draft,
-                )
-                Spacer(Modifier.height(BODY_GAP))
-                DialogFooter(
+    AzkarDialog(onDismissRequest = onDismiss) {
+        DialogFrame(
+            title = title,
+            subtitle = subtitle,
+            icon = Icons.AutoMirrored.Filled.Label,
+            onDismiss = onDismiss,
+            actions = {
+                DialogButtons(
                     confirmLabel = confirmLabel,
-                    confirmEnabled = !draft.busy,
+                    enabled = !draft.busy,
                     onDismiss = onDismiss,
                     onConfirm = draft::submit,
                 )
-            }
+            },
+        ) {
+            TagPrimaryNameBlock(draft = draft, nameLocale = initialNameLocale)
+            Spacer(Modifier.height(BODY_GAP))
+            TagTranslationSection(nameLocale = initialNameLocale, edits = draft)
         }
     }
 }
@@ -560,43 +418,7 @@ internal fun TagSummary.translationEntries(): List<TranslationEntry> =
         }.sortedBy { it.locale.language }
 
 /**
- * The rule the field is about to apply, printed under it rather than kept for later.
- *
- * It used to sit in the footer of the tags page, which put a rule about *every* name on the page
- * where it read as a caption and got skimmed. The only user who needs it is the one about to type a
- * name they are unsure of, so it is printed while they are typing. Nothing here is an error, so it is
- * the muted ink rather than the theme's validation colour.
- */
-@Composable
-private fun TagNameNote(
-    note: String,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier.fillMaxWidth().padding(top = NOTE_GAP),
-        verticalAlignment = Alignment.Top,
-    ) {
-        Icon(
-            imageVector = Icons.Filled.Info,
-            contentDescription = null,
-            tint = AzkarTheme.colors.textSecondary,
-            modifier = Modifier.size(NOTE_GLYPH),
-        )
-        Spacer(Modifier.width(SMALL_GAP))
-        Text(
-            text = note,
-            color = AzkarTheme.colors.textSecondary,
-            fontSize = NOTE_SP,
-        )
-    }
-}
-
-/**
  * The name field and the line under it, together.
- *
- * The refusal row is reserved rather than conditional so the dialog does not change height between
- * a clean one and one showing a refusal — a row appearing under the field is enough to make the
- * buttons jump, which reads as the dialog reacting to the typing.
  *
  * Typing clears the refusal rather than leaving it up, because the one thing it can say — that the
  * name is taken — stops being true the moment the name is different.
@@ -615,17 +437,17 @@ private fun TagNameField(
         value = name,
         onValueChange = onNameChanged,
         placeholder = stringResource(Res.string.tagsDialogNamePlaceholder),
-        active = problem != null,
+        modifier = Modifier.fillMaxWidth().dialogInitialFocus(),
+        isError = problem != null,
         textDirection = textDirectionOf(name, ambient),
     )
-    Box(modifier = Modifier.height(SMALL_GAP)) {
-        problem?.let {
-            Text(
-                text = it,
-                color = AzkarTheme.colors.dialogValidation,
-                fontSize = NOTE_SP,
-            )
-        }
+    if (problem != null) {
+        Text(
+            text = problem,
+            color = AzkarTheme.colors.dialogValidation,
+            fontSize = 12.sp,
+            modifier = Modifier.padding(top = SMALL_GAP),
+        )
     }
 }
 
@@ -647,73 +469,20 @@ internal fun TagDeleteDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
-    Dialog(onDismissRequest = onDismiss) {
-        AzkarDialogSurface(modifier = Modifier.widthIn(min = DIALOG_MIN_WIDTH, max = DIALOG_MAX_WIDTH)) {
-            Column {
-                TagDialogHeader(
-                    markName = tag.name,
-                    title = stringResource(Res.string.tagsDialogDeleteTitle),
-                    subtitle = null,
-                )
-                Spacer(Modifier.height(BODY_GAP))
-                Text(
-                    text =
-                        stringResource(
-                            Res.string.tagsDialogDeleteBody,
-                            tag.displayName(AzkarTheme.locale),
-                            pluralStringResource(
-                                Res.plurals.tagsUsageCollections,
-                                tag.collectionCount,
-                                tag.collectionCount,
-                            ),
-                            pluralStringResource(
-                                Res.plurals.tagsUsageRemembrances,
-                                tag.remembranceCount,
-                                tag.remembranceCount,
-                            ),
-                        ),
-                    color = AzkarTheme.colors.textSecondary,
-                    fontSize = BODY_SP,
-                )
-                TagNameNote(stringResource(Res.string.tagsDialogDeleteNote))
-                Spacer(Modifier.height(BODY_GAP))
-                DialogFooter(
-                    confirmLabel = stringResource(Res.string.tagsActionDelete),
-                    onDismiss = onDismiss,
-                    onConfirm = onConfirm,
-                )
-            }
-        }
-    }
-}
-
-/**
- * Cancel beside confirm, in the arrangement the library's other dialogs use.
- *
- * Written out here rather than reused because the shared `DialogActions` in `CollectionDialogs.kt`
- * is private to that file, and these windows are the first in a different one. Duplicating four
- * lines is the cheaper answer than loosening a visibility to cover three call sites.
- */
-@Composable
-private fun DialogFooter(
-    confirmLabel: String,
-    onDismiss: () -> Unit,
-    onConfirm: () -> Unit,
-    confirmEnabled: Boolean = true,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        SecondaryButton(
-            text = stringResource(Res.string.collectionsActionCancel),
-            onClick = onDismiss,
-        )
-        PrimaryButton(
-            text = confirmLabel,
-            onClick = onConfirm,
-            enabled = confirmEnabled,
+    AzkarDialog(onDismissRequest = onDismiss) {
+        ConfirmAction(
+            title = stringResource(Res.string.tagsDialogDeleteTitle),
+            message =
+                stringResource(
+                    Res.string.tagsDialogDeleteBody,
+                    tag.displayName(AzkarTheme.locale),
+                    pluralStringResource(Res.plurals.tagsUsageCollections, tag.collectionCount, tag.collectionCount),
+                    pluralStringResource(Res.plurals.tagsUsageRemembrances, tag.remembranceCount, tag.remembranceCount),
+                ),
+            note = stringResource(Res.string.tagsDialogDeleteNote),
+            confirmLabel = stringResource(Res.string.tagsActionDelete),
+            onDismiss = onDismiss,
+            onConfirm = onConfirm,
         )
     }
 }
@@ -735,10 +504,9 @@ internal fun TagDeleteDialogPreview() {
 internal fun TagNameDialogPreview() {
     TagNameDialog(
         title = stringResource(Res.string.tagsDialogRenameTitle),
-        initialName = "evening",
+        initialName = stringResource(Res.string.previewEveningCollection),
         confirmLabel = stringResource(Res.string.tagsActionSave),
-        subtitle = stringResource(Res.string.tagsDialogRenameCurrent, "evening"),
-        note = stringResource(Res.string.tagsDialogRenameNote),
+        subtitle = stringResource(Res.string.tagsDialogRenameNote),
         onSubmit = { _, _ -> TagSaveResult.Saved },
         onDismiss = {},
     )
@@ -761,7 +529,7 @@ internal fun TagNameRequiredPreview() {
 internal fun TagNameTakenLongValuePreview() {
     Column(modifier = Modifier.width(420.dp)) {
         TagNameField(
-            name = "A deliberately long tag name for truncation review",
+            name = stringResource(Res.string.previewLongTagName),
             problem = stringResource(Res.string.tagsDialogNameTaken),
             onNameChanged = {},
         )
@@ -771,8 +539,6 @@ internal fun TagNameTakenLongValuePreview() {
 // The window's own measurements. The mark is the list's tile at window size, and the type is the
 // reminder dialog's — a dialog that is about a name rather than a sentence wants a smaller one than
 // the page title it is imitating.
-private val DIALOG_MIN_WIDTH = 340.dp
-private val DIALOG_MAX_WIDTH = 460.dp
 
 // The two measurements the translation chips and their remove buttons need, matching the ones the
 // collection editor uses for the same two controls so a name in a second language looks the same
@@ -782,14 +548,4 @@ private val TRANSLATION_REMOVE_GLYPH = 14.dp
 private val BODY_GAP = 18.dp
 private val BODY_SP = 13.sp
 private val SMALL_GAP = 8.dp
-private val NOTE_GAP = 8.dp
-private val NOTE_GLYPH = 13.dp
-private val NOTE_SP = 11.sp
-private val TITLE_SP = 16.sp
-private val SUBTITLE_SP = 12.sp
-private val SUBTITLE_GAP = 3.dp
-private val MARK_SIZE = 40.dp
-private val MARK_SHAPE = 13.dp
-private val MARK_GAP = 14.dp
-private const val MARK_GLYPH_RATIO = 0.5f
-private const val MARK_GLYPH_ALPHA = 0.35f
+private val NOTE_SP = 12.sp

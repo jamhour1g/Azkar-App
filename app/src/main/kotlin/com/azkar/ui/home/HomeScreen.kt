@@ -1,14 +1,17 @@
 package com.azkar.ui.home
 
+import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -21,12 +24,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.azkar.domain.model.Remembrance
 import com.azkar.generated.resources.*
 import com.azkar.i18n.RemembranceI18n
+import com.azkar.i18n.usesArabicTypeface
 import com.azkar.settings.SettingsStore
-import com.azkar.ui.components.AzkarClock
 import com.azkar.ui.library.CollectionReminderState
 import com.azkar.ui.notifications.AudioPreferences
 import com.azkar.ui.notifications.NotificationPreferencesRepository
@@ -57,7 +61,6 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import java.time.LocalDate
-import java.time.LocalTime
 import java.time.chrono.HijrahChronology
 import java.time.chrono.HijrahDate
 import java.time.format.DateTimeFormatter
@@ -304,35 +307,47 @@ internal fun HomeContent(
     name: String,
     modifier: Modifier = Modifier,
 ) {
-    Box(
-        modifier =
-            modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState()),
-    ) {
+    val scroll = rememberScrollState()
+    val inset = if (AzkarWindowSize.isCompactWidth) 16.dp else AzkarSpacing.screenPaddingHorizontal
+    var showDetails by remember(hadith) { mutableStateOf(false) }
+    val openDaily: () -> Unit = {
+        val id = hadith.remembranceId
+        if (id == null) showDetails = true else inputs.navigation.onOpenRemembrance(id)
+    }
+    Box(modifier.fillMaxSize()) {
         Column(
             modifier =
                 Modifier
-                    .fillMaxWidth()
-                    .padding(
-                        start = AzkarSpacing.screenPaddingHorizontal,
-                        end = AzkarSpacing.screenPaddingHorizontal,
-                        top = AzkarSpacing.screenPaddingTop,
-                        bottom = AzkarSpacing.screenPaddingBottom,
-                    ).padding(vertical = 10.dp),
+                    .fillMaxSize()
+                    .verticalScroll(scroll)
+                    .padding(horizontal = inset, vertical = AzkarSpacing.xl),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(AzkarSpacing.section),
+            verticalArrangement = Arrangement.spacedBy(AzkarSpacing.dashboard),
         ) {
-            HomeHero(dateText = dateText, name = name, modifier = Modifier.fillMaxWidth())
-            HomeDashboard(inputs = inputs, hadith = hadith)
+            HomeHero(dateText = dateText, name = name)
+            HomeDashboard(inputs, hadith, openDaily)
         }
+        VerticalScrollbar(
+            adapter = rememberScrollbarAdapter(scroll),
+            modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
+        )
+    }
+    if (showDetails) {
+        DailyHadithDetailsDialog(hadith.arabic, hadith.english, hadith.source, onDismiss = { showDetails = false })
     }
 }
 
+// The scanner chooses one wrapper per function. Keep the fixed English canvas separate
+// so it cannot override the locale and theme of the responsive variants.
 @AzkarHomeScreenPreview
-@AzkarVariantsPreview
 @Composable
 internal fun HomeContentPreview() {
+    HomeContentPreviewContent()
+}
+
+@AzkarVariantsPreview
+@Composable
+internal fun HomeContentVariantsPreview() {
     HomeContentPreviewContent()
 }
 
@@ -398,18 +413,6 @@ private fun HomeContentPreviewContent(
         } else {
             previewRailCardsLocalized()
         }
-    val favoriteState =
-        remember(uiLocale, emptyDashboard, includeFavorites) {
-            FavoritesState(uiLocale).apply {
-                if (!emptyDashboard &&
-                    includeFavorites
-                ) {
-                    loadFavorites(listOf(previewRemembrance(id = 80L, favorite = true)))
-                } else {
-                    applyFallback()
-                }
-            }
-        }
     HomeContent(
         inputs =
             HomeInputs(
@@ -420,9 +423,9 @@ private fun HomeContentPreviewContent(
                             PrayerLocationSettings(
                                 city = stringResource(Res.string.previewPrayerLocation),
                             ),
-                        initialSnapshot = localizedPreviewPrayerSnapshot(uiLocale),
+                        initialSnapshot = localizedPreviewPrayerSnapshot(),
                     ),
-                favorites = favoriteState,
+                favorites = previewFavorites(showFavorite = !emptyDashboard && includeFavorites),
                 notifications = NotificationSettingsState(rememberPreviewSettingsStore(), rememberCoroutineScope()),
                 audio =
                     AudioPreferences(
@@ -442,30 +445,46 @@ private fun HomeContentPreviewContent(
                 navigation = HomeNavigation(onOpenLibrary = {}, onOpenRemembrance = {}, onOpenCollection = {}),
             ),
         dateText = formatGreetingDate(LocalDate.of(2026, 2, 20), uiLocale),
-        hadith = if (hadithFallback) placeholderHadith() else previewHadithState(),
-        name = "Azkar",
+        hadith =
+            when {
+                hadithFallback -> {
+                    placeholderHadith()
+                }
+
+                uiLocale.usesArabicTypeface -> {
+                    previewHadithState(
+                        english = "من هدي النبي ﷺ التيسير والاعتدال في العبادة.",
+                        source = "صحيح البخاري 39",
+                    )
+                }
+
+                else -> {
+                    previewHadithState()
+                }
+            },
+        name = stringResource(Res.string.azkar),
     )
 }
 
 @Composable
-private fun localizedPreviewPrayerSnapshot(uiLocale: Locale): PrayerTimesSnapshot =
+private fun previewFavorites(showFavorite: Boolean): FavoritesState {
+    val locale = LocalUiLocale.current
+    return remember(locale, showFavorite) {
+        FavoritesState(locale).apply {
+            if (showFavorite) {
+                loadFavorites(listOf(previewRemembrance(id = 80L, favorite = true)))
+            } else {
+                applyFallback()
+            }
+        }
+    }
+}
+
+@Composable
+private fun localizedPreviewPrayerSnapshot(): PrayerTimesSnapshot =
     PrayerTimesSnapshot(
-        rows =
-            previewPrayerRows().map { row ->
-                row.copy(
-                    name = stringResource(row.key.nameResource),
-                    value = AzkarClock.timeFormatter(uiLocale).format(LocalTime.parse(row.timeLabel)),
-                )
-            },
-        countdown =
-            previewCountdown().copy(
-                text =
-                    stringResource(
-                        Res.string.trayNextPrayerCountdown,
-                        stringResource(Res.string.dhuhr),
-                        "01:12",
-                    ),
-            ),
+        rows = previewPrayerRows().map { it.localizedPreview() },
+        countdown = previewCountdown().localizedPreview(),
     )
 
 /**
@@ -483,20 +502,21 @@ private fun localizedPreviewPrayerSnapshot(uiLocale: Locale): PrayerTimesSnapsho
 private fun HomeDashboard(
     inputs: HomeInputs,
     hadith: HadithState,
+    onOpenDaily: () -> Unit,
 ) {
     val hasRailContent = inputs.rail.cards.isNotEmpty() || inputs.favorites.state.total > 0
-    if (AzkarWindowSize.isCompactWidth) {
+    if (AzkarWindowSize.isCompactWidth || LocalDensity.current.fontScale > 1.4f) {
         Column(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(AzkarSpacing.dashboard),
         ) {
-            HomeMainColumn(inputs, hadith, modifier = Modifier.fillMaxWidth())
+            HomeMainColumn(inputs, hadith, onOpenDaily, modifier = Modifier.fillMaxWidth())
             HomeRailColumn(inputs, modifier = Modifier.fillMaxWidth())
         }
         return
     }
     if (!hasRailContent) {
-        HomeMainColumn(inputs, hadith, modifier = Modifier.fillMaxWidth())
+        HomeMainColumn(inputs, hadith, onOpenDaily, modifier = Modifier.fillMaxWidth())
         return
     }
     Row(
@@ -504,7 +524,7 @@ private fun HomeDashboard(
         horizontalArrangement = Arrangement.spacedBy(AzkarSpacing.dashboard),
         verticalAlignment = Alignment.Top,
     ) {
-        HomeMainColumn(inputs, hadith, modifier = Modifier.weight(1f))
+        HomeMainColumn(inputs, hadith, onOpenDaily, modifier = Modifier.weight(1f))
         HomeRailColumn(inputs, modifier = Modifier.width(RAIL_WIDTH))
     }
 }
@@ -529,6 +549,7 @@ private fun HomeRailColumn(
             cards = inputs.rail.cards,
             reminderIds = inputs.reminders.enabledCollectionIds,
             onOpen = inputs.navigation.onOpenCollection,
+            onBrowse = inputs.navigation.onOpenLibrary,
         )
         if (inputs.favorites.state.total > 0) {
             HomeFavoritesCard(inputs, modifier = Modifier.fillMaxWidth())
@@ -541,6 +562,7 @@ private fun HomeRailColumn(
 private fun HomeMainColumn(
     inputs: HomeInputs,
     hadith: HadithState,
+    onOpenDaily: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -551,7 +573,7 @@ private fun HomeMainColumn(
             arabic = hadith.arabic,
             english = hadith.english,
             source = hadith.source,
-            onClick = { hadith.remembranceId?.let(inputs.navigation.onOpenRemembrance) },
+            onClick = onOpenDaily,
         )
         val snapshot = inputs.prayerTimes.snapshot
         PrayerTimesCard(
@@ -561,12 +583,15 @@ private fun HomeMainColumn(
                 },
             countdown = snapshot.countdown,
             locationLabel = inputs.prayerTimes.location.city,
-            notificationsEnabled = inputs.notifications.globalEnabled,
-            globalSoundEnabled = inputs.audio.notificationsEnabled || inputs.audio.prayerEnabled,
-            onGlobalToggle = inputs.notifications::onGlobalToggleChanged,
-            onGlobalSoundToggled = inputs.onGlobalSoundToggled,
-            onNotificationToggled = inputs.notifications::onPrayerToggled,
-            onSoundToggled = inputs.onPrayerSoundToggled,
+            controls =
+                PrayerCardControls(
+                    notificationsEnabled = inputs.notifications.globalEnabled,
+                    globalSoundEnabled = inputs.audio.notificationsEnabled || inputs.audio.prayerEnabled,
+                    onGlobalToggle = inputs.notifications::onGlobalToggleChanged,
+                    onGlobalSoundToggled = inputs.onGlobalSoundToggled,
+                    onNotificationToggled = inputs.notifications::onPrayerToggled,
+                    onSoundToggled = inputs.onPrayerSoundToggled,
+                ),
         )
     }
 }
@@ -581,6 +606,7 @@ private fun HomeFavoritesCard(
         onPrevious = inputs.favorites::showPrevious,
         onNext = inputs.favorites::showNext,
         onBrowse = inputs.navigation.onOpenLibrary,
+        onRead = inputs.navigation.onOpenRemembrance,
         modifier = modifier,
     )
 }

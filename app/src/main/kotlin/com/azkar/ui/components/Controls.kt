@@ -13,9 +13,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.HoverInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
@@ -32,8 +33,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -69,6 +68,8 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDirection
@@ -78,14 +79,13 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.azkar.i18n.textDirectionOf
-import com.azkar.ui.theme.AzkarColors
 import com.azkar.ui.theme.AzkarExpressive
 import com.azkar.ui.theme.AzkarMotion
 import com.azkar.ui.theme.AzkarTheme
 import com.azkar.ui.theme.CardSize
 import com.azkar.ui.theme.dialogEnter
-import com.azkar.ui.theme.isRtlLayout
+import com.azkar.ui.theme.passageFont
+import com.azkar.ui.theme.readingScript
 
 // Shared building blocks that replace the CSS classes in `com/azkar/styles/global.css`.
 //
@@ -112,7 +112,7 @@ private const val PRESSED_STIFFNESS = 700f
  * paddings and elevations the stylesheet defined — so nothing moves where the user left it.
  *
  * [content] stays a plain lambda rather than a [androidx.compose.foundation.layout.ColumnScope] one.
- * Callers stack their own [Row]s and
+ * Callers stack their own `Row`s and
  * [Box]es inside, and widening the scope would invite `.weight()` calls that resolve against the
  * card's own column while the padding below already hands them a box to live in.
  *
@@ -222,8 +222,15 @@ fun PrimaryButton(
     enabled: Boolean = true,
     leadingIcon: ImageVector? = null,
     fontSize: TextUnit = 14.sp,
+    destructive: Boolean = false,
 ) {
     val colors = AzkarTheme.colors
+    val fill =
+        when {
+            destructive -> colors.dialogValidation
+            colors.isDark -> colors.primary
+            else -> colors.primaryStrong
+        }
     Button(
         onClick = onClick,
         // Ahead of nothing in particular: the shapes slot is where the press morph now lives, so the
@@ -233,17 +240,17 @@ fun PrimaryButton(
         enabled = enabled,
         colors =
             ButtonDefaults.buttonColors(
-                containerColor = colors.primary,
+                containerColor = fill,
                 contentColor = colors.onPrimary,
-                disabledContainerColor = colors.primary.copy(alpha = 0.4f),
-                disabledContentColor = colors.onPrimary,
+                disabledContainerColor = colors.hoverNeutral,
+                disabledContentColor = colors.textSecondary,
             ),
     ) {
         if (leadingIcon != null) {
             Icon(
                 imageVector = leadingIcon,
                 contentDescription = null,
-                modifier = Modifier.size(12.dp),
+                modifier = Modifier.size(16.dp),
             )
             Spacer(Modifier.width(6.dp))
         }
@@ -304,7 +311,7 @@ fun SecondaryButton(
             Icon(
                 imageVector = leadingIcon,
                 contentDescription = null,
-                modifier = Modifier.size(12.dp),
+                modifier = Modifier.size(16.dp),
             )
             Spacer(Modifier.width(6.dp))
         }
@@ -375,7 +382,7 @@ fun NavButton(
     FilledTonalButton(
         onClick = onClick,
         shapes = AzkarExpressive.navButtonShapes,
-        modifier = modifier.onGloballyPositioned { bounds.button = it },
+        modifier = modifier.semantics { this.selected = selected }.onGloballyPositioned { bounds.button = it },
         colors =
             ButtonDefaults.filledTonalButtonColors(
                 containerColor = Color.Transparent,
@@ -700,7 +707,7 @@ fun CircleIconButton(
  * was missing, and it is a one-word change for a chip that reads as a chip.
  *
  * **No colour is named here.** [PlainTooltip] defaults to the scheme's inverse pair, and
- * `toMaterialScheme` projects that pair onto [AzkarColors.textPrimary]/[AzkarColors.cardBackground],
+ * `toMaterialScheme` projects that pair onto `AzkarColors.textPrimary`/`AzkarColors.cardBackground`,
  * so the tooltip inverts with the theme — dark chip on the light palette, light chip on the dark one
  * — without this file knowing anything about it. A tooltip sits on cards, artwork and hover fills
  * alike, which is precisely why it cannot be drawn from the page's own colours.
@@ -761,7 +768,7 @@ fun AzkarTooltip(
  * be describing two different buttons.
  *
  * [tint] is here because [CircleIconButton] has it: the favourites pager draws its chevrons in
- * [AzkarColors.favoritesNavText] rather than the default grey, and dropping the parameter is how that
+ * `AzkarColors.favoritesNavText` rather than the default grey, and dropping the parameter is how that
  * call site got left without a tooltip in the first place.
  */
 @Composable
@@ -864,102 +871,6 @@ fun AzkarToggleSwitch(
 }
 
 /**
- * `.library-filter-chip` / `.library-dialog-toggle` — pill used for view modes and toggles.
- *
- * Material 3's [FilterChip] is the right control for this, but only its *selected* colour is worth
- * taking. Unselected, this pill is a label sitting on the page, and Material's default gives an
- * unselected chip a `ColorScheme.surfaceVariant` fill — a grey lozenge on a white toolbar, which
- * turns a row of quiet toggles into a row of buttons. So the unselected fill is set back to
- * transparent and only [AzkarColors.highlight] is allowed to say "this one is on".
- */
-@Composable
-fun PillToggle(
-    text: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    leadingIcon: ImageVector? = null,
-) {
-    val colors = AzkarTheme.colors
-    FilterChip(
-        selected = selected,
-        onClick = onClick,
-        modifier = modifier,
-        shapes = AzkarExpressive.chipShapes,
-        label = { Text(text = text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) },
-        leadingIcon =
-            leadingIcon?.let {
-                {
-                    Icon(
-                        imageVector = it,
-                        contentDescription = null,
-                        modifier = Modifier.size(12.dp),
-                    )
-                }
-            },
-        colors =
-            FilterChipDefaults.filterChipColors(
-                containerColor = Color.Transparent,
-                labelColor = colors.textSecondary,
-                iconColor = colors.textSecondary,
-                selectedContainerColor = colors.highlight,
-                selectedLabelColor = colors.primary,
-                selectedLeadingIconColor = colors.primary,
-            ),
-    )
-}
-
-/**
- * `.library-tab-chip` — a solid "selected" pill used by the library filter row.
- *
- * [PillToggle] only tints its background, which reads as a hover affordance. The tab pills above
- * a data table need the chosen one to be unmistakable, so the selected state fills with the theme
- * primary colour and flips to its on-primary colour, while the rest stay quiet.
- *
- * Same component as [PillToggle] and the same reason for the transparent unselected fill — the two
- * differ only in what the selected state looks like. That was two hand-drawn `Row`s before; it is
- * now two colour arguments.
- */
-@Composable
-fun AzkarFilterChip(
-    text: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    leadingIcon: ImageVector? = null,
-    enabled: Boolean = true,
-) {
-    val colors = AzkarTheme.colors
-    FilterChip(
-        selected = selected,
-        onClick = onClick,
-        modifier = modifier,
-        enabled = enabled,
-        shapes = AzkarExpressive.chipShapes,
-        label = { Text(text = text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) },
-        leadingIcon =
-            leadingIcon?.let {
-                {
-                    Icon(
-                        imageVector = it,
-                        contentDescription = null,
-                        modifier = Modifier.size(12.dp),
-                    )
-                }
-            },
-        colors =
-            FilterChipDefaults.filterChipColors(
-                containerColor = Color.Transparent,
-                labelColor = colors.textSecondary,
-                iconColor = colors.textSecondary,
-                selectedContainerColor = colors.primary,
-                selectedLabelColor = colors.onPrimary,
-                selectedLeadingIconColor = colors.onPrimary,
-            ),
-    )
-}
-
-/**
  * `.row-overflow-menu` — the "…" affordance that hides row actions that do not fit inline.
  *
  * Follows the [AzkarSelect] trick: the visible button stays inert while a transparent overlay
@@ -973,7 +884,7 @@ fun AzkarFilterChip(
  * The popup's own chrome is left to Material. It used to carry a hand-drawn 1dp border and a 4dp
  * inset, which is what a flat popup looked like before menus were given elevation; Material now
  * gives it a tonal fill over a shadow, and `toMaterialScheme`'s `surfaceContainer` already points
- * at [AzkarColors.cardBackground], so the palette lands without anyone naming a colour here.
+ * at `AzkarColors.cardBackground`, so the palette lands without anyone naming a colour here.
  *
  * The trigger is a [TooltipIconButton] and the popup is a [TooltipBox] sibling of it, which is the
  * one place the two overlays meet: an ellipsis is the least self-explaining glyph in the app, and it
@@ -1093,7 +1004,7 @@ fun AzkarOutlinedField(
      * The interface's direction is the right one for anything the app wrote, and wrong for anything
      * the user wrote: a person with an English interface who names a collection in Arabic wants the
      * caret on the right and the text growing leftwards, and without this they get an Arabic name
-     * trailing off the right edge of a left-to-right field. See [textDirectionOf] for how the answer
+     * trailing off the right edge of a left-to-right field. See `textDirectionOf` for how the answer
      * is worked out.
      *
      * Left null — which is what every field holding no user-authored text passes — the field keeps
@@ -1112,12 +1023,16 @@ fun AzkarOutlinedField(
      */
     keyboardOptions: KeyboardOptions? = null,
     enabled: Boolean = true,
+    isError: Boolean = false,
 ) {
     val colors = AzkarTheme.colors
+    val arabic = value.readingScript() == Character.UnicodeScript.ARABIC
+    val fieldSize = if (arabic && fontSize < 16.sp) 16.sp else fontSize
     OutlinedTextField(
         state = rememberControlledField(value, onValueChange),
         modifier = modifier.heightIn(min = minHeight),
         enabled = enabled,
+        isError = isError,
         lineLimits =
             if (singleLine) {
                 TextFieldLineLimits.SingleLine
@@ -1130,22 +1045,27 @@ fun AzkarOutlinedField(
         textStyle =
             TextStyle(
                 color = colors.textPrimary,
-                fontSize = fontSize,
+                fontSize = fieldSize,
                 textDirection = textDirection.toTextDirection(),
+                fontFamily = passageFont(value),
             ),
-        placeholder = { Text(text = placeholder, fontSize = fontSize) },
+        placeholder = {
+            Text(
+                text = placeholder,
+                fontSize = fontSize,
+                maxLines = if (singleLine) 1 else maxLines,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
         leadingIcon =
             leadingIcon?.let {
-                { Icon(imageVector = it, contentDescription = null, modifier = Modifier.size(14.dp)) }
+                { Icon(imageVector = it, contentDescription = null, modifier = Modifier.size(18.dp)) }
             },
-        trailingIcon =
-            trailingContent?.let {
-                {
-                    Spacer(Modifier.width(6.dp))
-                    it()
-                }
+        trailingIcon = trailingContent,
+        supportingText =
+            supportingText?.let {
+                { FieldHint(it, if (isError) colors.dialogValidation else colors.textSecondary) }
             },
-        supportingText = supportingText?.let { { FieldHint(it, colors) } },
         shape = AzkarExpressive.stateBoxShape,
         colors =
             OutlinedTextFieldDefaults.colors(
@@ -1153,6 +1073,7 @@ fun AzkarOutlinedField(
                 unfocusedTextColor = colors.textPrimary,
                 focusedContainerColor = colors.cardBackground,
                 unfocusedContainerColor = colors.cardBackground,
+                errorBorderColor = colors.dialogValidation,
                 focusedBorderColor = colors.primary,
                 unfocusedBorderColor = if (active) colors.primary else colors.border,
                 focusedLeadingIconColor = colors.textSecondary,
@@ -1170,7 +1091,7 @@ fun AzkarOutlinedField(
  * `Content` is the meaningful null: it defers to whatever layout direction is already in effect,
  * which is what a field with no override wants. Keeping this conversion to one place means the rest
  * of the app can talk in [LayoutDirection] — the vocabulary [androidx.compose.ui.platform.LocalLayoutDirection] and
- * [isRtlLayout] already use — without every caller having to know there are two similar enums.
+ * `isRtlLayout` already use — without every caller having to know there are two similar enums.
  */
 private fun LayoutDirection?.toTextDirection(): TextDirection =
     when (this) {
@@ -1182,12 +1103,12 @@ private fun LayoutDirection?.toTextDirection(): TextDirection =
 @Composable
 private fun FieldHint(
     text: String,
-    colors: AzkarColors,
+    color: Color,
 ) {
     Text(
         text = text,
-        color = colors.textSecondary,
-        fontSize = 11.sp,
+        color = color,
+        fontSize = 12.sp,
         modifier = Modifier.padding(start = 4.dp, top = 4.dp),
     )
 }
@@ -1280,7 +1201,7 @@ fun AzkarDialogSurface(
     content: @Composable () -> Unit,
 ) {
     AnimatedVisibility(visible = true, enter = dialogEnter(), modifier = modifier) {
-        Box(AzkarTheme.styles.dialogSurface) {
+        Column(AzkarTheme.styles.dialogSurface, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             content()
         }
     }

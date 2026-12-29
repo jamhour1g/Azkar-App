@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -29,7 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -111,7 +112,8 @@ fun CollectionCard(
     ) {
         Column {
             CardCover(tile = tile, items = items, covers = covers)
-            Column(modifier = Modifier.padding(horizontal = CARD_INSET, vertical = 10.dp)) {
+            val density = LocalDensity.current
+            Column(modifier = Modifier.padding(horizontal = CARD_INSET, vertical = 12.dp)) {
                 Text(
                     text = tile.name,
                     color = AzkarTheme.colors.textPrimary,
@@ -120,17 +122,19 @@ fun CollectionCard(
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.height(NAME_ROW_HEIGHT),
+                    modifier = Modifier.heightIn(min = with(density) { NAME_LINE_SP.toDp() }),
                 )
                 Text(
                     text = preview,
                     color = AzkarTheme.colors.textSecondary,
                     fontSize = PREVIEW_SP,
                     lineHeight = PREVIEW_LINE_SP,
-                    fontStyle = FontStyle.Italic,
                     maxLines = PREVIEW_LINES,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 4.dp).height(PREVIEW_BLOCK_HEIGHT),
+                    modifier =
+                        Modifier
+                            .padding(top = 4.dp)
+                            .heightIn(min = with(density) { PREVIEW_LINE_SP.toDp() * PREVIEW_LINES }),
                 )
             }
             CardFooter(tile = tile, onOpen = onOpen, trailingAction = trailingAction)
@@ -238,8 +242,8 @@ private fun CardCover(
             contentDescription = stringResource(Res.string.libraryActionMore),
             items = items,
             modifier = Modifier.align(Alignment.TopEnd).padding(CORNER_INSET),
-            buttonSize = 24.dp,
-            iconSize = 13.dp,
+            buttonSize = 30.dp,
+            iconSize = 17.dp,
             background = colors.cardBackground,
         )
         CollectionBadge(tile = tile, modifier = Modifier.align(Alignment.BottomStart))
@@ -397,8 +401,8 @@ private fun CardFooter(
                 icon = Icons.AutoMirrored.Filled.ArrowForward,
                 tooltip = stringResource(Res.string.collectionsActionOpen),
                 onClick = onOpen,
-                buttonSize = 26.dp,
-                iconSize = 12.dp,
+                buttonSize = 30.dp,
+                iconSize = 16.dp,
             )
             // The slot the shelf's own extra control sits in, when it has one. It is a slot rather
             // than a boolean because the control is the caller's — the grip that reorders the shelf
@@ -410,7 +414,7 @@ private fun CardFooter(
 }
 
 /** How round a card is, in dp. The cover and the card share it so the picture has no corner of its own. */
-private const val CARD_SHAPE = 12
+private const val CARD_SHAPE = 18
 
 /**
  * The card's one horizontal inset: the badge, the title and the preview share its left edge, and the
@@ -454,36 +458,19 @@ private val BADGE_LIFT = 8.dp
 private val BADGE_PAD_X = 9.dp
 private val BADGE_PAD_Y = 5.dp
 
-/**
- * The height every card is drawn at, in dp.
- *
- * Cover 116, then 10 above the title, [NAME_ROW_HEIGHT], 4, [PREVIEW_BLOCK_HEIGHT], 10 below, and a
- * footer of a 1dp hairline, 8, [FOOTER_TEXT_LINE_SP] and 8. Over-provisioning on purpose: the card's
- * own column puts the slack above the footer, so a little extra is air, whereas a card that came up
- * short would put its footer over the edge — and the card clips, so over the edge means gone.
- */
-internal val COLLECTION_CARD_HEIGHT = 224.dp
-
-/** The title's size, and the line box it is given so both scripts agree on it. */
-private val NAME_SP = 14.sp
-private val NAME_LINE_SP = 21.sp
-
-/** The title's row: one line, held at its height so a short name cannot shorten the card. */
-private val NAME_ROW_HEIGHT = 21.dp
-
-/** The passage preview: two lines at a fixed line height, whatever the script. */
-private val PREVIEW_SP = 11.sp
-private val PREVIEW_LINE_SP = 16.sp
+private val NAME_SP = 16.sp
+private val NAME_LINE_SP = 24.sp
+private val PREVIEW_SP = 13.sp
+private val PREVIEW_LINE_SP = 20.sp
 private const val PREVIEW_LINES = 2
-private val PREVIEW_BLOCK_HEIGHT = 32.dp
 
 /** The badge's own text, small enough to sit on a picture without becoming the loudest thing there. */
-private val BADGE_TEXT_SP = 10.sp
-private val BADGE_TEXT_LINE_SP = 14.sp
+private val BADGE_TEXT_SP = 11.sp
+private val BADGE_TEXT_LINE_SP = 17.sp
 
 /** The footer's count, given a line height for the same reason the rest of the card is. */
-private val FOOTER_TEXT_SP = 10.sp
-private val FOOTER_TEXT_LINE_SP = 14.sp
+private val FOOTER_TEXT_SP = 12.sp
+private val FOOTER_TEXT_LINE_SP = 18.sp
 
 /** How tall the picture at the top of a card is, in dp. */
 private val CARD_COVER_HEIGHT = 116.dp
@@ -523,11 +510,10 @@ private fun BoxScope.CoverProgress(tile: CollectionTile) {
         modifier = Modifier.align(Alignment.BottomCenter),
         height = COVER_TRACK_HEIGHT,
         shape = RectangleShape,
-        trackColor = AzkarTheme.colors.textPrimary.copy(alpha = TRACK_IDLE_ALPHA),
-        fillColor = AzkarTheme.colors.textPrimary.copy(alpha = TRACK_DONE_ALPHA),
+        trackColor = AzkarTheme.colors.cardBackground.copy(alpha = TRACK_IDLE_ALPHA),
+        fillColor = AzkarTheme.colors.primaryStrong,
     )
 }
 
 /** How faintly the untouched end of the track shows, and how solidly the recited end does. */
 private const val TRACK_IDLE_ALPHA = 0.18f
-private const val TRACK_DONE_ALPHA = 0.85f

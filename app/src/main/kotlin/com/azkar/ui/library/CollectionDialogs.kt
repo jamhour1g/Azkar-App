@@ -1,28 +1,22 @@
 package com.azkar.ui.library
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Image
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -36,35 +30,33 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import com.azkar.domain.model.LocalizedPair
 import com.azkar.domain.model.RemembranceCollection
 import com.azkar.generated.resources.Res
-import com.azkar.generated.resources.collectionsActionCancel
+import com.azkar.generated.resources.collectionRetrySave
+import com.azkar.generated.resources.collectionSaveFailed
 import com.azkar.generated.resources.collectionsActionChooseCover
 import com.azkar.generated.resources.collectionsActionCreateCollection
 import com.azkar.generated.resources.collectionsActionDelete
 import com.azkar.generated.resources.collectionsActionNext
 import com.azkar.generated.resources.collectionsActionRemoveCover
 import com.azkar.generated.resources.collectionsActionSave
-import com.azkar.generated.resources.collectionsActionStepBack
 import com.azkar.generated.resources.collectionsDialogChooseCoverTitle
-import com.azkar.generated.resources.collectionsDialogClose
 import com.azkar.generated.resources.collectionsDialogCoverBusy
 import com.azkar.generated.resources.collectionsDialogCoverChosenBody
 import com.azkar.generated.resources.collectionsDialogCoverChosenTitle
-import com.azkar.generated.resources.collectionsDialogCoverLabel
 import com.azkar.generated.resources.collectionsDialogCoverNoneBody
 import com.azkar.generated.resources.collectionsDialogCoverNoneTitle
 import com.azkar.generated.resources.collectionsDialogCreateTitle
@@ -81,30 +73,36 @@ import com.azkar.generated.resources.collectionsDialogNamePlaceholder
 import com.azkar.generated.resources.collectionsDialogNameRequired
 import com.azkar.generated.resources.collectionsDialogStepCover
 import com.azkar.generated.resources.collectionsDialogStepDetails
-import com.azkar.generated.resources.collectionsDialogStepProgress
 import com.azkar.generated.resources.collectionsDialogStepTags
+import com.azkar.generated.resources.componentsPreviewMorningDescription
 import com.azkar.generated.resources.contentLanguageNote
 import com.azkar.generated.resources.contentPrimaryLanguage
 import com.azkar.generated.resources.contentTranslationAdd
 import com.azkar.generated.resources.contentTranslationFor
 import com.azkar.generated.resources.contentTranslationRemove
+import com.azkar.generated.resources.previewLongCollectionDescription
+import com.azkar.generated.resources.previewLongCollectionName
+import com.azkar.generated.resources.previewMorningCollection
 import com.azkar.i18n.displayNameIn
 import com.azkar.i18n.isSameLanguageAs
 import com.azkar.i18n.textDirectionOf
-import com.azkar.ui.components.AzkarDialogSurface
+import com.azkar.ui.components.ActionIcons
+import com.azkar.ui.components.AzkarDialog
 import com.azkar.ui.components.AzkarFilterChip
 import com.azkar.ui.components.AzkarIcons
 import com.azkar.ui.components.AzkarOutlinedField
-import com.azkar.ui.components.BorderedStateBox
+import com.azkar.ui.components.ConfirmAction
+import com.azkar.ui.components.DialogButtons
+import com.azkar.ui.components.DialogFrame
+import com.azkar.ui.components.DialogStep
 import com.azkar.ui.components.IconActionButton
-import com.azkar.ui.components.PrimaryButton
 import com.azkar.ui.components.SecondaryButton
+import com.azkar.ui.components.dialogInitialFocus
 import com.azkar.ui.library.data.CollectionPresenter
 import com.azkar.ui.library.model.TagOption
 import com.azkar.ui.library.model.TranslationEntry
 import com.azkar.ui.library.model.missingLanguages
 import com.azkar.ui.library.model.survivingRename
-import com.azkar.ui.theme.AzkarColors
 import com.azkar.ui.theme.AzkarTheme
 import com.azkar.ui.theme.AzkarVariantsPreview
 import com.azkar.ui.theme.isRtlLayout
@@ -361,6 +359,63 @@ class CollectionEditorDraft private constructor(
     var nameRejected: Boolean by mutableStateOf(false)
         private set
 
+    internal var saving by mutableStateOf(false)
+        private set
+    internal var saveFailed by mutableStateOf(false)
+        private set
+
+    internal fun save(
+        catalogue: CollectionsCatalogue,
+        locale: Locale,
+        dismiss: () -> Unit,
+    ) {
+        if (saving || !submit()) return
+        saving = true
+        saveFailed = false
+        val completed: (Boolean) -> Unit = { success ->
+            saving = false
+            saveFailed = !success
+            if (success) dismiss()
+        }
+        when (mode) {
+            CollectionEditorMode.CREATE -> {
+                catalogue.createCollection(
+                    submittedName,
+                    submittedDescription,
+                    submittedTagNames,
+                    coverImagePath,
+                    submittedTranslations,
+                    onCreated = {},
+                    nameLocale = nameLocale,
+                    completed = completed,
+                )
+            }
+
+            CollectionEditorMode.EDIT -> {
+                catalogue.editCollection(
+                    collectionId,
+                    submittedName,
+                    submittedDescription,
+                    submittedTagNames,
+                    coverImagePath,
+                    submittedTranslations,
+                    nameLocale,
+                    tagLocale = locale,
+                    completed = completed,
+                )
+            }
+
+            CollectionEditorMode.DUPLICATE -> {
+                catalogue.duplicateCollection(
+                    collectionId,
+                    submittedName,
+                    nameLocale,
+                    completed,
+                )
+            }
+        }
+    }
+
     /** The name as storage should receive it: trimmed, and required. */
     val submittedName: String get() = name.trim()
 
@@ -535,42 +590,6 @@ class CollectionEditorDraft private constructor(
         return true
     }
 
-    /**
-     * The options the picker should draw: everything the library uses, plus anything chosen here that
-     * storage has not heard of yet, filtered by [tagQuery].
-     *
-     * A chosen tag is never filtered out, whether it matches the query or not, because a chip that
-     * vanishes the moment someone starts typing is a chip they cannot then take off. The tags chosen
-     * here rather than picked from the library are folded in for the same reason: a tag the user has
-     * just created has no row anywhere yet, so without this it would have no chip to show as chosen.
-     *
-     * The query is matched against the label *and* the value, which is what makes the box useful in
-     * both directions: a reader typing "morning" finds the chip that reads "أذكار الصباح", and one
-     * typing the Arabic finds it too. Matching the label alone would have made the stored names
-     * unsearchable once the shipped ones were translated.
-     */
-    override fun tagOptions(available: List<TagOption>): List<TagOption> {
-        val unheard =
-            tags
-                .filter { chosen -> available.none { it.value.equals(chosen, ignoreCase = true) } }
-                .map(TagOption::of)
-        val options = (available + unheard).distinctBy { it.value.lowercase() }
-        val query = tagQuery.trim()
-        if (query.isEmpty()) {
-            return options
-        }
-        return options.filter { it.matches(query) || isTagSelected(it.value) }
-    }
-
-    /**
-     * Whether a query could be looking for this tag.
-     *
-     * Both names because [label] is what the user can read and [value] is what the tag is called in
-     * the rows this picker saves against; a reader who knows the tag by either should find it.
-     */
-    private fun TagOption.matches(query: String): Boolean =
-        label.contains(query, ignoreCase = true) || value.contains(query, ignoreCase = true)
-
     /** The confirm button's click handler. Reports whether the dialog may close. */
     fun submit(): Boolean {
         if (submittedName.isEmpty()) {
@@ -721,72 +740,76 @@ internal fun CollectionEditorDialog(
     draft: CollectionEditorDraft,
     environment: CollectionEditorEnvironment,
     onDismiss: () -> Unit,
-    onConfirm: (
-        name: String,
-        description: String?,
-        tagNames: List<String>,
-        coverImagePath: String?,
-        translations: Map<Locale, LocalizedPair>,
-    ) -> Unit,
+    initialStep: CollectionEditorStep = draft.mode.steps.first(),
+    onConfirm: (CollectionEditorDraft) -> Unit,
 ) {
-    val colors = AzkarTheme.colors
     val steps = draft.mode.steps
-    var page by rememberSaveable { mutableStateOf(0) }
+    var page by rememberSaveable { mutableStateOf(steps.indexOf(initialStep).coerceAtLeast(0)) }
     val step = steps[page.coerceIn(steps.indices)]
-    Dialog(onDismissRequest = onDismiss) {
-        AzkarDialogSurface(
-            modifier =
-                Modifier
-                    .widthIn(min = DIALOG_MIN_WIDTH, max = DIALOG_MAX_WIDTH)
-                    .testTag("collection-editor-dialog"),
+    val subtitle = if (steps.size > 1) step.subtitleResource else draft.mode.singleStepSubtitleResource
+    val dismiss = { if (!draft.saving) onDismiss() }
+    val navigation =
+        editorNavigation(
+            draft = draft,
+            onBack = { page = (page - 1).coerceAtLeast(0) },
+            onNext = { page = (page + 1).coerceAtMost(steps.lastIndex) },
+            onDismiss = dismiss,
+            onConfirm = onConfirm,
+        )
+    AzkarDialog(onDismissRequest = dismiss) {
+        DialogFrame(
+            title = stringResource(draft.mode.titleResource),
+            subtitle = subtitle?.let { stringResource(it) },
+            icon = AzkarIcons.BookOpen,
+            width = 600.dp,
+            modifier = Modifier.testTag("collection-editor-dialog"),
+            onDismiss = dismiss.takeUnless { draft.saving },
+            step = if (steps.size > 1) DialogStep(page, steps.size) else null,
+            actions = { CollectionEditorActions(draft, step, navigation) },
         ) {
-            Column {
-                CollectionEditorHeader(
-                    mode = draft.mode,
-                    step = step,
-                    // A single-page editor has nothing to narrate, so it keeps the sentence about the
-                    // task rather than borrowing one of the per-step sentences.
-                    stepCount = steps.size,
-                    onDismiss = onDismiss,
-                )
-                if (steps.size > 1) {
-                    Spacer(Modifier.height(HEADER_STEP_GAP))
-                    CollectionStepBar(steps = steps, current = steps.indexOf(step))
-                }
-                Spacer(Modifier.height(BLOCK_GAP))
-                HorizontalDivider(color = colors.border)
-                Spacer(Modifier.height(BLOCK_GAP))
-                Column(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = DIALOG_BODY_MAX_HEIGHT)
-                            .verticalScroll(rememberScrollState()),
-                ) {
-                    CollectionEditorStepBody(
-                        draft = draft,
-                        step = step,
-                        environment = environment,
-                    )
-                }
-                Spacer(Modifier.height(BLOCK_GAP))
-                HorizontalDivider(color = colors.border)
-                Spacer(Modifier.height(BLOCK_GAP))
-                CollectionEditorActions(
-                    draft = draft,
-                    step = step,
-                    lastStep = step == steps.last(),
-                    navigation =
-                        editorNavigation(
-                            draft = draft,
-                            onBack = { page -= 1 },
-                            onNext = { page += 1 },
-                            onDismiss = onDismiss,
-                            onConfirm = onConfirm,
-                        ),
+            if (draft.saveFailed) {
+                Text(
+                    stringResource(Res.string.collectionSaveFailed),
+                    color = AzkarTheme.colors.dialogValidation,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.padding(bottom = 8.dp),
                 )
             }
+            if (draft.saving) {
+                Text(draft.submittedName, color = AzkarTheme.colors.textPrimary)
+            } else {
+                CollectionEditorStepBody(draft, step, environment)
+            }
         }
+    }
+}
+
+@Composable
+private fun CollectionEditorActions(
+    draft: CollectionEditorDraft,
+    step: CollectionEditorStep,
+    navigation: CollectionEditorNavigation,
+) {
+    val last = step == draft.mode.steps.last()
+    if (draft.saving) {
+        LinearProgressIndicator(Modifier.fillMaxWidth())
+    } else {
+        val icon = if (last) draft.mode.confirmLeadingIcon else Icons.AutoMirrored.Filled.ArrowForward
+        val retry = last && draft.saveFailed
+        DialogButtons(
+            focusConfirm = retry && step != CollectionEditorStep.DETAILS,
+            confirmLabel =
+                stringResource(
+                    when {
+                        retry -> Res.string.collectionRetrySave
+                        last -> draft.mode.confirmResource
+                        else -> Res.string.collectionsActionNext
+                    },
+                ),
+            confirmIcon = icon.takeUnless { retry },
+            onDismiss = navigation.onDismiss,
+            onBack = navigation.onBack.takeIf { step != draft.mode.steps.first() },
+            onConfirm = if (last) navigation.onConfirm else navigation.onNext,
+        )
     }
 }
 
@@ -804,26 +827,14 @@ private fun editorNavigation(
     onBack: () -> Unit,
     onNext: () -> Unit,
     onDismiss: () -> Unit,
-    onConfirm: (
-        name: String,
-        description: String?,
-        tagNames: List<String>,
-        coverImagePath: String?,
-        translations: Map<Locale, LocalizedPair>,
-    ) -> Unit,
+    onConfirm: (CollectionEditorDraft) -> Unit,
 ) = CollectionEditorNavigation(
     onBack = onBack,
     onNext = { if (draft.submit()) onNext() },
     onDismiss = onDismiss,
     onConfirm = {
         if (draft.submit()) {
-            onConfirm(
-                draft.submittedName,
-                draft.submittedDescription,
-                draft.submittedTagNames,
-                draft.coverImagePath,
-                draft.submittedTranslations,
-            )
+            onConfirm(draft)
         }
     },
 )
@@ -846,7 +857,7 @@ private fun CollectionEditorStepBody(
             CollectionNameField(draft = draft)
             if (draft.mode.editsDetails) {
                 Spacer(Modifier.height(FIELD_GAP))
-                CollectionDescriptionField(draft = draft)
+                CollectionDescriptionField(draft.description, draft::updateDescription)
             }
             if (draft.mode.editsTranslations) {
                 Spacer(Modifier.height(FIELD_GAP))
@@ -866,48 +877,6 @@ private fun CollectionEditorStepBody(
                 draft = draft,
                 covers = environment.covers,
                 onPickCover = environment.onPickCover,
-            )
-        }
-    }
-}
-
-/**
- * How far along the walk the user is, as a bar across the full width.
- *
- * A bar rather than dots, because three dots are read as decoration and a bar is read as a quantity,
- * which is the thing being asked. Every segment up to and including the current one is filled, so the
- * bar answers "how much is left" without the user having to count, and a filled final segment is the
- * only cue that pressing the primary button now *finishes* rather than advances.
- *
- * It is not clickable. A progress bar that looks like a tab strip and then refuses to jump is worse
- * than one that plainly does not move — jumping would also skip the check that the name was filled in
- * before the pages that depend on it.
- */
-@Composable
-private fun CollectionStepBar(
-    steps: List<CollectionEditorStep>,
-    current: Int,
-) {
-    val colors = AzkarTheme.colors
-    // Resolved before the modifier: the semantics block is a plain lambda, not a composable one, so
-    // a `stringResource` call inside it does not compile.
-    val progress =
-        stringResource(Res.string.collectionsDialogStepProgress, current + 1, steps.size)
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .semantics(mergeDescendants = true) { contentDescription = progress },
-        horizontalArrangement = Arrangement.spacedBy(STEP_BAR_GAP),
-    ) {
-        steps.forEachIndexed { index, _ ->
-            Box(
-                modifier =
-                    Modifier
-                        .weight(1f)
-                        .height(STEP_BAR_HEIGHT)
-                        .clip(RoundedCornerShape(STEP_BAR_RADIUS))
-                        .background(if (index <= current) colors.primary else colors.border),
             )
         }
     }
@@ -957,100 +926,21 @@ private fun CoverEditorSection(
     )
 }
 
-/**
- * The badge, the heading, the line that says which page this is, and the way out.
- *
- * All of the heading's parts are here rather than bare text on the surface because a dialog with
- * no icon reads as a browser alert and a dialog with no close button reads as one on this machine
- * forever. The badge carries the brand gradient rather than a flat tint because that tile is the only
- * place in a dialog where the app gets to say what it is, and a flat square of `primary` would look
- * like another selected control.
- *
- * [stepCount] decides what the second line says rather than the step alone, because a one-page editor
- * showing "What to call it, and what it is for" would be captioning a sentence the user can already
- * see in the field below it.
- *
- * The close button is an [IconActionButton] rather than a bare `IconButton` so it collects the same
- * hover fill as every other icon control in the app — a pointer arriving on it should show something.
- */
-@Composable
-private fun CollectionEditorHeader(
-    mode: CollectionEditorMode,
-    step: CollectionEditorStep,
-    stepCount: Int,
-    onDismiss: () -> Unit,
-) {
-    val colors = AzkarTheme.colors
-    val subtitle = if (stepCount > 1) step.subtitleResource else mode.singleStepSubtitleResource
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            modifier =
-                Modifier
-                    .size(HEADER_BADGE)
-                    .clip(RoundedCornerShape(HEADER_BADGE_RADIUS))
-                    .background(Brush.linearGradient(listOf(colors.brandTileStart, colors.brandTileEnd))),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = AzkarIcons.BookOpen,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(HEADER_BADGE_GLYPH),
-            )
-        }
-        Spacer(Modifier.width(HEADER_GAP))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = stringResource(mode.titleResource),
-                color = colors.textPrimary,
-                fontSize = HEADER_TITLE_SP,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (subtitle != null) {
-                Spacer(Modifier.height(HEADER_SUBTITLE_GAP))
-                Text(
-                    text = stringResource(subtitle),
-                    color = colors.textSecondary,
-                    fontSize = HEADER_SUBTITLE_SP,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-        Spacer(Modifier.width(HEADER_GAP))
-        IconActionButton(
-            icon = Icons.Filled.Close,
-            contentDescription = stringResource(Res.string.collectionsDialogClose),
-            onClick = onDismiss,
-            iconSize = HEADER_CLOSE_GLYPH,
-            tint = colors.textSecondary,
-        )
-    }
-}
-
 @Composable
 private fun CollectionNameField(draft: CollectionEditorDraft) {
     val colors = AzkarTheme.colors
-    // The ambient direction, used only while the field is still empty — see [textDirectionOf].
+    // The ambient direction, used only while the field is still empty — see `textDirectionOf`.
     val ambient = if (isRtlLayout()) LayoutDirection.Rtl else LayoutDirection.Ltr
-    FieldLabel(text = stringResource(Res.string.collectionsDialogNameLabel), required = true)
-    Text(
-        text =
-            stringResource(
-                Res.string.contentPrimaryLanguage,
-                draft.nameLocale.displayNameIn(AzkarTheme.locale),
-            ),
-        color = colors.textSecondary,
-        fontSize = HINT_SP,
+    PrimaryNameLabel(
+        label = stringResource(Res.string.collectionsDialogNameLabel),
+        locale = draft.nameLocale,
     )
-    Spacer(Modifier.height(LABEL_GAP))
     AzkarOutlinedField(
         value = draft.name,
+        isError = draft.nameRejected,
         onValueChange = draft::updateName,
         placeholder = stringResource(Res.string.collectionsDialogNamePlaceholder),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().dialogInitialFocus(),
         // What the user is about to type decides the direction, not what the app is written in.
         textDirection = textDirectionOf(draft.name, ambient),
     )
@@ -1065,56 +955,56 @@ private fun CollectionNameField(draft: CollectionEditorDraft) {
     }
 }
 
-/**
- * The description, and the count of what is left of it.
- *
- * The counter is drawn inside the field's own bottom corner rather than beneath it, which is the only
- * place it can live without pretending to be part of the text: it is anchored to the box, so it does
- * not move as the field grows, and a count that sat under the field would be read as a caption — the
- * one thing a character counter must not look like.
- *
- * Material's trailing slot cannot be used for it. That slot is laid out at the *vertical centre* of a
- * multi-line field, which would hang the count beside the first line while the text it counts ran on
- * underneath it, and the field offers no way to set its content padding from outside. So the field is
- * given a height and a line limit it will never outgrow — [DESCRIPTION_LINES] lines inside
- * [DESCRIPTION_FIELD_HEIGHT] leaves a band at the bottom that no keystroke can reach — and the counter
- * is anchored into that band. A limit rather than a taller box, because a taller box with unbounded
- * lines is a box the text will eventually fill, and a counter under the last line is a counter lying.
- */
 @Composable
-private fun CollectionDescriptionField(draft: CollectionEditorDraft) {
-    val colors = AzkarTheme.colors
-    val ambient = if (isRtlLayout()) LayoutDirection.Rtl else LayoutDirection.Ltr
-    FieldLabel(text = stringResource(Res.string.collectionsDialogDescriptionLabel))
-    Box(modifier = Modifier.fillMaxWidth()) {
-        AzkarOutlinedField(
-            value = draft.description,
-            // Truncated rather than refused: a field that silently stops accepting keystrokes is a
-            // field that has stopped working, and the counter says why the tail is missing.
-            onValueChange = { draft.updateDescription(it.take(DESCRIPTION_LIMIT)) },
-            placeholder = stringResource(Res.string.collectionsDialogDescriptionPlaceholder),
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = false,
-            minHeight = DESCRIPTION_FIELD_HEIGHT,
-            maxLines = DESCRIPTION_LINES,
-            textDirection = textDirectionOf(draft.description, ambient),
-        )
+internal fun PrimaryNameLabel(
+    label: String,
+    locale: Locale,
+) {
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        FieldLabel(text = label, required = true)
         Text(
-            text =
-                stringResource(
-                    Res.string.collectionsDialogDescriptionCount,
-                    draft.description.length,
-                    DESCRIPTION_LIMIT,
-                ),
-            color = colors.textSecondary,
-            fontSize = DESCRIPTION_COUNT_SP,
-            maxLines = 1,
-            modifier =
-                Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = DESCRIPTION_COUNT_INSET, bottom = DESCRIPTION_COUNT_BOTTOM_INSET),
+            text = stringResource(Res.string.contentPrimaryLanguage, locale.displayNameIn(AzkarTheme.locale)),
+            color = AzkarTheme.colors.textSecondary,
+            fontSize = HINT_SP,
+            modifier = Modifier.padding(bottom = LABEL_GAP),
         )
     }
+}
+
+@Composable
+private fun CollectionDescriptionField(
+    value: String,
+    onValueChange: (String) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.weight(1f)) {
+            FieldLabel(text = stringResource(Res.string.collectionsDialogDescriptionLabel))
+        }
+        Text(
+            text = stringResource(Res.string.collectionsDialogDescriptionCount, value.length, DESCRIPTION_LIMIT),
+            color = AzkarTheme.colors.textSecondary,
+            fontSize = HINT_SP,
+            modifier = Modifier.padding(bottom = LABEL_GAP),
+        )
+    }
+    AzkarOutlinedField(
+        value = value,
+        onValueChange = { onValueChange(it.take(DESCRIPTION_LIMIT)) },
+        placeholder = stringResource(Res.string.collectionsDialogDescriptionPlaceholder),
+        modifier = Modifier.fillMaxWidth(),
+        singleLine = false,
+        minHeight = DESCRIPTION_FIELD_HEIGHT,
+        maxLines = DESCRIPTION_LINES,
+        textDirection = textDirectionOf(value, LocalLayoutDirection.current),
+    )
 }
 
 /**
@@ -1223,16 +1113,8 @@ private fun CollectionTranslationBlock(
             modifier = Modifier.fillMaxWidth().padding(top = LABEL_GAP),
             textDirection = textDirectionOf(entry.name, ambient),
         )
-        AzkarOutlinedField(
-            value = entry.description.orEmpty(),
-            onValueChange = { draft.updateTranslationDescription(entry.locale, it.take(DESCRIPTION_LIMIT)) },
-            placeholder = stringResource(Res.string.collectionsDialogDescriptionPlaceholder),
-            modifier = Modifier.fillMaxWidth().padding(top = LABEL_GAP),
-            singleLine = false,
-            minHeight = DESCRIPTION_FIELD_HEIGHT,
-            maxLines = DESCRIPTION_LINES,
-            textDirection = textDirectionOf(entry.description, ambient),
-        )
+        Spacer(Modifier.height(LABEL_GAP))
+        CollectionDescriptionField(entry.description.orEmpty()) { draft.updateTranslationDescription(entry.locale, it) }
     }
 }
 
@@ -1258,38 +1140,34 @@ private fun CoverEditorPanel(
     picking: Boolean,
     onPick: () -> Unit,
 ) {
-    FieldLabel(text = stringResource(Res.string.collectionsDialogCoverLabel))
-    BorderedStateBox(modifier = Modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            CollectionCoverArt(
-                iconKey = draft.coverIconKey(),
-                coverImagePath = draft.coverImagePath,
-                covers = covers,
-                modifier = Modifier.size(COVER_PREVIEW_SIZE).clip(RoundedCornerShape(COVER_PREVIEW_RADIUS)),
-                iconSize = COVER_PREVIEW_GLYPH,
+    Column(verticalArrangement = Arrangement.spacedBy(COVER_GAP)) {
+        CollectionCoverArt(
+            iconKey = draft.coverIconKey(),
+            coverImagePath = draft.coverImagePath,
+            covers = covers,
+            modifier = Modifier.fillMaxWidth().height(154.dp).clip(RoundedCornerShape(16.dp)),
+        )
+        Column { CoverStatusLines(chosen = draft.coverImagePath != null) }
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(COVER_BUTTON_GAP),
+            verticalArrangement = Arrangement.spacedBy(COVER_BUTTON_GAP),
+        ) {
+            SecondaryButton(
+                text =
+                    stringResource(
+                        if (picking) Res.string.collectionsDialogCoverBusy else Res.string.collectionsActionChooseCover,
+                    ),
+                onClick = onPick,
+                enabled = !picking,
+                leadingIcon = Icons.Outlined.Image,
             )
-            Spacer(Modifier.width(COVER_GAP))
-            Column(modifier = Modifier.weight(1f)) {
-                CoverStatusLines(chosen = draft.coverImagePath != null)
-                Spacer(Modifier.height(COVER_BUTTON_GAP))
+            if (draft.coverImagePath != null) {
                 SecondaryButton(
-                    text =
-                        if (picking) {
-                            stringResource(Res.string.collectionsDialogCoverBusy)
-                        } else {
-                            stringResource(Res.string.collectionsActionChooseCover)
-                        },
-                    onClick = onPick,
+                    text = stringResource(Res.string.collectionsActionRemoveCover),
+                    onClick = { draft.updateCoverImage(null) },
                     enabled = !picking,
-                    leadingIcon = Icons.Outlined.Image,
+                    leadingIcon = ActionIcons.restart,
                 )
-                if (draft.coverImagePath != null) {
-                    Spacer(Modifier.height(COVER_REMOVE_GAP))
-                    SecondaryButton(
-                        text = stringResource(Res.string.collectionsActionRemoveCover),
-                        onClick = { draft.updateCoverImage(null) },
-                    )
-                }
             }
         }
     }
@@ -1357,30 +1235,15 @@ internal fun ConfirmCollectionDeleteDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
-    val colors = AzkarTheme.colors
-    Dialog(onDismissRequest = onDismiss) {
-        AzkarDialogSurface(modifier = Modifier.widthIn(min = 340.dp, max = 460.dp)) {
-            Column {
-                Text(
-                    text = stringResource(Res.string.collectionsDialogDeleteTitle),
-                    color = colors.textPrimary,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    text = stringResource(Res.string.collectionsDialogDeleteBody, name),
-                    color = colors.textSecondary,
-                    fontSize = 13.sp,
-                )
-                Spacer(Modifier.height(18.dp))
-                DialogActions(
-                    confirmLabel = stringResource(Res.string.collectionsActionDelete),
-                    onDismiss = onDismiss,
-                    onConfirm = onConfirm,
-                )
-            }
-        }
+    AzkarDialog(onDismissRequest = onDismiss) {
+        ConfirmAction(
+            title = stringResource(Res.string.collectionsDialogDeleteTitle),
+            message = stringResource(Res.string.collectionsDialogDeleteBody, name),
+            confirmLabel = stringResource(Res.string.collectionsActionDelete),
+            onDismiss = onDismiss,
+            onConfirm = onConfirm,
+            icon = ActionIcons.delete,
+        )
     }
 }
 
@@ -1391,7 +1254,7 @@ internal fun ConfirmCollectionDeleteDialog(
  * has to be the thing that stays, or a filled-in field has no name at all.
  *
  * [required] draws the red asterisk rather than spelling "required" out, and the red is
- * [AzkarColors.dialogValidation] — the same token the "give it a name" note uses. A second red for the
+ * `AzkarColors.dialogValidation` — the same token the "give it a name" note uses. A second red for the
  * same meaning would leave someone wondering which of the two is the real error.
  *
  * Internal rather than private because the tag picker in `CollectionTagPicker.kt` captions a panel with
@@ -1428,91 +1291,8 @@ internal fun FieldLabel(
     }
 }
 
-/** Cancel on the left, confirm on the right — the order every other dialog in the app uses. */
-@Composable
-private fun DialogActions(
-    confirmLabel: String,
-    onDismiss: () -> Unit,
-    onConfirm: () -> Unit,
-    confirmLeadingIcon: ImageVector? = null,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        SecondaryButton(text = stringResource(Res.string.collectionsActionCancel), onClick = onDismiss)
-        Spacer(Modifier.width(FIELD_GAP))
-        PrimaryButton(
-            text = confirmLabel,
-            onClick = onConfirm,
-            leadingIcon = confirmLeadingIcon,
-        )
-    }
-}
-
 /**
- * The editor's own footer: Cancel, then either "back and on" or "back and finish".
- *
- * Cancel stays on the left on every page rather than becoming Back once there is somewhere to go back
- * to. The wizard is a dialog, and a dialog that can only be left by walking backwards out of it is a
- * dialog that traps anyone who opened it by accident — while a Back button that only exists on pages
- * two and three is a control whose position moves under the pointer.
- *
- * "Next" is the primary button on every page but the last, and it wears the same arrow the create
- * button wears, because it is the same promise: something will exist that did not before. On the last
- * page the label and the glyph both come from the mode, which is the only place that knows whether the
- * thing being made is a new collection or an edit to an existing one.
- *
- * The pages carry their state in the draft, so Next never validates anything except on the first page
- * — where the name is asked for, and where [CollectionEditorDraft.submit] is the only check in the
- * editor that can refuse.
- */
-@Composable
-private fun CollectionEditorActions(
-    draft: CollectionEditorDraft,
-    step: CollectionEditorStep,
-    lastStep: Boolean,
-    navigation: CollectionEditorNavigation,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        SecondaryButton(
-            text = stringResource(Res.string.collectionsActionCancel),
-            onClick = navigation.onDismiss,
-        )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (step != draft.mode.steps.first()) {
-                SecondaryButton(
-                    text = stringResource(Res.string.collectionsActionStepBack),
-                    onClick = navigation.onBack,
-                )
-                Spacer(Modifier.width(FIELD_GAP))
-            }
-            PrimaryButton(
-                text =
-                    if (lastStep) {
-                        stringResource(draft.mode.confirmResource)
-                    } else {
-                        stringResource(Res.string.collectionsActionNext)
-                    },
-                onClick = if (lastStep) navigation.onConfirm else navigation.onNext,
-                leadingIcon =
-                    if (lastStep) {
-                        draft.mode.confirmLeadingIcon
-                    } else {
-                        Icons.AutoMirrored.Filled.ArrowForward
-                    },
-            )
-        }
-    }
-}
-
-/**
- * What the editor's four buttons do, gathered so [CollectionEditorActions] can say what it is doing
+ * What the editor's four buttons do, gathered so [DialogButtons] can say what it is doing
  * without a seven-argument signature.
  *
  * Built inside the dialog rather than passed in, because all four arrows point at the dialog's own
@@ -1538,21 +1318,29 @@ internal class CollectionEditorNavigation(
 @AzkarVariantsPreview
 @Composable
 internal fun CollectionEditorDetailsPreview() {
-    val draft = CollectionEditorDraft.create()
-    draft.updateName("Morning Azkar")
-    draft.updateDescription("The remembrances said before the sun is up.")
+    val locale = AzkarTheme.locale
+    val name = stringResource(Res.string.previewMorningCollection)
+    val description = stringResource(Res.string.componentsPreviewMorningDescription)
+    val draft =
+        remember(locale, name, description) {
+            CollectionEditorDraft.create(locale).apply {
+                updateName(name)
+                updateDescription(description)
+            }
+        }
     CollectionEditorDialog(
         draft = draft,
         environment = previewEditorEnvironment(),
         onDismiss = {},
-        onConfirm = { _, _, _, _, _ -> },
+        onConfirm = {},
     )
 }
 
 @AzkarVariantsPreview
 @Composable
 internal fun CollectionEditorNameRequiredPreview() {
-    val draft = remember { CollectionEditorDraft.create().apply { submit() } }
+    val locale = AzkarTheme.locale
+    val draft = remember(locale) { CollectionEditorDraft.create(locale).apply { submit() } }
     Column(modifier = Modifier.width(600.dp).padding(24.dp)) {
         CollectionNameField(draft)
     }
@@ -1561,26 +1349,30 @@ internal fun CollectionEditorNameRequiredPreview() {
 @AzkarVariantsPreview
 @Composable
 internal fun CollectionEditorLongTextPreview() {
+    val locale = AzkarTheme.locale
+    val name = stringResource(Res.string.previewLongCollectionName)
+    val description = stringResource(Res.string.previewLongCollectionDescription)
     val draft =
-        remember {
-            CollectionEditorDraft.create().apply {
-                updateName("A deliberately long collection name for layout review")
-                updateDescription(
-                    "A longer description checks the multi-line field, its character counter, and the " +
-                        "spacing between the collection name and its supporting text.",
-                )
+        remember(locale, name, description) {
+            CollectionEditorDraft.create(locale).apply {
+                updateName(name)
+                updateDescription(description)
             }
         }
     Column(modifier = Modifier.width(600.dp).padding(24.dp), verticalArrangement = Arrangement.spacedBy(FIELD_GAP)) {
         CollectionNameField(draft)
-        CollectionDescriptionField(draft)
+        CollectionDescriptionField(draft.description, draft::updateDescription)
     }
 }
 
 @AzkarVariantsPreview
 @Composable
 internal fun CollectionEditorSelectedCoverPreview() {
-    val draft = remember { CollectionEditorDraft.create().apply { updateCoverImage("missing-preview-cover.jpg") } }
+    val locale = AzkarTheme.locale
+    val draft =
+        remember(
+            locale,
+        ) { CollectionEditorDraft.create(locale).apply { updateCoverImage("missing-preview-cover.jpg") } }
     Column(modifier = Modifier.width(600.dp).padding(24.dp)) {
         CoverEditorPanel(
             draft = draft,
@@ -1594,14 +1386,20 @@ internal fun CollectionEditorSelectedCoverPreview() {
 @AzkarVariantsPreview
 @Composable
 internal fun CollectionEditorTagsPreview() {
-    val draft = CollectionEditorDraft.create()
-    draft.toggleTag("morning")
-    draft.toggleTag("sleep")
+    val locale = AzkarTheme.locale
+    val draft =
+        remember(locale) {
+            CollectionEditorDraft.create(locale).apply {
+                toggleTag("morning")
+                toggleTag("sleep")
+            }
+        }
     CollectionEditorDialog(
         draft = draft,
+        initialStep = CollectionEditorStep.TAGS,
         environment = previewEditorEnvironment(),
         onDismiss = {},
-        onConfirm = { _, _, _, _, _ -> },
+        onConfirm = {},
     )
 }
 
@@ -1609,10 +1407,11 @@ internal fun CollectionEditorTagsPreview() {
 @Composable
 internal fun CollectionEditorCoverPreview() {
     CollectionEditorDialog(
-        draft = CollectionEditorDraft.create(),
+        draft = CollectionEditorDraft.create(AzkarTheme.locale),
+        initialStep = CollectionEditorStep.COVER,
         environment = previewEditorEnvironment(),
         onDismiss = {},
-        onConfirm = { _, _, _, _, _ -> },
+        onConfirm = {},
     )
 }
 
@@ -1622,10 +1421,11 @@ internal fun CollectionEditorCoverPreview() {
  * A function rather than a constant because the environment holds a suspending lambda, and a
  * `val` holding one at file scope would be a coroutine started by a class loader.
  */
+@Composable
 private fun previewEditorEnvironment() =
     CollectionEditorEnvironment(
         covers = null,
-        availableTags = listOf("morning", "sleep", "travel", "after prayer").map(TagOption::of),
+        availableTags = previewTagOptions(),
         onPickCover = { null },
     )
 
@@ -1641,29 +1441,6 @@ private fun previewEditorEnvironment() =
  */
 private val ALL_EDITOR_STEPS =
     listOf(CollectionEditorStep.DETAILS, CollectionEditorStep.TAGS, CollectionEditorStep.COVER)
-
-/**
- * The width the dialog asks for.
- *
- * Wide enough for the tag picker's chips to wrap into at least two rows rather than one long ragged
- * line, and narrow enough that the tag panel does not become the widest thing on screen. A dialog
- * sized to its content would settle at the *field* width on a short draft and spring to the panel's
- * width the moment someone typed a tag, which is the sort of reflow that reads as a bug.
- */
-private val DIALOG_MIN_WIDTH = 440.dp
-
-private val DIALOG_MAX_WIDTH = 600.dp
-
-/**
- * How much of the dialog one page may take before it starts to scroll.
- *
- * Comfortably more than the tallest page — the tag panel, once a library has a few dozen labels — and
- * far less than the 460dp the single-page form needed. That number was set so the cover panel was not
- * pushed off the bottom by a long description; with the description on its own page there is nothing
- * left to push it, and a cap chosen for the worst case is a cap every page pays for in the form of a
- * dialog that is taller than it has anything to show.
- */
-private val DIALOG_BODY_MAX_HEIGHT = 320.dp
 
 /** One gap for everything that a divider does not already separate. */
 private val BLOCK_GAP = 16.dp
@@ -1685,7 +1462,7 @@ private const val REQUIRED_MARK: String = "*"
 
 private val REQUIRED_MARK_GAP = 2.dp
 
-private val LABEL_SP = 12.sp
+private val LABEL_SP = 13.sp
 
 /** Small enough to sit under a field as an apology rather than as a second heading. */
 private val VALIDATION_SP = 11.sp
@@ -1699,102 +1476,14 @@ private val COVER_TEXT_GAP = 2.dp
 /** Between the cover panel's sentence and the first button under it. */
 private val COVER_BUTTON_GAP = 10.dp
 
-/** Between the "Choose image…" button and the "Remove" button under it. */
-private val COVER_REMOVE_GAP = 6.dp
-
-/**
- * The header's badge: a brand gradient tile with the brand's own open-book glyph on it.
- *
- * [HEADER_BADGE_RADIUS] is a step below the tile's own size rather than half of it, so the tile reads
- * as a rounded square rather than as a circle wearing brand colours — which is what a `CircleShape`
- * here produced, and why the rest of the app's badges are all rounded rectangles too.
- */
-private val HEADER_BADGE = 40.dp
-
-private val HEADER_BADGE_RADIUS = 12.dp
-
-private val HEADER_BADGE_GLYPH = 20.dp
-
-/** Half the badge's width, so the heading column starts where the badge's optical left edge is. */
-private val HEADER_GAP = 12.dp
-
-private val HEADER_TITLE_SP = 17.sp
-
-private val HEADER_SUBTITLE_SP = 11.sp
-
-private val HEADER_SUBTITLE_GAP = 2.dp
-
-/** Smaller than [AzkarTheme]'s 20dp default, because this glyph is a close mark, not a target. */
-private val HEADER_CLOSE_GLYPH = 14.dp
-
-/**
- * The breathing room between the heading and the bar that says where in the walk the user is.
- *
- * Tight, because the bar is the same fact as the subtitle above it in a different language: give them
- * a full block's gap and the header stops reading as one thing.
- */
-private val HEADER_STEP_GAP = 12.dp
-
-/**
- * The bar: a fat short rule per page, with a gap you can see the background through.
- *
- * Four dp rather than a hairline, because the segments are meant to read as filled *area* — progress —
- * and a one-pixel rule with a rounded cap reads as a divider. Rounded all the way because the eye
- * should read "a pill that is either full or empty", and square ends on a 4dp-tall bar are almost
- * indistinguishable from nothing at all.
- */
-private val STEP_BAR_HEIGHT = 4.dp
-
-private val STEP_BAR_RADIUS = 2.dp
-
-/** Wide enough that the bar reads as separate pages rather than as one dashed line. */
-private val STEP_BAR_GAP = 4.dp
-
-/**
- * Five hundred characters, and the room left for the counter that says so.
- *
- * A limit rather than nothing because the description is the one field with no ceiling of its own, and
- * an unbounded one turns a collection card into a wall of text on every screen that shows it. Five
- * hundred is roughly eighty words: enough to say what a collection is *for*, which is all the detail
- * page shows of it.
- */
 private const val DESCRIPTION_LIMIT: Int = 500
-
-/**
- * Three lines of the app's 13sp body text, and the band underneath them that the counter sits in.
- *
- * The height is 32dp of Material's own field padding, three 20dp lines, and 12dp left over — so the
- * last line can never reach the counter however long the prose gets, and the counter never moves
- * however short it is. The line cap is what makes the arithmetic hold; without it the text would keep
- * growing downward through the band the moment anyone wrote a fourth line.
- */
 private const val DESCRIPTION_LINES: Int = 3
-
 private val DESCRIPTION_FIELD_HEIGHT = 104.dp
-
-private val DESCRIPTION_COUNT_SP = 10.sp
-
-/** The counter sits a field's own padding in from the outline, level with the text it counts. */
-private val DESCRIPTION_COUNT_INSET = 10.dp
-
-/**
- * Lower than [DESCRIPTION_COUNT_INSET] would suggest, because the end inset has to clear the field's own
- * end padding — Material's 16dp — or the counter would look like it was escaping the box.
- */
-private val DESCRIPTION_COUNT_BOTTOM_INSET = 8.dp
-
-/** Big enough to judge a picture by, small enough not to argue with the name field above it. */
-private val COVER_PREVIEW_SIZE = 72.dp
-
-/** Tighter than the panel's own 16dp, so the picture reads as an object inside it. */
-private val COVER_PREVIEW_RADIUS = 8.dp
-
-private val COVER_PREVIEW_GLYPH = 28.dp
 
 private val COVER_GAP = 12.dp
 
 /** Both lines of the cover's status, which is a heading and a sentence rather than two captions. */
-private val COVER_STATUS_SP = 12.sp
+private val COVER_STATUS_SP = 15.sp
 
 /**
  * The gap between the language chips and the note above them, and between two chips.
@@ -1814,9 +1503,9 @@ private val TRANSLATION_CHIP_GAP = 10.dp
 private val TRANSLATION_BLOCK_GAP = 24.dp
 
 /** The note explaining that one name does not become two languages by itself. */
-private val HINT_SP = 11.sp
+private val HINT_SP = 12.sp
 
 /** Small enough to sit beside the block's title without competing with the field under it. */
 private val TRANSLATION_REMOVE_GLYPH = 14.dp
 
-private val COVER_HINT_SP = 11.sp
+private val COVER_HINT_SP = 13.sp

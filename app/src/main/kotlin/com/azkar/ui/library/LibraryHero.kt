@@ -1,16 +1,14 @@
 package com.azkar.ui.library
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -18,20 +16,17 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Label
-import androidx.compose.material.icons.automirrored.filled.LibraryBooks
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
@@ -41,47 +36,28 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
 import com.azkar.generated.resources.Res
 import com.azkar.generated.resources.collectionsActionNew
 import com.azkar.generated.resources.collectionsSearchCollections
+import com.azkar.generated.resources.collectionsTitle
 import com.azkar.generated.resources.componentsPreviewSampleName
-import com.azkar.generated.resources.hero_day
-import com.azkar.generated.resources.hero_night
 import com.azkar.generated.resources.libraryFiltersLabel
-import com.azkar.generated.resources.libraryHeroLabel
 import com.azkar.generated.resources.libraryHeroSubtitle
-import com.azkar.generated.resources.libraryHeroTitle
 import com.azkar.generated.resources.tagsActionManage
-import com.azkar.ui.components.AzkarOutlinedField
+import com.azkar.ui.components.PatternedHeroBackdrop
+import com.azkar.ui.components.PrimaryButton
+import com.azkar.ui.components.SearchField
+import com.azkar.ui.components.SecondaryButton
 import com.azkar.ui.components.TooltipIconButton
 import com.azkar.ui.library.model.CollectionScope
 import com.azkar.ui.library.model.CollectionSort
 import com.azkar.ui.preview.previewLibraryHeroControls
-import com.azkar.ui.theme.AzkarColors
 import com.azkar.ui.theme.AzkarTheme
 import com.azkar.ui.theme.AzkarVariantsPreview
-import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
-/**
- * The banner across the top of the shelf.
- *
- * It carries the page's title, the one search box that matters, and the button that opens the two
- * controls deciding whose collections are shown and in what order. The illustration behind it is the
- * app's own `hero_day` / `hero_night` pair — the only artwork the project has — washed with a scrim
- * so the type stays legible over either of them and so the banner dissolves into the page at the
- * bottom instead of ending in a hard edge.
- *
- * The scope filter is behind the umbrella button rather than in the chip row below, because the
- * chips below narrow by what a collection is about and this narrows by whose collections are shown:
- * one row cannot be both. It is behind a button rather than sitting beside the field
- * because two dropdowns spent half the banner on two of the shelf's nine answers.
- *
- * The filters open in a popover rather than in the page, so nothing moves when they do. The banner's
- * control row also holds the button that adds a collection, which used to sit in its own header
- * above the banner — see [HeroControlRow] for why that arrangement was worth giving up.
- */
-
+/** The shelf has one title, with the two creation and organization actions beside the search. */
 @Composable
 fun LibraryHero(
     controls: LibraryHeroControls,
@@ -89,29 +65,25 @@ fun LibraryHero(
     modifier: Modifier = Modifier,
 ) {
     val colors = AzkarTheme.colors
-    Box(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .height(if (compact) HERO_COMPACT_HEIGHT else HERO_HEIGHT)
-                .clip(RoundedCornerShape(HERO_SHAPE.dp))
-                .border(1.dp, colors.border, RoundedCornerShape(HERO_SHAPE.dp)),
-    ) {
-        Image(
-            painter = painterResource(heroIllustration()),
-            contentDescription = null,
-            // Cropped rather than fitted: the illustration is a wide landscape and the banner is not
-            // its shape, so filling the box means cropping the top and bottom — which is where the
-            // sky is, and where nothing is printed.
-            contentScale = ContentScale.Crop,
-            alignment = Alignment.BottomEnd,
-            modifier = Modifier.fillMaxSize(),
-        )
-        Box(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(HeroScrim(colors))))
-        Column(modifier = Modifier.fillMaxSize().padding(HERO_INSET)) {
+    val shape = RoundedCornerShape(20.dp)
+    BoxWithConstraints(modifier.fillMaxWidth().clip(shape).border(1.dp, colors.border, shape)) {
+        PatternedHeroBackdrop(actionsAtBottom = true)
+        val stacked = maxWidth < 735.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(if (compact) 16.dp else HERO_INSET),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
             HeroHeading()
-            Spacer(Modifier.weight(1f))
-            HeroControlRow(controls)
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                maxItemsInEachRow = if (stacked) 1 else 2,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalArrangement = Arrangement.spacedBy(HERO_ROW_GAP),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                HeroControlRow(controls, modifier = Modifier.weight(1f))
+                LibraryActions(controls)
+            }
         }
     }
 }
@@ -131,128 +103,65 @@ internal fun LibraryHeroPreview() {
     }
 }
 
-/**
- * The wash over the illustration.
- *
- * A vertical gradient rather than a flat tint: the illustration runs bright at the top and dark at
- * the bottom, so one flat scrim either greys out the sky or leaves the title on bare pixels.
- *
- * Internal rather than private because [TagsHero] lays a banner the same way, and a second banner
- * that picked its own wash would be the first thing that made two pages look like different apps.
- */
-@Composable
-internal fun HeroScrim(colors: AzkarColors) = listOf(colors.heroScrimStart, colors.heroScrimEnd)
-
-/** The eyebrow, the title and the standfirst, stacked at the top of the banner. */
 @Composable
 private fun HeroHeading() {
     val colors = AzkarTheme.colors
-    HeroEyebrow()
     Text(
-        text = stringResource(Res.string.libraryHeroTitle),
+        text = stringResource(Res.string.collectionsTitle),
         color = colors.textPrimary,
         fontSize = 26.sp,
-        lineHeight = 32.sp,
+        lineHeight = 34.sp,
         fontWeight = FontWeight.Bold,
-        modifier = Modifier.padding(top = 6.dp),
+        modifier = Modifier.semantics { heading() },
     )
-    // Nearly the title's own colour rather than the muted one: the standfirst sits over the
-    // brightest part of the illustration, where the secondary token drops under 4.5:1 in the dark
-    // theme and the one line that says what the page is for becomes the hardest line to read.
     Text(
         text = stringResource(Res.string.libraryHeroSubtitle),
-        color = colors.textPrimary.copy(alpha = HERO_STANDFIRST_ALPHA),
-        fontSize = 12.sp,
-        modifier = Modifier.padding(top = 4.dp),
+        color = colors.textSecondary,
+        fontSize = 14.sp,
+        modifier = Modifier.fillMaxWidth(0.78f),
     )
 }
 
-/**
- * The search field, the control that creates a collection, and the one that opens both
- * filters.
- *
- * All four controls in one row. The filters used to sit here as two dropdowns of their own, which spent 300dp
- * of the banner to show two of the nine answers the shelf is capable of giving; they are behind one
- * button now. The button that adds a collection used to live in a header above the banner, and moved
- * down into this row: as a glyph beside the field it is simply one of the things the shelf lets the
- * user do, and the header is left with nothing but the page's name. A row of labelled buttons inside
- * a banner looked like decoration, which was the whole reason they were kept out of it — but that
- * reasoning is about labels, and there are none here.
- *
- * The filter umbrella stays last. Its popover is aligned to the button's right edge, so anything in
- * front of it would pull the popover off the window edge and leave it hanging over the row it was
- * opened from.
- */
 @Composable
-private fun HeroControlRow(controls: LibraryHeroControls) {
+private fun HeroControlRow(
+    controls: LibraryHeroControls,
+    modifier: Modifier = Modifier,
+) {
     Row(
+        modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(HERO_ROW_GAP),
     ) {
-        AzkarOutlinedField(
+        SearchField(
             value = controls.query,
             onValueChange = controls.onQueryChanged,
             placeholder = stringResource(Res.string.collectionsSearchCollections),
-            leadingIcon = Icons.Filled.Search,
             modifier = Modifier.weight(1f),
-        )
-        HeroAction(
-            icon = Icons.Filled.Add,
-            description = stringResource(Res.string.collectionsActionNew),
-            onClick = controls.onNew,
-            emphasized = true,
-        )
-        HeroAction(
-            icon = Icons.AutoMirrored.Filled.Label,
-            description = stringResource(Res.string.tagsActionManage),
-            onClick = controls.onManageTags,
         )
         FilterUmbrellaButton(controls = controls)
     }
 }
 
-/**
- * One round button in the banner's control row.
- *
- * The same wash for every button in the row, so that it reads as one toolbar rather than as a
- * filter with two strangers standing beside it. What separates the one that makes a new collection is
- * the colour of its glyph rather than the colour of its circle: a filled circle next to two hollow
- * ones is a louder statement than adding a collection deserves, and an amber glyph on the same wash
- * says it without changing the row's shape.
- *
- * Internal rather than private because [TagsHero]'s band holds the same kind of control in the same
- * place, and it used to hold a labelled button where this row holds a glyph. A word beside the one
- * control that adds is the only thing on this page that needed reading before it could be pressed.
- */
 @Composable
-internal fun HeroAction(
-    icon: ImageVector,
-    description: String,
-    onClick: () -> Unit,
-    emphasized: Boolean = false,
-) {
-    TooltipIconButton(
-        icon = icon,
-        tooltip = description,
-        onClick = onClick,
-        modifier = Modifier.size(HERO_ACTION_SIZE),
-        buttonSize = HERO_ACTION_SIZE,
-        iconSize = HERO_ACTION_GLYPH,
-        background = AzkarTheme.colors.cardBackground.copy(alpha = HERO_ACTION_WASH),
-        favorite = emphasized,
-    )
+private fun LibraryActions(controls: LibraryHeroControls) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(HERO_ROW_GAP),
+        verticalArrangement = Arrangement.spacedBy(HERO_ROW_GAP),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        SecondaryButton(
+            text = stringResource(Res.string.tagsActionManage),
+            leadingIcon = Icons.AutoMirrored.Filled.Label,
+            onClick = controls.onManageTags,
+        )
+        PrimaryButton(
+            text = stringResource(Res.string.collectionsActionNew),
+            leadingIcon = Icons.Filled.Add,
+            onClick = controls.onNew,
+        )
+    }
 }
 
-/**
- * The sliders button that opens the filter popover, with a dot when a filter is off its default.
- *
- * `Tune` rather than a funnel: a funnel says *narrow*, and one of the two decisions behind this
- * button does not narrow anything — it reorders. Sliders is the one glyph that covers both.
- *
- * The dot is the only sign that a filter is doing something while the panel is shut. Without it the
- * shelf silently stops showing official collections, or silently reorders, and the one piece of state
- * the user cannot see is the state they set.
- */
 @Composable
 private fun FilterUmbrellaButton(controls: LibraryHeroControls) {
     val colors = AzkarTheme.colors
@@ -286,6 +195,7 @@ private fun FilterUmbrellaButton(controls: LibraryHeroControls) {
         if (narrowing.filtersOpen) {
             Popup(
                 popupPositionProvider = FilterPopoverPosition(gap = FILTER_POPOVER_GAP),
+                properties = PopupProperties(focusable = true),
                 onDismissRequest = narrowing.onFiltersToggle,
             ) {
                 LibraryFilterPanel(
@@ -299,17 +209,7 @@ private fun FilterUmbrellaButton(controls: LibraryHeroControls) {
     }
 }
 
-/**
- * Where the filter popover sits: under the button, flush with its right edge.
- *
- * Right-aligned rather than centred on the button because the button is the popover's right-hand
- * edge already — it sits at the end of the search row — so aligning to it keeps the popover inside
- * the window without a second guess about which way the window will grow.
- *
- * Both axes are clamped. The vertical clamp is what stops a popover taller than the space under the
- * button from being drawn off the bottom of a short window, which on a desktop means off-screen and
- * unreachable.
- */
+/** Align the popup to the trailing edge of its trigger, including in right-to-left windows. */
 private class FilterPopoverPosition(
     private val gap: Int,
 ) : PopupPositionProvider {
@@ -318,71 +218,24 @@ private class FilterPopoverPosition(
         windowSize: IntSize,
         layoutDirection: LayoutDirection,
         popupContentSize: IntSize,
-    ): IntOffset =
-        IntOffset(
-            x = (anchorBounds.right - popupContentSize.width).coerceAtLeast(0),
-            y = (anchorBounds.bottom + gap).coerceAtMost(windowSize.height - popupContentSize.height),
-        )
-}
-
-/** The small blue "Azkar Library" line above the title, with the app's own glyph. */
-@Composable
-private fun HeroEyebrow() {
-    val colors = AzkarTheme.colors
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(
-            imageVector = Icons.AutoMirrored.Filled.LibraryBooks,
-            contentDescription = null,
-            tint = colors.primary,
-            modifier = Modifier.size(14.dp),
-        )
-        Spacer(Modifier.width(6.dp))
-        Text(
-            text = stringResource(Res.string.libraryHeroLabel),
-            color = colors.primary,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold,
+    ): IntOffset {
+        val left =
+            if (layoutDirection ==
+                LayoutDirection.Rtl
+            ) {
+                anchorBounds.left
+            } else {
+                anchorBounds.right - popupContentSize.width
+            }
+        val maxY = (windowSize.height - popupContentSize.height).coerceAtLeast(0)
+        val below = anchorBounds.bottom + gap
+        val top = if (below <= maxY) below else anchorBounds.top - popupContentSize.height - gap
+        return IntOffset(
+            x = left.coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0)),
+            y = top.coerceIn(0, maxY),
         )
     }
 }
-
-/**
- * Which of the two shipped illustrations the banner shows.
- *
- * The illustration follows the active theme so light and dark renders stay consistent and
- * reproducible regardless of when they are captured.
- *
- * Internal rather than private because [TagsHero] is a banner too, and drawing a third colour of
- * sky for it is how a page ends up looking borrowed from somewhere else.
- */
-@Composable
-internal fun heroIllustration() =
-    if (AzkarTheme.colors.isDark) {
-        Res.drawable.hero_night
-    } else {
-        Res.drawable.hero_day
-    }
-
-/** How tall the banner is, in dp. Room for the title, the subtitle and the control row. */
-private val HERO_HEIGHT = 236.dp
-
-/**
- * How much shorter the banner is on a narrow window.
- *
- * The illustration is cropped from the top and bottom, and the sky is what gets cropped, so losing
- * height costs nothing but the gap between the title and the search field. On a short window that
- * gap is the difference between the shelf being visible on arrival and being below the fold.
- */
-private val HERO_COMPACT_HEIGHT = 188.dp
-
-/**
- * How far the title's standfirst is faded over the illustration, and the banner's corner radius.
- *
- * The standfirst sits over the brightest part of the picture, where the muted secondary token drops
- * under 4.5:1 in the dark theme; the same note is repeated where the colour is chosen.
- */
-private const val HERO_STANDFIRST_ALPHA = 0.82f
-private const val HERO_SHAPE = 14
 
 /**
  * The sort the shelf opens on, and therefore the one that is not worth a dot.

@@ -68,7 +68,7 @@ private val RAIL_ICON_GAP = 12.dp
  * few words missing. A list you are meant to scan rather than read needs enough room that each row's
  * highlight pill is a separate thing.
  */
-private val RAIL_ROW_SPACING = 6.dp
+private val RAIL_ROW_SPACING = 4.dp
 
 /**
  * The extra air above a group header, so the families read as four lists rather than as nine rows.
@@ -260,7 +260,7 @@ private fun RailFooter(modifier: Modifier = Modifier) {
  * the pair the app's own theme choice is made of.
  */
 @Composable
-private fun settingsGroupIcon(group: SettingsGroup): ImageVector =
+internal fun settingsGroupIcon(group: SettingsGroup): ImageVector =
     when (group) {
         SettingsGroup.GENERAL -> AzkarIcons.Settings
         SettingsGroup.REMINDERS -> AzkarIcons.Bell

@@ -230,6 +230,7 @@ internal class FakeCollectionsGateway(
 ) : CollectionsGateway {
     /** When set, every call throws it. Used for the rollback and the failure-notice rules. */
     var failure: Throwable? = null
+    var createGate: CompletableDeferred<Unit>? = null
 
     /** How many times the whole shelf has been read, so a background refresh can be asserted on. */
     var snapshotReads: Int = 0
@@ -394,6 +395,7 @@ internal class FakeCollectionsGateway(
         translations: Map<Locale, LocalizedPair>,
         nameLocale: Locale,
     ): RemembranceCollection {
+        createGate?.await()
         checkNotFailing()
         val created =
             customCollection(

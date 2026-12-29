@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import com.azkar.data.storage.CoverStorage
 import com.azkar.domain.model.CollectionKind
+import com.azkar.domain.model.LocalizedPair
 import com.azkar.domain.model.RecitationProgress
 import com.azkar.domain.model.Remembrance
 import com.azkar.domain.model.RemembranceCollection
@@ -66,6 +67,7 @@ import com.azkar.ui.notifications.ReminderQueueProgress
 import com.azkar.ui.shell.AzkarAppState
 import com.azkar.ui.shell.ThemePreference
 import com.azkar.ui.theme.AppTypography
+import com.azkar.ui.theme.LocalUiLocale
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.jetbrains.compose.resources.stringResource
 import java.nio.file.Files
@@ -310,6 +312,9 @@ fun previewRemembrance(
     english: String = "O Allah, I ask You for wellbeing.",
     source: String? = "Sunan an-Nasa'i 2875",
     favorite: Boolean = false,
+    englishExplanation: String = "A supplication for safety in body and faith.",
+    arabicExplanation: String = "دعاءٌ لطلب العافية",
+    tags: Set<Tag> = emptySet(),
 ): Remembrance =
     RemembranceImpl(
         id = id,
@@ -324,17 +329,17 @@ fun previewRemembrance(
                         explanationPair =
                             Remembrance.Translations.Pair(
                                 id = id,
-                                text = "A supplication for safety in body and faith.",
+                                text = englishExplanation,
                             ),
                         translationPair = Remembrance.Translations.Pair(id = id, text = english),
                     ),
                 ARABIC to
                     Remembrance.Translations(
-                        explanationPair = Remembrance.Translations.Pair(id = id, text = "دعاءٌ لطلب العافية"),
+                        explanationPair = Remembrance.Translations.Pair(id = id, text = arabicExplanation),
                         translationPair = Remembrance.Translations.Pair(id = id, text = arabic),
                     ),
             ),
-        tags = emptySet(),
+        tags = tags,
     )
 
 // ---------------------------------------------------------------------------
@@ -561,6 +566,7 @@ fun previewCollection(
     kind: CollectionKind = CollectionKind.OFFICIAL,
     iconKey: String? = "sunrise",
     memberCount: Int? = null,
+    arabic: LocalizedPair? = null,
     coverImagePath: String? = null,
     tags: Set<Tag> = emptySet(),
     pinnedAt: Instant? = null,
@@ -605,6 +611,7 @@ fun previewCollection(
         homePinnedAt = homePinnedAt,
         isFavorite = isFavorite,
         members = repeatMembers(members, memberCount),
+        translations = arabic?.let { mapOf(ARABIC to it) }.orEmpty(),
     )
 
 /**
@@ -741,7 +748,7 @@ fun previewAzkarAppState(
  */
 @Composable
 fun rememberPreviewCatalogue(
-    uiLocale: Locale = ENGLISH,
+    uiLocale: Locale = LocalUiLocale.current,
     includeEmptyCollection: Boolean = false,
     emptyLibrary: Boolean = false,
     progressByCollection: Map<Long, List<RecitationProgress>> = emptyMap(),
