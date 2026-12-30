@@ -1,14 +1,10 @@
 # Development
 
-This guide covers running Azkar from source, checking changes locally, generating gallery images, and
-finding the main parts of the project. For branch protections and contributor CI approval, see
-[CI](ci.md). For release builds, see [Releasing](releasing.md).
-
 ## Requirements and first run
 
-Azkar is a Kotlin desktop application built with
-[Compose Multiplatform](https://www.jetbrains.com/compose-multiplatform/). Install **JDK 25**
-(Zulu is used in CI) and clone the repository:
+Install JDK 25 (Zulu in CI) and select it for Gradle in your shell and IDE.
+Release shrinking requires a JDK with `jmods`. On Linux, also install Bun and pnpm
+for the bundled GNOME extension.
 
 ```bash
 git clone https://github.com/jamhour1g/Azkar-App.git
@@ -16,143 +12,103 @@ cd Azkar-App
 ./gradlew :app:run
 ```
 
-On Windows, use `.\gradlew.bat :app:run` in PowerShell. The Gradle wrapper downloads Gradle and
-dependencies on the first run. Gradle 9.8 also supports running on JDK 27; when JDK 25 is not
-installed, Gradle can download a matching Java 25 compilation toolchain via Foojay. This requires
-network access and an available JDK for your platform. Alternatively, install JDK 25 and select it
-with `JAVA_HOME` (and as the Gradle JVM in your IDE). Release shrinking uses the Gradle JVM's
-`jmods` directory, so use Zulu JDK 25 for release builds; the Gradle checks report an error if
-`jmods` is missing.
+On Windows, use `.\gradlew.bat :app:run` in PowerShell. The wrapper downloads Gradle
+and dependencies on the first run. Run the commands below from the repository root.
 
 ## Local checks
-
-Run the test suites and a CI-style build before submitting changes:
 
 ```bash
 ./gradlew test
 CI=true ./gradlew build
 ```
 
-`test` runs the module test suites. With `CI=true`, `build` checks formatting and static analysis;
-without it, the build applies Spotless formatting locally. In PowerShell, set the environment first:
+Use `test` for the module suites. The CI build also checks formatting and static
+analysis. Without `CI`, a local build applies Spotless formatting. In PowerShell,
+set `$env:CI = "true"` before running `.\gradlew.bat build`.
 
-```powershell
-$env:CI = "true"
-.\gradlew.bat build
+See [CI](ci.md) for contributor approval, [logging](logging.md) for diagnostics
+and [releasing](releasing.md) for packaging.
+
+## Preview images
+
+Record Compose previews for review when changing the UI.
+
+```bash
+./gradlew :app:recordRoborazziJvm -Pazkar.previewScanner=true
 ```
 
-CI's full workflows, approval model, and installer boundaries are documented in [CI](ci.md).
+The opt-in scanner includes private previews in `com.azkar.ui`. Review and commit the
+changed WebP files under [app/src/preview/images](../app/src/preview/images/).
+The [preview tester](../app/src/test/kotlin/com/azkar/ui/preview/AzkarDesktopPreviewTester.kt)
+also checks for unexpected recomposition. CI does not compare images against baselines.
+Include before-and-after screenshots or a recording in the [PR](../.github/pull_request_template.md).
+
+Choose a [preview annotation](../app/src/main/kotlin/com/azkar/ui/theme/AzkarPreviewAnnotations.kt)
+to match the surface.
+
+- `@AzkarPreview` renders the default English light theme. Use `@AzkarDarkPreview`,
+  `@AzkarArabicPreview`, `@AzkarCompactPreview` or `@AzkarMediumPreview` for a single variant.
+- `@AzkarVariantsPreview` covers light and dark themes, English and Arabic, and portrait
+  and landscape layouts. `@AzkarComponentVariantsPreview` and `@AzkarControlVariantsPreview`
+  use smaller canvases for the same eight combinations.
+
+On Linux with GNOME Shell installed, run `./gradlew :app:captureGnomePanelPreviews`
+to capture the schedule, actions, pause options and paused state in an isolated session.
+Review the [extension previews](../app/packaging/linux/gnomeExtension/previews/) separately.
 
 ## Gallery images
-
-Render the download page and README images independently of tests:
 
 ```bash
 ./gradlew :app:captureDownloadScreenshots
 ```
 
-`app/src/gallery/kotlin/com/azkar/Gallery.kt` renders six scenes in both themes directly into
-`site/public/images/` using Roborazzi's Compose Desktop capture API. Gallery-only fixtures live under
-`app/src/preview/galleryFixtures/`. The generator uses Compose's UI-test renderer without running a test
-suite. The release workflow uploads these freshly rendered images and publishes them to the site;
-the README uses the same hosted files.
+[Gallery.kt](../app/src/gallery/kotlin/com/azkar/Gallery.kt) renders six scenes in both
+themes into `site/public/images/` using [gallery fixtures](../app/src/preview/galleryFixtures/).
+The Release workflow publishes these images for the download site and README.
 
 ## TypeScript workspace
 
-The download site and GNOME extension share Bun, pnpm, TypeScript, ESLint, and Prettier.
-From the repository root, install once and check both packages:
+The download site and GNOME extension share Bun, pnpm, TypeScript, ESLint and Prettier.
 
 ```bash
 pnpm install --frozen-lockfile --ignore-scripts
 bun run check
-```
-
-Run `bun run dev` from the repository root to start Vite at `http://127.0.0.1:5173/`.
-React and stylesheet changes show up in the browser as you edit.
-
-Run `bun run build` from the repository root to install the locked dependencies, capture
-the screenshot gallery, and build the site into `site/build/`. Vite bundles the frontend
-and the build pre-renders the React sections into static HTML.
-
-Run `bun run build:site` to build with the available dependencies and gallery images.
-The Release workflow uses this command after fetching images from its screenshot job.
-
-From the repository root, run `bun run preview` to build and serve the static site with
-Vite, or `bun run test:site` to run the Vitest suite under `site/tests/unit/`.
-
-The browser tests under `site/tests/e2e/` build and serve the production output automatically.
-Install Chromium once after installing workspace dependencies, then run the suite.
-
-```bash
 bun --cwd site --bun playwright install --only-shell chromium
 bun run test:browser
 ```
 
-Gradle builds the GNOME extension on Linux. Use `pnpm --filter azkar-gnome-extension run check`
-for the extension checks alone.
+Install Chromium once before running the browser tests. They build and serve the site
+automatically. See [package.json](../package.json) for the workspace commands.
+
+| Command | Purpose |
+| --- | --- |
+| `bun run dev` | Start Vite at `http://127.0.0.1:5173/` |
+| `bun run build` | Install dependencies, render the gallery and build static HTML into `site/build/` |
+| `bun run build:site` | Build with existing dependencies and gallery images |
+| `bun run preview` | Build and serve the static site |
+| `bun run test:site` | Run the site's Vitest unit tests |
+| `pnpm --filter azkar-gnome-extension run check` | Check just the GNOME extension |
 
 ## Mock app updates
-
-Run Azkar from source with a local release fixture and a temporary app profile. The app’s
-`mockUpdate` source set uses Nucleus’s testing library to serve the fixture.
 
 ```bash
 ./gradlew :app:runMockUpdate
 ./gradlew :app:runMockUpdate --args='download-failed rpm'
 ```
 
-Open **Settings → Updates** or click the startup update notification. Nucleus reads the local
-manifest, downloads a throttled fixture, and verifies its checksum. Once the restart button
-appears, clicking it simulates a successful install and shows the new version in Settings.
-The mock uses placeholder files and never launches a package installer.
-
-On Linux, choose `deb` (the default), `rpm`, or `appimage`. Azkar selects the native format
-on Windows and macOS. Pass `current`, `check-failed`, or `download-failed` as the first argument
-to exercise the other states. Close and rerun the app to reset the fixture.
-
-## Preview images
-
-Capture all Compose previews outside the IDE and update the committed images:
-
-```bash
-./gradlew :app:recordRoborazziJvm -Pazkar.previewScanner=true
-```
-
-The scanner covers private previews in `com.azkar.ui`, applies each preview's theme, locale, and
-size, and writes WebP images under `app/src/preview/images/`. Commit those generated images
-with UI changes so their visual differences appear in GitHub. This is capture-only; no task compares
-the preview images against a baseline. Previews that open native desktop windows are included too.
-
-Standard previews use `@AzkarPreview` to combine `@Preview` with the fixed English, light Azkar theme
-and opaque app background. Use `@AzkarDarkPreview`, `@AzkarArabicPreview`, `@AzkarCompactPreview`, or
-`@AzkarMediumPreview` to inspect those variants. These annotations have fixed configurations because
-Kotlin cannot forward custom annotation arguments into `@Preview`; one-off dimensions and settings
-can still use direct `@Preview` plus `AzkarThemePreview(width = ..., height = ...)`.
-
-Preview annotations remain available for IDE rendering.
-
-Capture the GNOME extension's schedule, actions menu, and reminder pause submenu on Linux with GNOME Shell installed:
-
-```bash
-./gradlew :app:captureGnomePanelPreviews
-```
-
-The task uses the bundled extension and fixture prayer data in an isolated GNOME Shell session.
-It writes `gnome-prayer-schedule.png`, `gnome-prayer-actions.png`,
-`gnome-prayer-pause-options.png`, and `gnome-prayer-paused.png` to
-[`app/packaging/linux/gnomeExtension/previews/`](../app/packaging/linux/gnomeExtension/previews/).
+Open **Settings → Updates** in the temporary profile. The local fixture simulates
+download, checksum verification, installation and restart without launching an
+installer. Close and rerun to reset. Use `success` (default), `current`, `check-failed`
+or `download-failed` as the first argument. On Linux, the second argument selects
+`deb` (default), `rpm` or `appimage`. Windows and macOS use their native formats.
 
 ## Project layout
 
 | Path | Responsibility |
 | --- | --- |
-| `app/` | Desktop UI, startup, settings, prayer times, and reminders |
-| `app/assets/icons/` | Desktop packaging icons and shared source SVGs for Compose and GNOME |
-| `domain/` | Library models, repository contracts, and services |
-| `data/` | H2 persistence, schema, repositories, and bundled seed data |
-| `build-logic/` | Shared Gradle conventions and packaging tasks |
-| `site/` | Download page, generated gallery images, and icons |
-| `docs/` | Development and operational documentation |
-
-The bundled library is maintained in `library.json`; its source, editing workflow, and attribution
-are described in the [seed data notice](../data/src/main/resources/db/seed/SEED_DATA_NOTICE.md).
+| [app](../app/) | Desktop UI, startup, settings, prayer times and [reminder overlays](notification-overlay.md) |
+| [app/assets/icons](../app/assets/icons/) | Packaging icons and shared SVGs for Compose and GNOME |
+| [domain](../domain/) | Library models, repository contracts and services |
+| [data](../data/) | H2 persistence, schema, repositories and the [bundled library](../data/src/main/resources/db/seed/SEED_DATA_NOTICE.md) |
+| [build-logic](../build-logic/) | Shared Gradle conventions and packaging tasks |
+| [site](../site/) | Download page, gallery and icons |
