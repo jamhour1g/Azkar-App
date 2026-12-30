@@ -1,16 +1,15 @@
 package com.azkar.ui.library
 
-import androidx.compose.foundation.border
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -21,12 +20,13 @@ import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -41,6 +41,7 @@ import com.azkar.generated.resources.collectionsActionRemoveFromReminders
 import com.azkar.generated.resources.libraryActionCopy
 import com.azkar.generated.resources.libraryActionFavorite
 import com.azkar.generated.resources.libraryActionMore
+import com.azkar.generated.resources.notificationRemoveFavorite
 import com.azkar.generated.resources.remembranceEditorAction
 import com.azkar.ui.components.ActionIcons
 import com.azkar.ui.components.AzkarCard
@@ -56,47 +57,13 @@ import com.azkar.ui.preview.previewRemembranceTile
 import com.azkar.ui.preview.previewRemembranceTileActions
 import com.azkar.ui.theme.AzkarComponentShowcasePreview
 import com.azkar.ui.theme.AzkarTheme
+import com.azkar.ui.theme.CardSize
+import com.azkar.ui.theme.LocalWindowSizeClass
+import com.azkar.ui.theme.passageFont
+import com.azkar.ui.theme.readingScript
 import org.jetbrains.compose.resources.stringResource
 
-/**
- * One remembrance in a collection, as a card with a picture on top.
- *
- * The picture is the category's wash rather than a photograph, because the seed data ships no images
- * and an app that invented a stock photo per category would be claiming to show something it does not
- * have. What the wash does give a wall of text is a rhythm: five cards in a row stop being five
- * identical white boxes, and someone scanning for "the morning one" can find it by colour instead of
- * by reading twenty-nine first words.
- *
- * Nothing is printed over that wash. It carried a publisher badge, a category chip and the bookmark,
- * and all three are gone, which leaves the top of the card saying nothing at all — on purpose. Each of
- * them was a fact the reader had already been given: the publisher is the same for every row in the
- * library, the category is what the wash's own colour is chosen from and what the filter chips above
- * the grid are sorted by, and the bookmark's job is to be reachable from anywhere on the card rather
- * than from one privileged corner of it. What is left is the passage itself, which is the only thing
- * the card was opened for.
- *
- * The cost of that is honest and worth naming: a card no longer states its own category in words, so
- * recognising one by name rather than by colour now means reading it. That is a fair trade at five
- * columns across a desktop window and a bad one on a phone, which is why the list view — where the
- * width to spend on the words exists — is the shape to reach for when the words matter.
- *
- * The old tile also carried an "in 2 collections" line, and it is not here. That is a fact about how
- * *the user* has filed this passage, not about the passage, and it is shown in the add-member picker
- * where it is actionable; on a card whose job is to be recognisable at a glance it was the one line
- * that could not be scanned past.
- *
- * Everything below the wash is measured, and this file's constants add up to the height
- * [MEMBER_TILE_HEIGHT] reserves. That agreement is not a coincidence and is not to be edited on one
- * side alone: the card clips rather than scrolls, so a line added without raising the constant does
- * not push the footer down, it deletes it.
- *
- * [dragGesture] is **not** applied to the card. The card is one big press target that opens the
- * passage, so a drag detector on it would sit downstream of a `clickable` that has already taken the
- * press — Compose hands a pointer event to the innermost handler first — and the two would either
- * deadlock or the card would open at the end of every drag. The gesture is handed down to
- * [TileActions] instead, which paints it on a handle: a child of the clickable, so it sees the press
- * first, and a control that means only one thing.
- */
+/** Use the same item action targets and reading order in grid and list layouts. */
 @Composable
 internal fun RemembranceTileCard(
     tile: RemembranceTile,
@@ -107,115 +74,130 @@ internal fun RemembranceTileCard(
     dragGesture: Modifier = Modifier,
 ) {
     val colors = AzkarTheme.colors
-    val menu = rememberContextMenuState()
-    AzkarCard(
-        modifier =
-            modifier
-                .contextMenuTarget(menu)
-                .border(
-                    width = if (selected) TILE_SELECTED_BORDER else TILE_BORDER,
-                    color = if (selected) colors.primary else colors.border,
-                    shape = RoundedCornerShape(TILE_SHAPE),
-                ).pressableClick(scale = 1f, onClick = actions.onRead),
-        shape = RoundedCornerShape(TILE_SHAPE),
-        contentPadding = 0.dp,
-    ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            TileWash(iconKey = tile.iconKey)
-            TileBody(
-                tile = tile,
-                actions = actions,
-                memberCount = memberCount,
-                dragGesture = dragGesture,
-            )
-            ContextMenuHost(items = tileMenuItems(actions), state = menu)
+    TileSurface(actions, selected, modifier) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            TileHeading(tile, memberCount)
+            // Reserve the same line budget across the grid, scaling with the user's type size.
+            val textHeight = with(LocalDensity.current) { 92.sp.toDp() + 6.dp }
+            Column(Modifier.fillMaxWidth().heightIn(min = textHeight)) {
+                TileExcerpt(tile, compact = false)
+            }
+            HorizontalDivider(color = colors.border)
+            TileActions(tile, actions, Modifier.fillMaxWidth(), dragGesture, stretch = true)
         }
     }
 }
 
-/**
- * The band of artwork across the top of the card, which is also the wash its category is chosen from.
- *
- * Fixed height and not a weight, so it is the same number of pixels on every card in a grid however
- * tall their text runs — a category-coloured strip whose height drifted with the passage would make
- * the grid look like it had a wrapping problem.
- */
 @Composable
-private fun TileWash(iconKey: String) {
-    Box(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .height(TILE_HEADER_HEIGHT),
+private fun TileSurface(
+    actions: RemembranceTileActions,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    val menu = rememberContextMenuState()
+    val shape = RoundedCornerShape(16.dp)
+    val colors = AzkarTheme.colors
+    AzkarCard(
+        modifier = modifier.contextMenuTarget(menu).pressableClick(scale = 1f, onClick = actions.onRead),
+        size = CardSize.SM,
+        border = if (selected) BorderStroke(1.5.dp, colors.primary) else BorderStroke(1.dp, colors.border),
+        background = if (selected) colors.highlight else colors.cardBackground,
+        shape = shape,
+        contentPadding = 14.dp,
     ) {
-        CollectionCoverArt(
-            iconKey = iconKey,
-            modifier = Modifier.matchParentSize(),
-            iconSize = TILE_HEADER_GLYPH,
-        )
+        content()
+        ContextMenuHost(items = tileMenuItems(actions), state = menu)
     }
 }
 
-/**
- * Everything below the wash: the Arabic, the meaning, the reference and the two controls.
- *
- * The passage and the meaning are clamped to their line counts, and the space between the meaning and
- * the reference takes the slack (`Spacer(Modifier.weight(1f))`) rather than a fixed gap — so a card
- * whose text is shorter than its box pushes the reference down instead of leaving a hole under it, and
- * the footer stays where [MEMBER_TILE_HEIGHT] says it is.
- */
 @Composable
-private fun ColumnScope.TileBody(
+private fun TileHeading(
     tile: RemembranceTile,
-    actions: RemembranceTileActions,
     memberCount: Int,
-    modifier: Modifier = Modifier,
-    dragGesture: Modifier = Modifier,
 ) {
     val colors = AzkarTheme.colors
-    Column(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .padding(TILE_BODY_PADDING),
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        Box(
+            modifier = Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(colors.highlight),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = iconForCollection(tile.iconKey),
+                contentDescription = null,
+                tint = colors.primaryStrong,
+                modifier = Modifier.size(19.dp),
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = if (tile.categories.isEmpty()) tile.source.ifBlank { tile.category } else tile.category,
+                color = colors.primaryStrong,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                lineHeight = 19.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (tile.categories.isNotEmpty() && tile.source.isNotBlank() && tile.source != tile.category) {
+                Text(
+                    text = tile.source,
+                    color = colors.textSecondary,
+                    fontSize = 12.sp,
+                    lineHeight = 18.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (tile.hasPosition && memberCount > 0) {
+            Text(
+                text = stringResource(Res.string.collectionDetailPositionFormat, tile.position, memberCount),
+                color = colors.textSecondary,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
+private fun TileExcerpt(
+    tile: RemembranceTile,
+    compact: Boolean,
+) {
+    val colors = AzkarTheme.colors
+    val arabic = tile.primaryPreview.readingScript() == Character.UnicodeScript.ARABIC
+    Text(
+        text = tile.primaryPreview,
+        fontFamily = passageFont(tile.primaryPreview),
+        color = colors.textPrimary,
+        fontSize =
+            when {
+                arabic -> 20.sp
+                compact -> 15.sp
+                else -> 16.sp
+            },
+        lineHeight = if (arabic) 30.sp else 24.sp,
+        fontWeight = FontWeight.SemiBold,
+        maxLines = if (compact || arabic) 2 else 3,
+        overflow = TextOverflow.Ellipsis,
+    )
+    if (tile.secondaryPreview.isNotBlank() && tile.secondaryPreview != tile.primaryPreview) {
         Text(
-            text = tile.primaryPreview,
-            color = colors.textPrimary,
-            fontSize = TILE_PASSAGE_SP,
-            lineHeight = TILE_PASSAGE_LINE_SP,
-            fontWeight = FontWeight.Bold,
-            maxLines = TILE_PASSAGE_LINES,
+            text = tile.secondaryPreview,
+            fontFamily = passageFont(tile.secondaryPreview),
+            color = colors.textSecondary,
+            fontSize = if (arabic) 15.sp else 13.sp,
+            lineHeight = if (arabic) 24.sp else 20.sp,
+            maxLines = if (compact) 1 else 2,
             overflow = TextOverflow.Ellipsis,
-        )
-        Spacer(Modifier.height(TILE_PASSAGE_GAP))
-        Text(
-            text = TRANSLATION_QUOTE_OPEN + tile.secondaryPreview + TRANSLATION_QUOTE_CLOSE,
-            color = colors.hadithEnglish,
-            fontSize = TILE_TRANSLATION_SP,
-            lineHeight = TILE_TRANSLATION_LINE_SP,
-            fontStyle = FontStyle.Italic,
-            maxLines = TILE_TRANSLATION_LINES,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Spacer(Modifier.weight(1f))
-        Text(
-            text = tileReferenceText(tile = tile, memberCount = memberCount),
-            color = colors.hadithSource,
-            fontSize = TILE_REFERENCE_SP,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Spacer(Modifier.height(TILE_FOOTER_GAP))
-        HorizontalDivider(color = colors.border)
-        Spacer(Modifier.height(TILE_FOOTER_GAP))
-        TileActions(
-            tile = tile,
-            actions = actions,
-            modifier = Modifier.fillMaxWidth(),
-            dragGesture = dragGesture,
+            modifier = Modifier.padding(top = if (compact) 3.dp else 6.dp),
         )
     }
 }
@@ -242,7 +224,7 @@ internal fun RemembranceTileCardPreview() {
     BoxWithConstraints {
         if (maxWidth >= 700.dp) {
             Row(
-                modifier = Modifier.fillMaxWidth().height(MEMBER_TILE_HEIGHT),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) { cards() }
         } else {
@@ -251,74 +233,17 @@ internal fun RemembranceTileCardPreview() {
     }
 }
 
-/**
- * What the card says about where this passage sits in the collection.
- *
- * Position only, and that is not a trimming: the publisher this line used to be qualified by is gone
- * from the card along with every other badge, so the ordinal is the card's one piece of provenance —
- * the answer to "which of the twenty-nine is this", which a wall of identical washes cannot give.
- *
- * Drawn only when the tile knows its position *and* the caller knows the collection's size, so a card
- * built from a search result rather than from a collection prints nothing rather than a confident
- * "1 / 1" that has nothing behind it.
- */
 @Composable
-private fun tileReferenceText(
-    tile: RemembranceTile,
-    memberCount: Int,
-): String =
-    if (!tile.hasPosition || memberCount <= 0) {
-        ""
-    } else {
-        stringResource(Res.string.collectionDetailPositionFormat, tile.position, memberCount)
-    }
+internal fun favoriteActionLabel(isFavorite: Boolean): String =
+    stringResource(if (isFavorite) Res.string.notificationRemoveFavorite else Res.string.libraryActionFavorite)
 
-/**
- * A passage's publisher, without the rest of the source line.
- *
- * The seed data packs a whole citation into one field — "Muslim Data Azkars #286 - How the Prophet
- * made Tasbeeh" — and a card's badge has room for the publisher and nothing else. Both separators
- * are stripped rather than the string truncated: a badge ending in "Muslim Data Azkars #286" reads
- * as a different, more specific citation than it is, while one reading "Muslim Data Azkars" is true
- * of every row in the data.
- *
- * Falls back to the whole source when neither separator is there, so a source that *is* just a name
- * is not silently emptied.
- */
-internal fun remembranceSourceLabel(source: String): String =
-    source
-        .substringBefore(SOURCE_TITLE_SEPARATOR)
-        .substringBefore(SOURCE_NUMBER_MARK)
-        .trim()
-        .ifBlank { source }
-
-/**
- * Everything a reader can do to one tile that is not reading it, in one place.
- *
- * Both shapes draw from here — the grid's card and the list's row — and that is the whole point of
- * this function existing. They had drifted: the card offered bookmark, copy and the per-card menu
- * while the row offered a recite circle and the menu, so switching the view silently took away the
- * bookmark and the copy button, and put back a control the card no longer had. A reader who learned
- * where "save" lives on one shape had to find it again on the other, and the two shapes are supposed
- * to be the same tile drawn differently. One function both call is the only arrangement in which they
- * cannot disagree again.
- *
- * So the row loses its recite circle and gains the bookmark and the copy button. The circle went for
- * the reason it went from the card: the row is already one press target that reads the passage, and a
- * filled circle inside a target that does the same thing named the same action twice. What is left is
- * three quiet glyphs, in the same order, at the same size, in both shapes.
- *
- * [Arrangement.End] rather than a weighted spacer, so the group lands on the correct edge in a
- * right-to-left layout without either caller having to know which way it is being read. The card
- * passes a `fillMaxWidth` modifier because the footer under a divider has to reach both edges for the
- * divider above it to look deliberate; the row does not, because the actions simply follow the text.
- */
 @Composable
 private fun TileActions(
     tile: RemembranceTile,
     actions: RemembranceTileActions,
     modifier: Modifier = Modifier,
     dragGesture: Modifier = Modifier,
+    stretch: Boolean = false,
 ) {
     Row(
         modifier = modifier,
@@ -340,10 +265,11 @@ private fun TileActions(
                 buttonSize = TILE_ACTION_SIZE,
                 iconSize = TILE_ACTION_GLYPH,
             )
+            if (stretch) Spacer(Modifier.weight(1f))
         }
         TooltipIconButton(
             icon = ActionIcons.favorite(tile.isFavorite),
-            tooltip = stringResource(Res.string.libraryActionFavorite),
+            tooltip = favoriteActionLabel(tile.isFavorite),
             onClick = actions.onToggleFavorite,
             buttonSize = TILE_ACTION_SIZE,
             iconSize = TILE_ACTION_GLYPH,
@@ -449,23 +375,6 @@ internal fun tileMenuItems(actions: RemembranceTileActions): List<AzkarMenuItem>
         }
     }
 
-/**
- * One remembrance in a collection, as a single horizontal row — the same tile in the list view.
- *
- * The wash becomes a leading square instead of a header band, and the passage and its translation
- * share the lines beside it instead of sitting above a footer. The list exists because a grid is the
- * wrong shape for reading — twenty-nine cards of the same category side by side waste the width a row
- * spends on text — and it is the shape to reach for on a narrow window, where the card has no room to
- * show a category in words and the reader needs the passage itself to take up more of it.
- *
- * What it is not is a different tile. The same [TileActions] group sits on its trailing edge that the
- * card draws under its divider, so switching between the two views moves the layout and nothing else:
- * the reader who has learned where the bookmark and the copy button are does not have to look for them
- * again.
- *
- * Fixed height for the same reason the card has one: rows whose text budget changes with their
- * content turn a scrolling column into a ragged edge.
- */
 @Composable
 internal fun RemembranceTileRow(
     tile: RemembranceTile,
@@ -475,88 +384,24 @@ internal fun RemembranceTileRow(
     memberCount: Int = 0,
     dragGesture: Modifier = Modifier,
 ) {
-    val colors = AzkarTheme.colors
-    val menu = rememberContextMenuState()
-    AzkarCard(
-        modifier =
-            modifier
-                .contextMenuTarget(menu)
-                .border(
-                    width = if (selected) TILE_SELECTED_BORDER else TILE_BORDER,
-                    color = if (selected) colors.primary else colors.border,
-                    shape = RoundedCornerShape(TILE_SHAPE),
-                ).pressableClick(scale = 1f, onClick = actions.onRead),
-        shape = RoundedCornerShape(TILE_SHAPE),
-        contentPadding = ROW_PADDING,
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier =
-                    Modifier
-                        .size(ROW_THUMB_SIZE)
-                        .clip(RoundedCornerShape(ROW_THUMB_SHAPE)),
-            ) {
-                CollectionCoverArt(
-                    iconKey = tile.iconKey,
-                    modifier = Modifier.matchParentSize(),
-                    iconSize = ROW_THUMB_GLYPH,
-                )
+    TileSurface(actions, selected, modifier) {
+        if (LocalWindowSizeClass.current.width < 680.dp || LocalDensity.current.fontScale > 1.2f) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                TileHeading(tile, memberCount)
+                TileExcerpt(tile, compact = true)
+                TileActions(tile, actions, Modifier.fillMaxWidth(), dragGesture, stretch = true)
             }
-
-            Spacer(Modifier.width(ROW_THUMB_GAP))
-
-            RowText(tile = tile, memberCount = memberCount, modifier = Modifier.weight(1f))
-
-            Spacer(Modifier.width(ROW_ACTION_GAP))
-
-            TileActions(tile = tile, actions = actions, dragGesture = dragGesture)
-
-            ContextMenuHost(items = tileMenuItems(actions), state = menu)
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(20.dp),
+            ) {
+                Box(modifier = Modifier.width(220.dp)) { TileHeading(tile, memberCount) }
+                Column(modifier = Modifier.weight(1f)) { TileExcerpt(tile, compact = true) }
+                TileActions(tile, actions, dragGesture = dragGesture)
+            }
         }
-    }
-}
-
-/**
- * The three lines a row spends its width on, in the order a reader takes them.
- *
- * Split out so the row itself reads as its actual shape — a thumbnail, some words, some buttons —
- * rather than as a column of type settings. The card's equivalent is [TileBody]; this is the same
- * three facts arranged for a line rather than a tile.
- */
-@Composable
-private fun RowText(
-    tile: RemembranceTile,
-    memberCount: Int,
-    modifier: Modifier = Modifier,
-) {
-    val colors = AzkarTheme.colors
-    Column(modifier = modifier) {
-        Text(
-            text = tile.primaryPreview,
-            color = colors.textPrimary,
-            fontSize = ROW_PASSAGE_SP,
-            lineHeight = ROW_PASSAGE_LINE_SP,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = ROW_PASSAGE_LINES,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Text(
-            text = TRANSLATION_QUOTE_OPEN + tile.secondaryPreview + TRANSLATION_QUOTE_CLOSE,
-            color = colors.hadithEnglish,
-            fontSize = ROW_TRANSLATION_SP,
-            lineHeight = ROW_TRANSLATION_LINE_SP,
-            fontStyle = FontStyle.Italic,
-            maxLines = ROW_TRANSLATION_LINES,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Text(
-            text = tileReferenceText(tile = tile, memberCount = memberCount),
-            color = colors.hadithSource,
-            fontSize = TILE_REFERENCE_SP,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
     }
 }
 
@@ -582,67 +427,6 @@ internal fun RemembranceTileRowPreview() {
     }
 }
 
-/**
- * The card's border, corner radius and the two text blocks' line budgets.
- *
- * The line counts are why [MEMBER_TILE_HEIGHT] is a number rather than `wrapContentHeight`: three
- * lines of translation on one card and two on the next is the whole difference between a grid that
- * reads as a grid and one that reads as a ragged column, and only a fixed height enforces it.
- */
-private const val TILE_SHAPE = 12
-private val TILE_BORDER = 1.dp
-private val TILE_SELECTED_BORDER = 1.5.dp
-
-private val TILE_HEADER_HEIGHT = 86.dp
-private val TILE_HEADER_GLYPH = 46.dp
-private val TILE_BODY_PADDING = 14.dp
-
-private val TILE_PASSAGE_SP = 17.sp
-private val TILE_PASSAGE_LINE_SP = 24.sp
-private const val TILE_PASSAGE_LINES = 3
-private val TILE_PASSAGE_GAP = 6.dp
-
-private val TILE_TRANSLATION_SP = 12.sp
-private val TILE_TRANSLATION_LINE_SP = 17.sp
-private const val TILE_TRANSLATION_LINES = 2
-
-private val TILE_REFERENCE_SP = 10.sp
-
-private val TILE_FOOTER_GAP = 8.dp
-private val TILE_ACTION_SIZE = 26.dp
-private val TILE_ACTION_GLYPH = 12.dp
-private val TILE_ACTION_GAP = 6.dp
-
-/** The list row: a leading square, three lines of text beside it, and the two actions. */
-private val ROW_PADDING = 12.dp
-private val ROW_THUMB_SIZE = 64.dp
-private val ROW_THUMB_GLYPH = 28.dp
-private val ROW_THUMB_SHAPE = 8.dp
-private val ROW_THUMB_GAP = 12.dp
-private val ROW_ACTION_GAP = 12.dp
-private val ROW_PASSAGE_SP = 14.sp
-private val ROW_PASSAGE_LINE_SP = 19.sp
-private const val ROW_PASSAGE_LINES = 1
-private val ROW_TRANSLATION_SP = 12.sp
-private val ROW_TRANSLATION_LINE_SP = 16.sp
-private const val ROW_TRANSLATION_LINES = 1
-
-/**
- * Where a source line stops being a publisher and starts being a citation.
- *
- * Kept because the search results in the library still print the clamped publisher beside a row, even
- * though the collection card no longer has anywhere to put a badge. That is the one other reader of a
- * tile's `source`, and it is why this is a shared function rather than a private detail of a file
- * that used to draw a badge.
- */
-private const val SOURCE_TITLE_SEPARATOR = " - "
-private const val SOURCE_NUMBER_MARK = "#"
-
-/**
- * The quotation marks wrapped around the translation.
- *
- * Written here rather than pulled from resources because they are punctuation: they are the same in
- * every language the app ships, and a translatable quotation mark would be a translation of nothing.
- */
-private const val TRANSLATION_QUOTE_OPEN = "“ "
-private const val TRANSLATION_QUOTE_CLOSE = " ”"
+private val TILE_ACTION_SIZE = 38.dp
+private val TILE_ACTION_GLYPH = 19.dp
+private val TILE_ACTION_GAP = 4.dp

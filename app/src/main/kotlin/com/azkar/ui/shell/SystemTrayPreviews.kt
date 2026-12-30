@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.azkar.generated.resources.Res
 import com.azkar.generated.resources.trayNextPrayerCountdown
+import com.azkar.generated.resources.trayTimeMinutes
 import com.azkar.ui.notifications.DesktopPlatform
 import com.azkar.ui.notifications.PrayerMenuLayout
 import com.azkar.ui.theme.AZKAR_PREVIEW_CAPTURE_TAG
@@ -44,7 +45,12 @@ private fun SystemTrayMenuPreview(layout: PrayerMenuLayout) {
         fixture.copy(
             countdown =
                 fixture.countdown.copy(
-                    label = stringResource(Res.string.trayNextPrayerCountdown, prayer.today.last().name, "15m"),
+                    label =
+                        stringResource(
+                            Res.string.trayNextPrayerCountdown,
+                            prayer.today.last().name,
+                            stringResource(Res.string.trayTimeMinutes, 15),
+                        ),
                 ),
             panelVisibility = null,
             trayLayout = layout,

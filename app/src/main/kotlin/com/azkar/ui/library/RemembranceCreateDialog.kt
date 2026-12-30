@@ -1,22 +1,15 @@
 package com.azkar.ui.library
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.outlined.Label
@@ -25,7 +18,6 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.ArrowDropUp
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,23 +29,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import com.azkar.domain.model.HadithGrade
 import com.azkar.generated.resources.Res
-import com.azkar.generated.resources.collectionsActionCancel
 import com.azkar.generated.resources.collectionsActionNext
-import com.azkar.generated.resources.collectionsActionStepBack
-import com.azkar.generated.resources.collectionsDialogStepProgress
 import com.azkar.generated.resources.remembranceCreateActionConfirm
 import com.azkar.generated.resources.remembranceCreateAdditionalInfo
 import com.azkar.generated.resources.remembranceCreateExplanationLabel
@@ -74,13 +58,17 @@ import com.azkar.generated.resources.remembranceCreateTranslationPlaceholder
 import com.azkar.generated.resources.remembranceCreateTranslationRemove
 import com.azkar.i18n.displayNameIn
 import com.azkar.i18n.textDirectionOf
-import com.azkar.ui.components.AzkarDialogSurface
+import com.azkar.ui.components.ActionIcons
+import com.azkar.ui.components.AzkarDialog
 import com.azkar.ui.components.AzkarMenuItem
 import com.azkar.ui.components.AzkarOutlinedField
 import com.azkar.ui.components.AzkarSelect
-import com.azkar.ui.components.IconActionButton
+import com.azkar.ui.components.DialogButtons
+import com.azkar.ui.components.DialogFrame
+import com.azkar.ui.components.DialogStep
 import com.azkar.ui.components.PrimaryButton
-import com.azkar.ui.components.SecondaryButton
+import com.azkar.ui.components.TooltipIconActionButton
+import com.azkar.ui.components.dialogInitialFocus
 import com.azkar.ui.i18n.hadithGradeLabel
 import com.azkar.ui.library.model.RemembranceTranslationEntry
 import com.azkar.ui.library.model.TagOption
@@ -107,56 +95,48 @@ internal fun RemembranceCreateDialog(
     draft: RemembranceCreateDraft,
     availableTags: List<TagOption>,
     onDismiss: () -> Unit,
+    initialStep: RemembranceCreateStep = RemembranceCreateStep.TEXT,
     onConfirm: (RemembranceCreateDraft) -> Unit,
 ) {
     val steps = RemembranceCreateStep.entries
-    var page by rememberSaveable { mutableStateOf(0) }
+    var page by rememberSaveable { mutableStateOf(initialStep.ordinal) }
     val step = steps[page.coerceIn(steps.indices)]
-    val colors = AzkarTheme.colors
-
-    Dialog(onDismissRequest = onDismiss) {
-        AzkarDialogSurface(
-            modifier =
-                Modifier
-                    .widthIn(
-                        min = CREATE_MIN_WIDTH,
-                        max = CREATE_MAX_WIDTH,
-                    ).testTag("remembrance-create-dialog"),
-        ) {
-            Column {
-                RemembranceCreateHeader(step = step, onDismiss = onDismiss)
-                Spacer(Modifier.height(CREATE_HEADER_STEP_GAP))
-                RemembranceCreateStepBar(current = page, stepCount = steps.size)
-                Spacer(Modifier.height(CREATE_BLOCK_GAP))
-                HorizontalDivider(color = colors.border)
-                Spacer(Modifier.height(CREATE_BLOCK_GAP))
-                Column(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = CREATE_BODY_MAX_HEIGHT)
-                            .verticalScroll(rememberScrollState()),
-                ) {
-                    when (step) {
-                        RemembranceCreateStep.TEXT -> RemembranceTextStep(draft)
-                        RemembranceCreateStep.TRANSLATIONS -> RemembranceTranslationsStep(draft)
-                        RemembranceCreateStep.TAGS -> TagPickerPanel(draft, availableTags)
-                    }
-                }
-                Spacer(Modifier.height(CREATE_BLOCK_GAP))
-                HorizontalDivider(color = colors.border)
-                Spacer(Modifier.height(CREATE_BLOCK_GAP))
-                RemembranceCreateActions(
-                    step = step,
-                    lastStep = step == steps.last(),
-                    navigation =
-                        RemembranceCreateNavigation(
-                            onDismiss = onDismiss,
-                            onBack = { page = (page - 1).coerceAtLeast(0) },
-                            onNext = { if (draft.submit()) page = (page + 1).coerceAtMost(steps.lastIndex) },
-                            onConfirm = { if (draft.submit()) onConfirm(draft) },
+    val last = step == steps.last()
+    AzkarDialog(onDismissRequest = onDismiss) {
+        DialogFrame(
+            title = stringResource(Res.string.remembranceCreateTitle),
+            subtitle = stringResource(step.subtitleResource),
+            icon = ActionIcons.read,
+            modifier = Modifier.testTag("remembrance-create-dialog"),
+            width = 600.dp,
+            step = DialogStep(page, steps.size),
+            onDismiss = onDismiss,
+            actions = {
+                DialogButtons(
+                    confirmLabel =
+                        stringResource(
+                            if (last) Res.string.remembranceCreateActionConfirm else Res.string.collectionsActionNext,
                         ),
+                    confirmIcon = if (last) Icons.Filled.Check else Icons.AutoMirrored.Filled.ArrowForward,
+                    onDismiss = onDismiss,
+                    onBack =
+                        if (page == 0) {
+                            null
+                        } else {
+                            { page = (page - 1).coerceAtLeast(0) }
+                        },
+                    onConfirm = {
+                        if (draft.submit()) {
+                            if (last) onConfirm(draft) else page = (page + 1).coerceAtMost(steps.lastIndex)
+                        }
+                    },
                 )
+            },
+        ) {
+            when (step) {
+                RemembranceCreateStep.TEXT -> RemembranceTextStep(draft)
+                RemembranceCreateStep.TRANSLATIONS -> RemembranceTranslationsStep(draft)
+                RemembranceCreateStep.TAGS -> TagPickerPanel(draft, availableTags)
             }
         }
     }
@@ -169,9 +149,10 @@ private fun RemembranceTextStep(draft: RemembranceCreateDraft) {
         FieldLabel(text = stringResource(Res.string.remembranceCreateTextLabel), required = true)
         AzkarOutlinedField(
             value = draft.text,
+            isError = draft.textRejected,
             onValueChange = draft::updateText,
             placeholder = stringResource(Res.string.remembranceCreateTextPlaceholder),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().dialogInitialFocus(),
             singleLine = false,
             minHeight = CREATE_TEXT_FIELD_HEIGHT,
             textDirection = LayoutDirection.Rtl,
@@ -269,14 +250,14 @@ private fun RemembranceTranslationsStep(draft: RemembranceCreateDraft) {
             color = AzkarTheme.colors.textSecondary,
             fontSize = CREATE_HINT_SP,
         )
-        Spacer(Modifier.height(CREATE_FIELD_GAP))
-        if (offered.isEmpty()) {
+        if (offered.isNotEmpty()) Spacer(Modifier.height(CREATE_FIELD_GAP))
+        if (offered.isEmpty() && draft.translations.isEmpty()) {
             Text(
                 text = stringResource(Res.string.remembranceCreateLanguageUnavailable),
                 color = AzkarTheme.colors.textSecondary,
                 fontSize = CREATE_HINT_SP,
             )
-        } else {
+        } else if (offered.isNotEmpty()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 AzkarSelect(
                     label =
@@ -328,9 +309,9 @@ private fun RemembranceTranslationBlock(
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f),
             )
-            IconActionButton(
+            TooltipIconActionButton(
                 icon = Icons.Filled.Close,
-                contentDescription = stringResource(Res.string.remembranceCreateTranslationRemove, language),
+                tooltip = stringResource(Res.string.remembranceCreateTranslationRemove, language),
                 onClick = { draft.removeTranslation(entry.locale) },
                 iconSize = 14.dp,
                 tint = AzkarTheme.colors.textSecondary,
@@ -361,131 +342,12 @@ private fun RemembranceTranslationBlock(
     }
 }
 
-@Composable
-private fun RemembranceCreateHeader(
-    step: RemembranceCreateStep,
-    onDismiss: () -> Unit,
-) {
-    val colors = AzkarTheme.colors
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            modifier =
-                Modifier
-                    .size(CREATE_HEADER_BADGE)
-                    .clip(RoundedCornerShape(CREATE_HEADER_BADGE_RADIUS))
-                    .background(Brush.linearGradient(listOf(colors.brandTileStart, colors.brandTileEnd))),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Add,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(CREATE_HEADER_BADGE_GLYPH),
-            )
-        }
-        Spacer(Modifier.width(CREATE_HEADER_GAP))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = stringResource(Res.string.remembranceCreateTitle),
-                color = colors.textPrimary,
-                fontSize = CREATE_HEADER_TITLE_SP,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = stringResource(step.subtitleResource),
-                color = colors.textSecondary,
-                fontSize = CREATE_HEADER_SUBTITLE_SP,
-                modifier = Modifier.padding(top = 2.dp),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        IconActionButton(
-            icon = Icons.Filled.Close,
-            contentDescription = stringResource(Res.string.collectionsActionCancel),
-            onClick = onDismiss,
-            iconSize = 14.dp,
-            tint = colors.textSecondary,
-        )
-    }
-}
-
-@Composable
-private fun RemembranceCreateStepBar(
-    current: Int,
-    stepCount: Int,
-) {
-    val colors = AzkarTheme.colors
-    val progress = stringResource(Res.string.collectionsDialogStepProgress, current + 1, stepCount)
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .semantics(mergeDescendants = true) { contentDescription = progress },
-        horizontalArrangement = Arrangement.spacedBy(CREATE_STEP_BAR_GAP),
-    ) {
-        repeat(stepCount) { index ->
-            Box(
-                modifier =
-                    Modifier
-                        .weight(1f)
-                        .height(CREATE_STEP_BAR_HEIGHT)
-                        .clip(RoundedCornerShape(CREATE_STEP_BAR_RADIUS))
-                        .background(if (index <= current) colors.primary else colors.border),
-            )
-        }
-    }
-}
-
-@Composable
-private fun RemembranceCreateActions(
-    step: RemembranceCreateStep,
-    lastStep: Boolean,
-    navigation: RemembranceCreateNavigation,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        SecondaryButton(text = stringResource(Res.string.collectionsActionCancel), onClick = navigation.onDismiss)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (step != RemembranceCreateStep.entries.first()) {
-                SecondaryButton(
-                    text = stringResource(Res.string.collectionsActionStepBack),
-                    onClick = navigation.onBack,
-                )
-                Spacer(Modifier.width(CREATE_FIELD_GAP))
-            }
-            PrimaryButton(
-                text =
-                    if (lastStep) {
-                        stringResource(Res.string.remembranceCreateActionConfirm)
-                    } else {
-                        stringResource(Res.string.collectionsActionNext)
-                    },
-                onClick = if (lastStep) navigation.onConfirm else navigation.onNext,
-                leadingIcon = if (lastStep) Icons.Filled.Check else Icons.AutoMirrored.Filled.ArrowForward,
-            )
-        }
-    }
-}
-
-private data class RemembranceCreateNavigation(
-    val onDismiss: () -> Unit,
-    val onBack: () -> Unit,
-    val onNext: () -> Unit,
-    val onConfirm: () -> Unit,
-)
-
 @AzkarVariantsPreview
 @Composable
 internal fun RemembranceCreateDialogPreview() {
     RemembranceCreateDialog(
         draft = RemembranceCreateDraft(textLocale = Locale.forLanguageTag("ar")),
-        availableTags = listOf("morning", "sleep", "travel").map(TagOption::of),
+        availableTags = previewTagOptions(),
         onDismiss = {},
         onConfirm = {},
     )
@@ -529,9 +391,13 @@ internal fun RemembranceCreateTranslationsPreview() {
                 updateExplanation(Locale.ENGLISH, "A supplication for safety in body and faith.")
             }
         }
-    Column(modifier = Modifier.width(560.dp).padding(24.dp)) {
-        RemembranceTranslationsStep(draft)
-    }
+    RemembranceCreateDialog(
+        draft = draft,
+        availableTags = previewTagOptions(),
+        initialStep = RemembranceCreateStep.TRANSLATIONS,
+        onDismiss = {},
+        onConfirm = {},
+    )
 }
 
 @AzkarVariantsPreview
@@ -544,27 +410,17 @@ internal fun RemembranceCreateTagsPreview() {
                 toggleTag("morning")
             }
         }
-    Column(modifier = Modifier.width(560.dp).padding(24.dp)) {
-        TagPickerPanel(
-            draft = draft,
-            availableTags = listOf("morning", "sleep", "travel").map(TagOption::of),
-        )
-    }
+    RemembranceCreateDialog(
+        draft = draft,
+        availableTags = previewTagOptions(),
+        initialStep = RemembranceCreateStep.TAGS,
+        onDismiss = {},
+        onConfirm = {},
+    )
 }
 
-private val CREATE_MIN_WIDTH = 440.dp
-private val CREATE_MAX_WIDTH = 600.dp
-private val CREATE_BODY_MAX_HEIGHT = 340.dp
-private val CREATE_BLOCK_GAP = 16.dp
 private val CREATE_FIELD_GAP = 14.dp
 private val CREATE_LABEL_GAP = 5.dp
-private val CREATE_HEADER_BADGE = 40.dp
-private val CREATE_HEADER_BADGE_RADIUS = 12.dp
-private val CREATE_HEADER_BADGE_GLYPH = 20.dp
-private val CREATE_HEADER_GAP = 12.dp
-private val CREATE_HEADER_TITLE_SP = 17.sp
-private val CREATE_HEADER_SUBTITLE_SP = 11.sp
-private val CREATE_HEADER_STEP_GAP = 12.dp
 private val CREATE_LABEL_SP = 12.sp
 private val CREATE_HINT_SP = 11.sp
 private val CREATE_TEXT_FIELD_HEIGHT = 116.dp
@@ -572,6 +428,3 @@ private val CREATE_TRANSLATION_FIELD_HEIGHT = 84.dp
 private val CREATE_EXPLANATION_FIELD_HEIGHT = 68.dp
 private val CREATE_VALIDATION_GAP = 5.dp
 private val CREATE_TRANSLATION_BLOCK_GAP = 24.dp
-private val CREATE_STEP_BAR_HEIGHT = 4.dp
-private val CREATE_STEP_BAR_RADIUS = 2.dp
-private val CREATE_STEP_BAR_GAP = 4.dp

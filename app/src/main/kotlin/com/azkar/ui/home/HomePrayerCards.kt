@@ -3,13 +3,12 @@ package com.azkar.ui.home
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewParameter
@@ -41,17 +42,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.azkar.generated.resources.Res
 import com.azkar.generated.resources.nextPrayerIn
+import com.azkar.generated.resources.nextPrayerLabel
 import com.azkar.generated.resources.prayerNotificationTurnOff
 import com.azkar.generated.resources.prayerNotificationTurnOn
 import com.azkar.generated.resources.prayerNotificationsShort
 import com.azkar.generated.resources.prayerSoundTurnOff
 import com.azkar.generated.resources.prayerSoundTurnOn
-import com.azkar.generated.resources.prayerTimesLocation
+import com.azkar.generated.resources.previewPrayerLocation
 import com.azkar.generated.resources.remembranceSoundTurnOff
 import com.azkar.generated.resources.remembranceSoundTurnOn
 import com.azkar.generated.resources.todayPrayerTimes
-import com.azkar.generated.resources.trayNextPrayerCountdown
 import com.azkar.ui.components.AzkarCard
+import com.azkar.ui.components.AzkarClock
 import com.azkar.ui.components.AzkarIcons
 import com.azkar.ui.components.TooltipIconButton
 import com.azkar.ui.components.pressFeedback
@@ -62,9 +64,10 @@ import com.azkar.ui.theme.AzkarVariantsPreview
 import com.azkar.ui.theme.CardSize
 import org.jetbrains.compose.resources.stringResource
 import java.time.Duration
+import java.time.LocalTime
 
 /** The disc an individual prayer's glyph sits in. */
-private val PRAYER_DISC_SIZE = 38.dp
+private val PRAYER_DISC_SIZE = 34.dp
 
 /**
  * The gap between two prayer rows.
@@ -80,17 +83,7 @@ private val ROW_GAP = 6.dp
  * Fixed rather than intrinsic so a highlighted row's 3dp bar does not push its own name out of
  * alignment with the other four.
  */
-private val LEADING_WIDTH = 3.dp + 12.dp + PRAYER_DISC_SIZE
-
-/**
- * The narrowest card content width at which the prayer card's header still fits on one line.
- *
- * The arithmetic is the sum of what the header cannot give up: the 38dp badge, the ~140dp
- * notifications button, the ~135dp countdown pill, three 12dp gaps, and the ~205dp its 20sp English
- * title needs to set on one line. Everything below that goes to the stacked header instead of being
- * taken out of the controls — see [InlinePrayerCardHeader].
- */
-private val HEADER_INLINE_MIN_WIDTH = 560.dp
+private val LEADING_WIDTH = 3.dp + 8.dp + PRAYER_DISC_SIZE
 
 /**
  * A prayer's glyph and its hue.
@@ -115,6 +108,15 @@ private fun prayerAccent(key: PrayerKey): PrayerAccent =
         PrayerKey.ISHA -> PrayerAccent(AzkarIcons.Moon, Color(0xFF6366F1))
     }
 
+internal data class PrayerCardControls(
+    val notificationsEnabled: Boolean,
+    val globalSoundEnabled: Boolean,
+    val onGlobalToggle: (Boolean) -> Unit,
+    val onGlobalSoundToggled: (Boolean) -> Unit,
+    val onNotificationToggled: (PrayerKey, Boolean) -> Unit,
+    val onSoundToggled: (PrayerKey, Boolean) -> Unit,
+)
+
 /**
  * The dashboard's primary card: today's five prayers, the countdown to the next one, and the
  * per-prayer notification switches.
@@ -125,20 +127,14 @@ private fun prayerAccent(key: PrayerKey): PrayerAccent =
  * cards rather than as one prayer card with a header. The global notification control moved into the
  * header, where it now scopes the whole table it governs.
  *
- * The header picks one of two layouts from the card's own content width — see
- * [HEADER_INLINE_MIN_WIDTH] and [InlinePrayerCardHeader] for why it cannot simply always be one row.
+ * The header adapts to the card's available width.
  */
 @Composable
-fun PrayerTimesCard(
+internal fun PrayerTimesCard(
     rows: List<PrayerRowState>,
     countdown: CountdownState,
-    locationLabel: String = "Ramallah, Palestine",
-    notificationsEnabled: Boolean,
-    globalSoundEnabled: Boolean = true,
-    onGlobalToggle: (Boolean) -> Unit,
-    onGlobalSoundToggled: (Boolean) -> Unit = {},
-    onNotificationToggled: (PrayerKey, Boolean) -> Unit,
-    onSoundToggled: (PrayerKey, Boolean) -> Unit = { _, _ -> },
+    locationLabel: String,
+    controls: PrayerCardControls,
     modifier: Modifier = Modifier,
 ) {
     val colors = AzkarTheme.colors
@@ -147,31 +143,11 @@ fun PrayerTimesCard(
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             // Inside the card, not outside it: `maxWidth` here is the *content* width, which is the
             // number the header has to fit its controls and its title into.
-            BoxWithConstraints {
-                if (maxWidth < HEADER_INLINE_MIN_WIDTH) {
-                    StackedPrayerCardHeader(
-                        PrayerCardHeaderState(
-                            countdown,
-                            locationLabel,
-                            notificationsEnabled,
-                            globalSoundEnabled,
-                            onGlobalToggle,
-                            onGlobalSoundToggled,
-                        ),
-                    )
-                } else {
-                    InlinePrayerCardHeader(
-                        PrayerCardHeaderState(
-                            countdown,
-                            locationLabel,
-                            notificationsEnabled,
-                            globalSoundEnabled,
-                            onGlobalToggle,
-                            onGlobalSoundToggled,
-                        ),
-                    )
-                }
-            }
+            PrayerCardHeader(
+                locationLabel = locationLabel,
+                countdown = countdown,
+                controls = controls,
+            )
 
             Column(
                 modifier =
@@ -185,8 +161,8 @@ fun PrayerTimesCard(
                 rows.forEach { row ->
                     PrayerTableRow(
                         row = row,
-                        onNotificationToggled = onNotificationToggled,
-                        onSoundToggled = onSoundToggled,
+                        onNotificationToggled = controls.onNotificationToggled,
+                        onSoundToggled = controls.onSoundToggled,
                     )
                 }
             }
@@ -199,34 +175,47 @@ fun PrayerTimesCard(
 internal fun PrayerTimesCardPreview(
     @PreviewParameter(PrayerTimesCardStateProvider::class) state: PrayerTimesCardPreviewState,
 ) {
-    val nextPrayer = state.rows.firstOrNull { it.isNext }
-    val remaining = state.countdown.remaining
-    val remainingText = "%02d:%02d".format(AzkarTheme.locale, remaining.toHours(), remaining.toMinutesPart())
     Column(modifier = Modifier.width(state.width)) {
         PrayerTimesCard(
-            rows = state.rows.map { row -> row.copy(name = stringResource(row.key.nameResource)) },
-            countdown =
-                state.countdown.copy(
-                    text =
-                        if (nextPrayer == null || remaining == Duration.ZERO) {
-                            ""
-                        } else {
-                            stringResource(
-                                Res.string.trayNextPrayerCountdown,
-                                stringResource(nextPrayer.key.nameResource),
-                                remainingText,
-                            )
-                        },
+            rows = state.rows.map { it.localizedPreview() },
+            locationLabel = stringResource(Res.string.previewPrayerLocation),
+            countdown = state.countdown.localizedPreview(),
+            controls =
+                PrayerCardControls(
+                    notificationsEnabled = state.notificationsEnabled,
+                    globalSoundEnabled = state.globalSoundEnabled,
+                    onGlobalToggle = {},
+                    onGlobalSoundToggled = {},
+                    onNotificationToggled = { _, _ -> },
+                    onSoundToggled = { _, _ -> },
                 ),
-            notificationsEnabled = state.notificationsEnabled,
-            globalSoundEnabled = state.globalSoundEnabled,
-            onGlobalToggle = {},
-            onGlobalSoundToggled = {},
-            onNotificationToggled = { _, _ -> },
-            onSoundToggled = { _, _ -> },
         )
     }
 }
+
+@Composable
+internal fun PrayerRowState.localizedPreview(): PrayerRowState =
+    copy(
+        name = stringResource(key.nameResource),
+        timeLabel = if (isNext) stringResource(Res.string.nextPrayerLabel) else "",
+        value = AzkarClock.timeFormatter(AzkarTheme.locale).format(LocalTime.parse(timeLabel)),
+    )
+
+@Composable
+internal fun CountdownState.localizedPreview(): CountdownState =
+    copy(
+        text =
+            if (remaining.isZero) {
+                ""
+            } else {
+                "%02d:%02d:%02d".format(
+                    AzkarTheme.locale,
+                    remaining.toHours(),
+                    remaining.toMinutesPart(),
+                    remaining.toSecondsPart(),
+                )
+            },
+    )
 
 internal data class PrayerTimesCardPreviewState(
     val width: Dp,
@@ -265,12 +254,6 @@ internal class PrayerTimesCardStateProvider : PreviewParameterProvider<PrayerTim
         )
 }
 
-/**
- * The card's badge, title and location line.
- *
- * Kept apart from the two header layouts because the title is the only elastic part of the header,
- * and both layouts need it to be the part that gives way rather than the controls beside it.
- */
 @Composable
 private fun PrayerCardTitle(
     locationLabel: String,
@@ -283,97 +266,51 @@ private fun PrayerCardTitle(
             color = colors.textPrimary,
             fontSize = 20.sp,
             fontWeight = FontWeight.Bold,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
         Text(
-            text = stringResource(Res.string.prayerTimesLocation, locationLabel),
+            text = locationLabel,
             color = colors.textSecondary,
             fontSize = 12.sp,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
     }
 }
 
-/**
- * Title on the left, notifications button and countdown pill on the right — the reference layout.
- *
- * [HEADER_INLINE_MIN_WIDTH] exists because of how `Row` measures: non-weighted children are measured
- * *before* weighted ones, so the two controls take their full intrinsic width first and only what is
- * left over reaches the `weight(1f)` title column. Below that threshold there is nothing left, and
- * the countdown pill was handed a few dp — narrow enough that its two labels wrapped one character
- * per line and the pill grew into a tall blue strip. A title ellipsized is a far smaller failure than
- * a control that unrecognisably explodes, which is why the threshold is set where the title still
- * fits whole and the layout stacks below that rather than clamping.
- */
-private data class PrayerCardHeaderState(
-    val countdown: CountdownState,
-    val locationLabel: String,
-    val notificationsEnabled: Boolean,
-    val globalSoundEnabled: Boolean,
-    val onGlobalToggle: (Boolean) -> Unit,
-    val onGlobalSoundToggled: (Boolean) -> Unit,
-)
-
+/** Keep the location and title together. Each control group can move to the next line. */
 @Composable
-private fun InlinePrayerCardHeader(
-    state: PrayerCardHeaderState,
-    modifier: Modifier = Modifier,
+private fun PrayerCardHeader(
+    locationLabel: String,
+    countdown: CountdownState,
+    controls: PrayerCardControls,
 ) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        SectionBadge(icon = AzkarIcons.Mosque)
-        PrayerCardTitle(locationLabel = state.locationLabel, modifier = Modifier.weight(1f))
-        AllNotificationsButton(
-            enabled = state.notificationsEnabled,
-            onToggle = { state.onGlobalToggle(!state.notificationsEnabled) },
-            modifier = Modifier.padding(end = 2.dp),
-        )
-        RemembranceSoundButton(state.globalSoundEnabled, state.onGlobalSoundToggled)
-        CountdownPill(text = state.countdown.text)
-    }
-}
-
-/**
- * The same header with the two controls on a line of their own, for cards too narrow for one row.
- *
- * The notifications button takes `weight(1f, fill = false)` so it is measured at its natural width but
- * yields first: the countdown pill is the header's one piece of live information, so it is the last
- * thing that should be squeezed.
- */
-@Composable
-private fun StackedPrayerCardHeader(
-    state: PrayerCardHeaderState,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier.fillMaxWidth(),
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
         verticalArrangement = Arrangement.spacedBy(12.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.padding(end = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             SectionBadge(icon = AzkarIcons.Mosque)
-            PrayerCardTitle(locationLabel = state.locationLabel, modifier = Modifier.weight(1f))
+            PrayerCardTitle(locationLabel)
         }
+        if (countdown.text.isNotBlank()) CountdownPill(text = countdown.text)
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.padding(start = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             AllNotificationsButton(
-                enabled = state.notificationsEnabled,
-                onToggle = { state.onGlobalToggle(!state.notificationsEnabled) },
-                modifier = Modifier.weight(1f, fill = false),
+                enabled = controls.notificationsEnabled,
+                onToggle = { controls.onGlobalToggle(!controls.notificationsEnabled) },
             )
-            RemembranceSoundButton(state.globalSoundEnabled, state.onGlobalSoundToggled)
-            CountdownPill(text = state.countdown.text)
+            RemembranceSoundButton(controls.globalSoundEnabled, controls.onGlobalSoundToggled)
         }
     }
 }
@@ -390,6 +327,8 @@ private fun RemembranceSoundButton(
                 if (enabled) Res.string.remembranceSoundTurnOff else Res.string.remembranceSoundTurnOn,
             ),
         onClick = { onToggle(!enabled) },
+        iconSize = 18.dp,
+        buttonSize = 36.dp,
     )
 }
 
@@ -446,8 +385,13 @@ private fun AllNotificationsButton(
                 .clip(shape)
                 .background(background)
                 .border(1.dp, if (enabled) colors.primary.copy(alpha = 0.35f) else colors.border, shape)
-                .clickable(interactionSource = interaction, indication = null, onClick = onToggle)
-                .padding(horizontal = 12.dp, vertical = 7.dp),
+                .toggleable(
+                    value = enabled,
+                    interactionSource = interaction,
+                    indication = null,
+                    role = Role.Switch,
+                    onValueChange = { onToggle() },
+                ).padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(7.dp),
     ) {
@@ -548,9 +492,9 @@ private fun PrayerTableRow(
                     width = 1.dp,
                     color = if (row.isNext) colors.primary.copy(alpha = 0.45f) else colors.border,
                     shape = RoundedCornerShape(12.dp),
-                ).padding(start = 12.dp, end = 14.dp, top = 11.dp, bottom = 11.dp),
+                ).padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         PrayerRowLeading(
             isNext = row.isNext,
@@ -569,16 +513,16 @@ private fun PrayerTableRow(
             icon = if (row.notificationsEnabled) AzkarIcons.Bell else AzkarIcons.BellOff,
             tooltip = stringResource(notificationTooltip, row.name),
             onClick = { onNotificationToggled(row.key, !row.notificationsEnabled) },
-            buttonSize = 28.dp,
-            iconSize = 16.dp,
+            buttonSize = 32.dp,
+            iconSize = 17.dp,
             tint = if (row.notificationsEnabled) colors.primaryStrong else colors.textSecondary,
         )
         TooltipIconButton(
             icon = if (row.soundEnabled) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
             tooltip = stringResource(soundTooltip, row.name),
             onClick = { onSoundToggled(row.key, !row.soundEnabled) },
-            buttonSize = 28.dp,
-            iconSize = 16.dp,
+            buttonSize = 32.dp,
+            iconSize = 17.dp,
             tint = if (row.soundEnabled) colors.primaryStrong else colors.textSecondary,
         )
     }
@@ -612,7 +556,7 @@ private fun PrayerRowLabel(
         if (row.timeLabel.isNotBlank()) {
             Text(
                 text = row.timeLabel,
-                color = colors.textSecondary,
+                color = colors.primaryStrong,
                 fontSize = 12.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -637,7 +581,7 @@ private fun PrayerRowLeading(
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (isNext) {
             Box(

@@ -2,6 +2,7 @@ package com.azkar.ui.shell
 
 import com.azkar.generated.resources.Res
 import com.azkar.generated.resources.desktopPrayerTomorrowTime
+import com.azkar.i18n.ARABIC
 import com.azkar.i18n.ENGLISH
 import com.azkar.ui.components.AzkarClock
 import com.azkar.ui.home.PrayerKey
@@ -14,32 +15,54 @@ import org.jetbrains.compose.resources.getString
 import java.time.Duration
 import java.time.LocalDate
 import java.time.ZoneId
+import java.util.Locale
 
 @Suppress("unused")
 val DesktopPrayerStatusStateSuite by testSuite("The desktop prayer countdown") {
     test("remaining time shows whole minutes without seconds") {
-        assertThat(formatRemaining(Duration.ofSeconds(83))).isEqualTo("1m")
-        assertThat(formatRemaining(Duration.ofMinutes(45))).isEqualTo("45m")
+        val labels = DesktopPrayerLabels.load(ENGLISH)
+        assertThat(labels.formatRemaining(Duration.ofSeconds(83))).isEqualTo("1m")
+        assertThat(labels.formatRemaining(Duration.ofMinutes(45))).isEqualTo("45m")
     }
 
     test("less than one minute is shown as under a minute") {
-        assertThat(formatRemaining(Duration.ofSeconds(59))).isEqualTo("<1m")
-        assertThat(formatRemaining(Duration.ofSeconds(1))).isEqualTo("<1m")
+        val labels = DesktopPrayerLabels.load(ENGLISH)
+        assertThat(labels.formatRemaining(Duration.ofSeconds(59))).isEqualTo("<1m")
+        assertThat(labels.formatRemaining(Duration.ofSeconds(1))).isEqualTo("<1m")
     }
 
     test("hours and remaining minutes are shown without seconds") {
-        assertThat(formatRemaining(Duration.ofHours(1))).isEqualTo("1h")
-        assertThat(formatRemaining(Duration.ofMinutes(61))).isEqualTo("1h 1m")
-        assertThat(formatRemaining(Duration.ofMinutes(79 * 60 + 12))).isEqualTo("79h 12m")
+        val labels = DesktopPrayerLabels.load(ENGLISH)
+        assertThat(labels.formatRemaining(Duration.ofHours(1))).isEqualTo("1h")
+        assertThat(labels.formatRemaining(Duration.ofMinutes(61))).isEqualTo("1h 1m")
+        assertThat(labels.formatRemaining(Duration.ofMinutes(79 * 60 + 12))).isEqualTo("79h 12m")
     }
 
     test("a tick past the prayer moment stays under a minute") {
-        assertThat(formatRemaining(Duration.ofMillis(-1))).isEqualTo("<1m")
-        assertThat(formatRemaining(Duration.ofMinutes(-90))).isEqualTo("<1m")
+        val labels = DesktopPrayerLabels.load(ENGLISH)
+        assertThat(labels.formatRemaining(Duration.ofMillis(-1))).isEqualTo("<1m")
+        assertThat(labels.formatRemaining(Duration.ofMinutes(-90))).isEqualTo("<1m")
     }
 
     test("seconds do not change the displayed minute") {
-        assertThat(formatRemaining(Duration.ofMinutes(10).plusSeconds(30))).isEqualTo("10m")
+        val labels = DesktopPrayerLabels.load(ENGLISH)
+        assertThat(labels.formatRemaining(Duration.ofMinutes(10).plusSeconds(30))).isEqualTo("10m")
+    }
+
+    test("Arabic panels use localized units and digits even after the resources have been loaded") {
+        val previous = Locale.getDefault()
+        val labels =
+            try {
+                Locale.setDefault(ARABIC)
+                DesktopPrayerLabels.load(Locale.forLanguageTag("ar-u-nu-arab"))
+            } finally {
+                Locale.setDefault(previous)
+            }
+        assertThat(labels.formatRemaining(Duration.ofSeconds(30))).isEqualTo("أقل من دقيقة")
+        assertThat(labels.formatRemaining(Duration.ofMinutes(15))).isEqualTo("١٥ د")
+        assertThat(labels.formatRemaining(Duration.ofHours(2))).isEqualTo("٢ س")
+        val remaining = labels.formatRemaining(Duration.ofMinutes(153))
+        assertThat(labels.countdown("الظهر", remaining)).isEqualTo("الظهر بعد ٢ س و٣٣ د")
     }
 
     test("a holder that has not loaded publishes nothing yet") {
@@ -96,7 +119,7 @@ val DesktopPrayerStatusStateSuite by testSuite("The desktop prayer countdown") {
         assertThat(status.prayerName).isEqualTo(PrayerKey.FAJR.name())
         val tomorrowTime = AzkarClock.format(tomorrowFajr, ENGLISH)
         assertThat(status.timeLabel).isEqualTo(getString(Res.string.desktopPrayerTomorrowTime, tomorrowTime))
-        assertThat(status.remainingLabel).isEqualTo(formatRemaining(elapsed))
+        assertThat(status.remainingLabel).isEqualTo(DesktopPrayerLabels.load(ENGLISH).formatRemaining(elapsed))
         assertThat(status.nextIsTomorrow).isTrue()
         val todayFajr = PrayerTimeCalculator.calculate(date, location).getValue(PrayerKey.FAJR)
         assertThat(status.today.first().value).isEqualTo(AzkarClock.format(todayFajr, ENGLISH))

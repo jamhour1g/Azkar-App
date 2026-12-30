@@ -4,16 +4,13 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
@@ -21,24 +18,26 @@ import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import com.azkar.generated.resources.*
+import com.azkar.generated.resources.openFavorite
 import com.azkar.ui.components.ActionIcons
-import com.azkar.ui.components.AzkarDialogSurface
+import com.azkar.ui.components.AzkarDialog
 import com.azkar.ui.components.AzkarIcons
 import com.azkar.ui.components.AzkarSurfaceCard
+import com.azkar.ui.components.DialogFrame
 import com.azkar.ui.components.TooltipIconButton
 import com.azkar.ui.components.mirrorHorizontalGradient
 import com.azkar.ui.components.pressableClick
@@ -46,6 +45,7 @@ import com.azkar.ui.preview.previewFavoriteState
 import com.azkar.ui.theme.AzkarTheme
 import com.azkar.ui.theme.AzkarVariantsPreview
 import com.azkar.ui.theme.isRtlLayout
+import com.azkar.ui.theme.passageFont
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -57,7 +57,7 @@ import org.jetbrains.compose.resources.stringResource
  * [com.azkar.ui.theme.AzkarColors.favoriteCardStart] — so in the light palette this watermark, the card's edge and the
  * count pill are what actually say "amber" out loud.
  */
-private const val FAVORITE_WATERMARK_ALPHA = 0.13f
+private const val FAVORITE_WATERMARK_ALPHA = 0.07f
 
 /**
  * The prev/next targets.
@@ -80,50 +80,40 @@ fun DailyHadithDetailsDialog(
     onDismiss: () -> Unit,
 ) {
     val colors = AzkarTheme.colors
-    Dialog(onDismissRequest = onDismiss) {
-        AzkarDialogSurface(modifier = Modifier.widthIn(max = 700.dp)) {
+    AzkarDialog(onDismissRequest = onDismiss) {
+        DialogFrame(
+            title = stringResource(Res.string.dailyHadithDetailsTitle),
+            icon = ActionIcons.read,
+            width = 640.dp,
+            onDismiss = onDismiss,
+        ) {
             Text(
-                text = stringResource(Res.string.dailyHadithDetailsTitle),
+                text = arabic,
+                fontFamily = passageFont(arabic),
                 color = colors.textPrimary,
-                fontSize = 16.sp,
+                fontSize = 24.sp,
                 fontWeight = FontWeight.Bold,
+                lineHeight = 40.sp,
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = TextAlign.Center,
             )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = stringResource(Res.string.dailyHadithDetailsHeader),
-                color = colors.textSecondary,
-                fontSize = 12.sp,
-            )
-            Spacer(Modifier.height(12.dp))
-            Row(verticalAlignment = Alignment.Top) {
-                Box(
-                    Modifier
-                        .width(3.dp)
-                        .height(140.dp)
-                        .background(colors.primary),
+            if (english.isNotBlank()) {
+                Text(
+                    text = english,
+                    fontFamily = passageFont(english),
+                    color = colors.hadithEnglish,
+                    fontSize = 16.sp,
+                    lineHeight = 26.sp,
+                    style = LocalTextStyle.current.copy(textDirection = TextDirection.Content),
+                    modifier = Modifier.padding(top = 16.dp),
                 )
-                Spacer(Modifier.width(20.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        text = arabic,
-                        color = colors.textPrimary,
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Bold,
-                        lineHeight = 32.sp,
-                    )
-                    Text(
-                        text = english,
-                        color = colors.hadithEnglish,
-                        fontSize = 16.sp,
-                        fontStyle = FontStyle.Italic,
-                    )
-                    Text(
-                        text = source ?: stringResource(Res.string.noHadithSource),
-                        color = colors.hadithSource,
-                        fontSize = 13.sp,
-                    )
-                }
             }
+            HorizontalDivider(Modifier.padding(vertical = 16.dp), color = colors.border)
+            Text(
+                text = source ?: stringResource(Res.string.noHadithSource),
+                color = colors.hadithSource,
+                fontSize = 13.sp,
+            )
         }
     }
 }
@@ -149,7 +139,7 @@ fun DailyHadithDetailsDialog(
  * light palette, because the deepest amber the grey body text can sit on is indistinguishable from
  * the page; an edge can, and it costs the reader nothing in legibility.
  *
- * The arrow glyphs were flipped by `configureDirectionalIcons()`; [isRtlLayout] drives the same
+ * The arrow glyphs were flipped by `configureDirectionalIcons()`; `isRtlLayout` drives the same
  * swap now that the whole tree already carries a layout direction.
  */
 @Composable
@@ -159,6 +149,7 @@ fun FavoritesCard(
     onNext: () -> Unit,
     onBrowse: () -> Unit,
     modifier: Modifier = Modifier,
+    onRead: ((Long) -> Unit)? = null,
 ) {
     val colors = AzkarTheme.colors
     AzkarSurfaceCard(
@@ -175,13 +166,20 @@ fun FavoritesCard(
             imageVector = AzkarIcons.Khatim,
             contentDescription = null,
             tint = colors.favoritePatternTint.copy(alpha = FAVORITE_WATERMARK_ALPHA),
-            modifier = Modifier.align(Alignment.CenterEnd).size(190.dp),
+            modifier = Modifier.align(Alignment.TopEnd).size(98.dp),
         )
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             FavoritesHeader()
             FavoritesBody(state)
             HorizontalDivider(color = colors.border)
-            FavoritesFooter(state, onPrevious, onNext, onBrowse)
+            FavoritesFooter(state, onPrevious, onNext) {
+                val id = state.remembranceId
+                if (id != null && onRead != null) {
+                    BrowseButton(text = stringResource(Res.string.openFavorite), onClick = { onRead(id) })
+                } else {
+                    BrowseButton(text = stringResource(Res.string.azkarLibrary), onClick = onBrowse)
+                }
+            }
         }
     }
 }
@@ -268,28 +266,32 @@ private fun FavoritesBody(state: FavoriteState) {
             lineHeight = 30.sp,
             textAlign = TextAlign.Start,
         )
-        Text(
-            text = state.english,
-            color = colors.textSecondary,
-            fontSize = 14.sp,
-            lineHeight = 21.sp,
-            textAlign = TextAlign.Start,
-        )
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Icon(
-                imageVector = ActionIcons.source,
-                contentDescription = null,
-                tint = colors.hadithSource,
-                modifier = Modifier.size(12.dp),
-            )
+        if (state.english.isNotBlank()) {
             Text(
-                text = state.source,
-                color = colors.hadithSource,
-                fontSize = 12.sp,
+                text = state.english,
+                color = colors.textSecondary,
+                fontSize = 14.sp,
+                lineHeight = 21.sp,
+                textAlign = TextAlign.Start,
             )
+        }
+        if (state.source.isNotBlank()) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(
+                    imageVector = ActionIcons.source,
+                    contentDescription = null,
+                    tint = colors.hadithSource,
+                    modifier = Modifier.size(12.dp),
+                )
+                Text(
+                    text = state.source,
+                    color = colors.hadithSource,
+                    fontSize = 12.sp,
+                )
+            }
         }
     }
 }
@@ -306,7 +308,7 @@ private fun FavoritesFooter(
     state: FavoriteState,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
-    onBrowse: () -> Unit,
+    action: @Composable () -> Unit,
 ) {
     val colors = AzkarTheme.colors
     val rtl = isRtlLayout()
@@ -324,29 +326,29 @@ private fun FavoritesFooter(
             )
         }
         Spacer(Modifier.weight(1f))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            TooltipIconButton(
-                icon = if (rtl) Icons.Filled.ChevronRight else Icons.Filled.ChevronLeft,
-                tooltip = stringResource(Res.string.favoritePrevLabel),
-                onClick = onPrevious,
-                enabled = state.navigationEnabled,
-                buttonSize = FAVORITE_NAV_TARGET_SIZE,
-                iconSize = FAVORITE_NAV_GLYPH_SIZE,
-                background = colors.favoritesNavBackground,
-                tint = colors.favoritesNavText,
-            )
-            TooltipIconButton(
-                icon = if (rtl) Icons.Filled.ChevronLeft else Icons.Filled.ChevronRight,
-                tooltip = stringResource(Res.string.favoriteNextLabel),
-                onClick = onNext,
-                enabled = state.navigationEnabled,
-                buttonSize = FAVORITE_NAV_TARGET_SIZE,
-                iconSize = FAVORITE_NAV_GLYPH_SIZE,
-                background = colors.favoritesNavBackground,
-                tint = colors.favoritesNavText,
-            )
+        if (state.navigationEnabled) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                TooltipIconButton(
+                    icon = if (rtl) Icons.Filled.ChevronRight else Icons.Filled.ChevronLeft,
+                    tooltip = stringResource(Res.string.favoritePrevLabel),
+                    onClick = onPrevious,
+                    buttonSize = FAVORITE_NAV_TARGET_SIZE,
+                    iconSize = FAVORITE_NAV_GLYPH_SIZE,
+                    background = colors.favoritesNavBackground,
+                    tint = colors.favoritesNavText,
+                )
+                TooltipIconButton(
+                    icon = if (rtl) Icons.Filled.ChevronLeft else Icons.Filled.ChevronRight,
+                    tooltip = stringResource(Res.string.favoriteNextLabel),
+                    onClick = onNext,
+                    buttonSize = FAVORITE_NAV_TARGET_SIZE,
+                    iconSize = FAVORITE_NAV_GLYPH_SIZE,
+                    background = colors.favoritesNavBackground,
+                    tint = colors.favoritesNavText,
+                )
+            }
         }
-        BrowseButton(text = stringResource(Res.string.azkarLibrary), onClick = onBrowse)
+        action()
     }
 }
 
@@ -377,7 +379,7 @@ private fun BrowseButton(
     ) {
         Text(
             text = text,
-            color = colors.browseIcon,
+            color = colors.primaryStrong,
             fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
         )

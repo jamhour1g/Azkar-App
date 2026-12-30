@@ -3,23 +3,21 @@ package com.azkar.ui.library
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import com.azkar.domain.model.Remembrance
 import com.azkar.generated.resources.Res
-import com.azkar.generated.resources.collectionsActionCancel
 import com.azkar.generated.resources.libraryReminderQueuePosition
 import com.azkar.generated.resources.libraryReminderQueueSchedule
 import com.azkar.generated.resources.libraryReminderQueueTitle
@@ -31,8 +29,9 @@ import com.azkar.generated.resources.reminderManagerQueueIntervalLabel
 import com.azkar.generated.resources.reminderManagerQueueModeLabel
 import com.azkar.generated.resources.reminderManagerQueueWindowLabel
 import com.azkar.ui.components.AzkarClock
-import com.azkar.ui.components.AzkarDialogSurface
-import com.azkar.ui.components.SecondaryButton
+import com.azkar.ui.components.AzkarDialog
+import com.azkar.ui.components.AzkarIcons
+import com.azkar.ui.components.DialogFrame
 import com.azkar.ui.notifications.QueueCadence
 import com.azkar.ui.notifications.QueueReading
 import com.azkar.ui.notifications.ReminderQueueConfig
@@ -69,33 +68,24 @@ internal fun LibraryQueuePreviewDialog(
     onDismiss: () -> Unit,
 ) {
     val passages = upcomingPassages(progress, reading, UPCOMING_COUNT)
-    Dialog(onDismissRequest = onDismiss) {
-        AzkarDialogSurface(modifier = Modifier.widthIn(min = 420.dp, max = 560.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    AzkarDialog(onDismissRequest = onDismiss) {
+        DialogFrame(
+            title = stringResource(Res.string.libraryReminderQueueTitle),
+            icon = AzkarIcons.Bell,
+            width = 560.dp,
+            onDismiss = onDismiss,
+        ) {
+            if (passages.isEmpty()) {
                 Text(
-                    text = stringResource(Res.string.libraryReminderQueueTitle),
-                    color = AzkarTheme.colors.textPrimary,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
+                    text = stringResource(Res.string.libraryReminderStripEmpty),
+                    color = AzkarTheme.colors.textSecondary,
+                    fontSize = 13.sp,
                 )
-                if (passages.isEmpty()) {
-                    Text(
-                        text = stringResource(Res.string.libraryReminderStripEmpty),
-                        color = AzkarTheme.colors.textSecondary,
-                        fontSize = 12.sp,
-                    )
-                } else {
-                    UpcomingPassages(passages = passages, uiLocale = uiLocale)
-                }
-                Spacer(Modifier.height(2.dp))
-                ScheduleFacts(config = config, uiLocale = uiLocale)
-                Row {
-                    SecondaryButton(
-                        text = stringResource(Res.string.collectionsActionCancel),
-                        onClick = onDismiss,
-                    )
-                }
+            } else {
+                UpcomingPassages(passages = passages, uiLocale = uiLocale)
             }
+            HorizontalDivider(Modifier.padding(vertical = 16.dp), color = AzkarTheme.colors.border)
+            ScheduleFacts(config = config, uiLocale = uiLocale)
         }
     }
 }
@@ -189,10 +179,12 @@ private fun ScheduleFact(
             text = label,
             color = AzkarTheme.colors.textSecondary,
             fontSize = 12.sp,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(0.36f),
         )
         Text(
             text = value,
+            textAlign = TextAlign.End,
+            modifier = Modifier.weight(0.64f),
             color = AzkarTheme.colors.textPrimary,
             fontSize = 12.sp,
             fontWeight = FontWeight.Medium,

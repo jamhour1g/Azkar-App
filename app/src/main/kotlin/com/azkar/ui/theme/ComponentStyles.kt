@@ -15,7 +15,7 @@ object ComponentStyles {
         @Composable get() = pane(AzkarShapes.medium, CardSize.SM.padding)
 
     val dialogSurface: Modifier
-        @Composable get() = pane(AzkarShapes.extraLarge, AzkarSpacing.xl)
+        @Composable get() = pane(AzkarShapes.large, AzkarSpacing.xl)
 
     @Composable
     private fun pane(

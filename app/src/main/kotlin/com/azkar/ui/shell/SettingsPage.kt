@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,6 +20,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -42,8 +43,10 @@ import com.azkar.generated.resources.settingsStartupTitle
 import com.azkar.generated.resources.settingsThemeHeader
 import com.azkar.generated.resources.settingsTypographyHeader
 import com.azkar.generated.resources.settingsUpdatesTitle
+import com.azkar.i18n.usesArabicTypeface
 import com.azkar.ui.components.ActionIcons
 import com.azkar.ui.components.AzkarCard
+import com.azkar.ui.components.SettingsRowLayout
 import com.azkar.ui.components.pressableClick
 import com.azkar.ui.theme.AzkarSpacing
 import com.azkar.ui.theme.AzkarTheme
@@ -61,7 +64,7 @@ import org.jetbrains.compose.resources.stringResource
 
 // The rail holds a 20-character label and an icon, so it needs far less than the content pane beside
 // it, and a wider one would start competing with the cards it is meant to index.
-val SETTINGS_RAIL_WIDTH = 268.dp
+val SETTINGS_RAIL_WIDTH = 238.dp
 
 /**
  * The gap between two blocks.
@@ -70,10 +73,10 @@ val SETTINGS_RAIL_WIDTH = 268.dp
  * with two headings. This is also the gap between blocks that share a scroll item, so the layout code
  * has to apply it itself where the list's own spacing cannot reach.
  */
-val SECTION_GAP = AzkarSpacing.section + 6.dp
+val SECTION_GAP = AzkarSpacing.section
 
 /** The gap between the header's rule and the first card under it. */
-private val SECTION_HEADING_GAP = 18.dp
+private val SECTION_HEADING_GAP = 12.dp
 
 /** Tight, because the two lines are one heading rather than a title and a caption. */
 private val HEADING_LINE_GAP = 2.dp
@@ -214,17 +217,17 @@ fun SettingsSectionBlock(
 ) {
     val colors = AzkarTheme.colors
     Column(modifier = modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        SettingsRowLayout(control = headingAction) {
             Column(
-                modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(HEADING_LINE_GAP),
             ) {
                 Text(
                     text = title.uppercase(AzkarTheme.locale),
-                    color = colors.textSecondary,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 1.1.sp,
+                    color = colors.textPrimary,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = if (AzkarTheme.locale.usesArabicTypeface) 0.sp else 0.6.sp,
+                    modifier = Modifier.semantics { heading() },
                 )
                 Text(
                     text = subtitle,
@@ -232,7 +235,6 @@ fun SettingsSectionBlock(
                     fontSize = 12.sp,
                 )
             }
-            headingAction?.invoke()
         }
         if (content != null) {
             Spacer(Modifier.height(SECTION_HEADING_GAP))
@@ -298,19 +300,18 @@ fun SettingsValueRow(
     enabled: Boolean = true,
 ) {
     val colors = AzkarTheme.colors
-    Row(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(AzkarSpacing.lg),
+    SettingsRowLayout(
+        modifier = modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+        control = control,
     ) {
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             if (label != null) {
                 Text(
                     text = label.uppercase(AzkarTheme.locale),
                     color = colors.textSecondary,
-                    fontSize = 10.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 0.9.sp,
+                    letterSpacing = if (AzkarTheme.locale.usesArabicTypeface) 0.sp else 0.5.sp,
                 )
             }
             if (value != null) {
@@ -328,9 +329,6 @@ fun SettingsValueRow(
                     fontSize = 12.sp,
                 )
             }
-        }
-        if (control != null) {
-            Box(modifier = Modifier.padding(start = AzkarSpacing.sm)) { control() }
         }
     }
 }
@@ -357,9 +355,9 @@ fun SettingsFieldRow(
         Text(
             text = label,
             color = colors.textSecondary,
-            fontSize = 10.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
-            letterSpacing = 0.9.sp,
+            letterSpacing = if (AzkarTheme.locale.usesArabicTypeface) 0.sp else 0.5.sp,
         )
         field()
         if (hint != null) {

@@ -12,7 +12,6 @@ import com.azkar.generated.resources.remembranceCreateStepText
 import com.azkar.generated.resources.remembranceCreateStepTranslations
 import com.azkar.i18n.isSameLanguageAs
 import com.azkar.ui.library.model.RemembranceTranslationEntry
-import com.azkar.ui.library.model.TagOption
 import org.jetbrains.compose.resources.StringResource
 import java.util.Locale
 
@@ -252,23 +251,6 @@ class RemembranceCreateDraft(
         tags = tags + wanted
         newTagName = ""
         return true
-    }
-
-    override fun tagOptions(available: List<TagOption>): List<TagOption> {
-        val unheard =
-            tags
-                .filter { chosen -> available.none { it.value.equals(chosen, ignoreCase = true) } }
-                .map(TagOption::of)
-        val options = (available + unheard).distinctBy { it.value.lowercase() }
-        val query = tagQuery.trim()
-        if (query.isEmpty()) {
-            return options
-        }
-        return options.filter {
-            it.label.contains(query, ignoreCase = true) ||
-                it.value.contains(query, ignoreCase = true) ||
-                isTagSelected(it.value)
-        }
     }
 
     override fun clearTags() {

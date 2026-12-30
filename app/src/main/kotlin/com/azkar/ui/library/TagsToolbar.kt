@@ -1,9 +1,10 @@
 package com.azkar.ui.library
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Label
@@ -11,10 +12,10 @@ import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.RestoreFromTrash
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.azkar.generated.resources.Res
 import com.azkar.generated.resources.tagsScopeAll
@@ -30,8 +31,8 @@ import com.azkar.generated.resources.tagsSortNameDesc
 import com.azkar.generated.resources.tagsSortNewest
 import com.azkar.ui.components.AzkarFilterChip
 import com.azkar.ui.components.AzkarMenuItem
-import com.azkar.ui.components.AzkarOutlinedField
 import com.azkar.ui.components.AzkarSelect
+import com.azkar.ui.components.SearchField
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -64,86 +65,61 @@ private val CLUSTER_GAP = 4.dp
  * whatever height Material gives a chip. Three heights in one row of `verticalAlignment = CenterVertically`
  * is three baselines, and none of them is the one the other two are sitting on.
  *
- * 40dp is the app's own field height — it is [AzkarOutlinedField]'s default and [AzkarSelect]'s trigger —
+ * 40dp is the app's own field height — it is `AzkarOutlinedField`'s default and [AzkarSelect]'s trigger —
  * so this is not a new size but the one the two largest controls already agreed on, with the chip
  * raised to meet them rather than the other way round.
  */
 private val TOOLBAR_HEIGHT = 40.dp
 
-/**
- * What narrows the list: the search field, the two dropdowns, and the deleted toggle.
- *
- * The search and the dropdowns share a row because all three answer the same question — which tags —
- * and only one of them can be answered by typing. The two dropdowns are fixed-width so the search
- * keeps whatever is left: a sort menu that grew to fit a translated label would eat the field it is
- * meant to sit beside. The other three are nested into a cluster of their own — see
- * [NarrowingControls] for why the distance between them is not the distance between anything else
- * here.
- *
- * The deleted toggle is hidden rather than disabled once the scope dropdown already says "Deleted",
- * because at that point the toggle is a second control for a choice that has been made. It also wears
- * the count of what it would reveal, which is the only reason anyone presses a control that ends in
- * "deleted" — and a count of zero would be the honest argument for not pressing it.
- */
+/** Allow the dropdowns to wrap as a group while the query retains its focus and value. */
 @Composable
 internal fun TagsToolbar(
     state: TagsState,
     modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(TOOLBAR_GAP),
-    ) {
-        AzkarOutlinedField(
-            value = state.query,
-            onValueChange = state::onQueryChanged,
-            placeholder = stringResource(Res.string.tagsSearchPlaceholder),
-            leadingIcon = Icons.Filled.Search,
-            modifier = Modifier.weight(1f).height(TOOLBAR_HEIGHT),
-        )
-        NarrowingControls(state)
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val stacked = maxWidth < 820.dp * LocalDensity.current.fontScale
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            maxItemsInEachRow = if (stacked) 1 else 2,
+            horizontalArrangement = Arrangement.spacedBy(TOOLBAR_GAP),
+            verticalArrangement = Arrangement.spacedBy(TOOLBAR_GAP),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            SearchField(
+                value = state.query,
+                onValueChange = state::onQueryChanged,
+                placeholder = stringResource(Res.string.tagsSearchPlaceholder),
+                modifier = Modifier.weight(1f),
+            )
+            NarrowingControls(state)
+        }
     }
 }
 
-/**
- * The three controls that are not the search field, drawn as one object.
- *
- * They are the second half of the row: the search answers *which* tags by typing, and these three
- * answer it by opening something — the scope, the sort, and whether to include the removed ones. On
- * the row's own even spacing each of them sat the same distance from everything else, so the eye read
- * four unrelated controls rather than a field and a cluster, and the group drifted toward the middle
- * of the window with nothing marking where it began.
- *
- * Nested, with a gap narrower than the row's, they become a cluster with a start and an end. That is
- * the whole reason this is a composable: [TOOLBAR_GAP] can then mean "between the search and the
- * cluster" and nothing else, which is the one distance on this row that is genuinely different from
- * the one inside the cluster.
- *
- * The gap is [CLUSTER_GAP] rather than zero because three squircles sharing an edge read as one
- * control with two seams down it, and because these are still three controls with three menus.
- */
 @Composable
 private fun NarrowingControls(
     state: TagsState,
     modifier: Modifier = Modifier,
 ) {
-    Row(
+    val selectWidth = SELECT_MAX_WIDTH * LocalDensity.current.fontScale.coerceAtLeast(1f)
+    FlowRow(
         modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
+        itemVerticalAlignment = Alignment.CenterVertically,
+        verticalArrangement = Arrangement.spacedBy(CLUSTER_GAP),
         horizontalArrangement = Arrangement.spacedBy(CLUSTER_GAP),
     ) {
         AzkarSelect(
             label = scopeLabelOf(state.scopeFilter),
             icon = Icons.AutoMirrored.Filled.Label,
             items = scopeItems(state),
-            modifier = Modifier.widthIn(max = SELECT_MAX_WIDTH).height(TOOLBAR_HEIGHT),
+            modifier = Modifier.widthIn(max = selectWidth).heightIn(min = TOOLBAR_HEIGHT),
         )
         AzkarSelect(
             label = sortLabelOf(state.sort),
             icon = Icons.AutoMirrored.Outlined.Sort,
             items = sortItems(state),
-            modifier = Modifier.widthIn(max = SELECT_MAX_WIDTH).height(TOOLBAR_HEIGHT),
+            modifier = Modifier.widthIn(max = selectWidth).heightIn(min = TOOLBAR_HEIGHT),
         )
         if (state.deletedToggleRelevant) {
             AzkarFilterChip(
@@ -151,7 +127,7 @@ private fun NarrowingControls(
                 selected = state.deletedFilterOn,
                 onClick = state::toggleDeleted,
                 leadingIcon = Icons.Filled.RestoreFromTrash,
-                modifier = Modifier.height(TOOLBAR_HEIGHT),
+                modifier = Modifier.heightIn(min = TOOLBAR_HEIGHT),
             )
         }
     }

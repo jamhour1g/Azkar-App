@@ -1,38 +1,45 @@
 package com.azkar.ui.library
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.RestartAlt
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.unit.dp
 import com.azkar.domain.model.RecitationProgress
 import com.azkar.domain.model.Remembrance
 import com.azkar.generated.resources.Res
 import com.azkar.generated.resources.collectionDetailEmptyHint
 import com.azkar.generated.resources.collectionDetailEmptyTitle
-import com.azkar.generated.resources.collectionSessionActionNext
+import com.azkar.generated.resources.collectionSessionActionComplete
 import com.azkar.generated.resources.collectionSessionActionPrevious
 import com.azkar.generated.resources.collectionSessionActionRestart
 import com.azkar.generated.resources.collectionSessionActionResume
@@ -42,7 +49,6 @@ import com.azkar.generated.resources.collectionSessionMissingHint
 import com.azkar.generated.resources.collectionSessionMissingTitle
 import com.azkar.generated.resources.collectionsActionBack
 import com.azkar.generated.resources.collectionsToastTitle
-import com.azkar.generated.resources.libraryActionCopyCopied
 import com.azkar.generated.resources.libraryActionRead
 import com.azkar.ui.components.ActionIcons
 import com.azkar.ui.components.AzkarMenuItem
@@ -52,36 +58,15 @@ import com.azkar.ui.preview.PREVIEW_COLLECTION_ID
 import com.azkar.ui.preview.previewCompletedCollectionProgress
 import com.azkar.ui.preview.previewReminders
 import com.azkar.ui.preview.rememberPreviewCatalogue
-import com.azkar.ui.shell.NotificationPriority
 import com.azkar.ui.shell.ShowToast
 import com.azkar.ui.shell.stepTransition
 import com.azkar.ui.theme.AzkarTheme
 import com.azkar.ui.theme.AzkarVariantsPreview
 import com.azkar.ui.theme.isRtlLayout
-import kotlinx.coroutines.CoroutineName
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
-/**
- * One passage at a time, with the rest of the collection behind it.
- *
- * The detail page answers "what is in here"; this answers "where am I". It holds nothing but the
- * session's own state — the collection, its progress and the shelf's catalogue all come from the
- * shared [CollectionsCatalogue], exactly as they do on the page behind it, so the two can never
- * disagree about what has been recited.
- *
- * The page is drawn as one band, one strip, one passage and one row of controls, and nothing else.
- * That is a deliberate narrowing: the older version spent its top third on a title bar that named the
- * collection and a progress line that repeated what the collection page already said, so the passage —
- * the only reason to be here — started a third of the way down the window. The band above now carries
- * the same facts the detail page's band does, because it is the same band with the same controls on
- * it, and the user who opened the session from there should not have to go back to remember where they
- * are.
- *
- * There is no separate finish action. The session is finished when every member has been counted, and
- * the screen says so rather than asking the user to confirm a state the data already knows.
- */
+/** The catalogue and progress are shared with the collection page underneath the session. */
 @Composable
 fun CollectionSessionScreen(
     session: CollectionSessionState,
@@ -142,61 +127,76 @@ internal fun CollectionSessionContent(
     showToast: ShowToast,
     modifier: Modifier = Modifier,
 ) {
-    // Painted here rather than left to the shell, for the same reason the shelf hub paints its own:
-    // this pane has to look right on its own, and a screenshot harness renders it standalone.
-    Column(
-        modifier =
-            modifier
-                .fillMaxSize()
-                .background(AzkarTheme.colors.background)
-                .padding(SESSION_PAGE_PADDING),
+    var confirmRestart by remember(session) { mutableStateOf(false) }
+    Box(
+        modifier = modifier.fillMaxSize().background(AzkarTheme.colors.background),
+        contentAlignment = Alignment.TopCenter,
     ) {
-        when {
-            session.collection == null -> {
-                CollectionsEmptyState(
-                    title = stringResource(Res.string.collectionSessionMissingTitle),
-                    hint = stringResource(Res.string.collectionSessionMissingHint),
-                    action = {
-                        EmptyStateAction(
-                            icon = Icons.AutoMirrored.Filled.ArrowBack,
-                            description = stringResource(Res.string.collectionsActionBack),
-                            onClick = onBack,
-                        )
-                    },
-                )
-            }
-
-            !session.hasMembers -> {
-                CollectionsEmptyState(
-                    title = stringResource(Res.string.collectionDetailEmptyTitle),
-                    hint = stringResource(Res.string.collectionDetailEmptyHint),
-                )
-            }
-
-            session.isFinished -> {
-                CollectionsEmptyState(
-                    title = stringResource(Res.string.collectionSessionFinishedTitle),
-                    hint = stringResource(Res.string.collectionSessionFinishedBody),
-                    action = {
-                        EmptyStateAction(
-                            icon = Icons.Filled.RestartAlt,
-                            description = stringResource(Res.string.collectionSessionActionRestart),
-                            onClick = session::restart,
-                        )
-                    },
-                )
-            }
-
-            else -> {
+        Column(
+            modifier = Modifier.widthIn(max = 960.dp).fillMaxSize().padding(SESSION_PAGE_PADDING),
+        ) {
+            if (session.hasMembers && !session.isFinished && session.collection != null) {
                 SessionReading(
                     session = session,
                     onBack = onBack,
                     onOpenRemembrance = onOpenRemembrance,
+                    onRestart = { confirmRestart = true },
                     showToast = showToast,
                 )
+            } else {
+                SessionMessage(session, onBack, onRestart = { confirmRestart = true })
             }
         }
     }
+    if (confirmRestart) {
+        ConfirmProgressResetDialog(
+            onDismiss = { confirmRestart = false },
+            onConfirm = {
+                confirmRestart = false
+                session.restart()
+            },
+        )
+    }
+}
+
+@Composable
+private fun SessionMessage(
+    session: CollectionSessionState,
+    onBack: () -> Unit,
+    onRestart: () -> Unit,
+) {
+    val missing = session.collection == null
+    val finished = !missing && session.isFinished
+    val (title, hint) =
+        when {
+            missing -> Res.string.collectionSessionMissingTitle to Res.string.collectionSessionMissingHint
+            finished -> Res.string.collectionSessionFinishedTitle to Res.string.collectionSessionFinishedBody
+            else -> Res.string.collectionDetailEmptyTitle to Res.string.collectionDetailEmptyHint
+        }
+    CollectionsEmptyState(
+        title = stringResource(title),
+        hint = stringResource(hint),
+        icon = if (finished) Icons.Filled.Check else ActionIcons.read,
+        action = {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                SecondaryButton(
+                    text = stringResource(Res.string.collectionsActionBack),
+                    leadingIcon = Icons.AutoMirrored.Filled.ArrowBack,
+                    onClick = onBack,
+                )
+                if (finished) {
+                    PrimaryButton(
+                        text = stringResource(Res.string.collectionSessionActionRestart),
+                        leadingIcon = ActionIcons.restart,
+                        onClick = onRestart,
+                    )
+                }
+            }
+        },
+    )
 }
 
 @AzkarVariantsPreview
@@ -274,7 +274,8 @@ private fun CollectionSessionPreview(
  * for the whole session.
  */
 @Composable
-private fun SessionReading(
+private fun ColumnScope.SessionReading(
+    onRestart: () -> Unit,
     session: CollectionSessionState,
     onBack: () -> Unit,
     onOpenRemembrance: (Long) -> Unit,
@@ -284,47 +285,45 @@ private fun SessionReading(
     val current = session.current ?: return
     val forwards = session.advancesForwards()
     val isRtl = isRtlLayout()
-    val clipboard = LocalClipboard.current
-    val scope = rememberCoroutineScope { CoroutineName("SessionReading") }
-    val toastTitle = stringResource(Res.string.collectionsToastTitle)
-    val copiedLabel = stringResource(Res.string.libraryActionCopyCopied)
-
-    Column(Modifier.fillMaxSize()) {
-        CollectionSessionHero(
-            collection = collection,
-            publisher = session.publisherLabel(),
-            stats = session.stats,
-            inReminders = session.inReminders,
-            actions =
-                SessionHeroActions(
-                    onBack = onBack,
-                    onNext = session::complete,
-                    onToggleFavorite = { session.setFavorite(!collection.isFavorite) },
-                    onToggleReminder = { session.reminders.setEnabled(session.collectionId, !session.inReminders) },
-                    menuItems = sessionOverflowItems(session, onOpenRemembrance),
-                ),
+    val scroll = rememberScrollState()
+    LaunchedEffect(current.id) { scroll.scrollTo(0) }
+    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().verticalScroll(scroll).heightIn(min = maxHeight)) {
+            CollectionSessionHero(
+                collection = collection,
+                inReminders = session.inReminders,
+                actions =
+                    SessionHeroActions(
+                        onBack = onBack,
+                        onToggleFavorite = { session.setFavorite(!collection.isFavorite) },
+                        onToggleReminder = { session.reminders.setEnabled(session.collectionId, !session.inReminders) },
+                        menuItems = sessionOverflowItems(session, onOpenRemembrance, onRestart),
+                    ),
+            )
+            Spacer(Modifier.height(SESSION_REGION_GAP))
+            CollectionSessionProgressStrip(
+                stats = session.stats,
+                memberCount = session.totalMembers,
+            )
+            Spacer(Modifier.height(SESSION_REGION_GAP))
+            // Share spare height around short passages. Long readings keep their natural scroll range.
+            Spacer(Modifier.weight(1f))
+            SessionPassagePane(
+                session = session,
+                passage = current,
+                forwards = forwards,
+                isRtl = isRtl,
+                onCopy = passageCopyAction(showToast),
+            )
+            Spacer(Modifier.weight(1f))
+        }
+        VerticalScrollbar(
+            adapter = rememberScrollbarAdapter(scroll),
+            modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
         )
-        Spacer(Modifier.height(SESSION_REGION_GAP))
-        CollectionSessionProgressStrip(
-            stats = session.stats,
-            memberCount = session.totalMembers,
-        )
-        Spacer(Modifier.height(SESSION_REGION_GAP))
-        SessionPassagePane(
-            session = session,
-            passage = current,
-            forwards = forwards,
-            isRtl = isRtl,
-            onCopy = { text ->
-                scope.launch {
-                    clipboard.setPlainText(text)
-                    showToast(toastTitle, copiedLabel, NotificationPriority.LOW)
-                }
-            },
-        )
-        Spacer(Modifier.height(SESSION_REGION_GAP))
-        SessionFooter(session = session)
     }
+    Spacer(Modifier.height(SESSION_REGION_GAP))
+    SessionFooter(session = session)
 }
 
 /**
@@ -340,76 +339,52 @@ private fun SessionReading(
  * passage and stays on it, and "Skip" can land on the same passage again at the end of a collection.
  */
 @Composable
-private fun ColumnScope.SessionPassagePane(
+private fun SessionPassagePane(
     session: CollectionSessionState,
     passage: Remembrance,
     forwards: Boolean,
     isRtl: Boolean,
     onCopy: (String) -> Unit,
 ) {
-    Column(
-        Modifier
-            .weight(1f)
-            .verticalScroll(rememberScrollState()),
-    ) {
-        AnimatedContent(
-            targetState = passage,
-            contentKey = { it.id ?: UNPINNED_ID },
-            transitionSpec = { stepTransition(isRtl, forwards) },
-            modifier = Modifier.fillMaxWidth(),
-            label = "sessionPassage",
-        ) { shown ->
-            SessionPassageCard(
-                remembrance = shown,
-                presenter = session.presenter,
-                position = session.position,
-                memberCount = session.totalMembers,
-                actions =
-                    PassageActions(
-                        onCopy = onCopy,
-                        onReciteAgain = session::reciteAgain,
-                        onSkip = session::skip,
-                    ),
-            )
-        }
+    AnimatedContent(
+        targetState = passage,
+        contentKey = { it.id ?: UNPINNED_ID },
+        transitionSpec = { stepTransition(isRtl, forwards) },
+        modifier = Modifier.fillMaxWidth(),
+        label = "sessionPassage",
+    ) { shown ->
+        SessionPassageCard(
+            remembrance = shown,
+            presenter = session.presenter,
+            position = session.position,
+            memberCount = session.totalMembers,
+            actions =
+                PassageActions(
+                    onCopy = onCopy,
+                    onReciteAgain = session::reciteAgain,
+                    onSkip = if (session.canSkip) session::skip else null,
+                ),
+        )
     }
 }
 
-/**
- * The two ways to move, at the bottom, in the order they are used.
- *
- * "Previous" leads and is drawn as a secondary button because stepping back is a correction — it is
- * pressed when the user has just realised they went too far, which is a rare and slightly embarrassed
- * thing to do. "Next" trails as the primary because it is what a session is: one press per passage,
- * thirty times, and the whole reason the screen exists.
- *
- * The old row said "Done" for the counting action, which was accurate and read as an exit. It is not
- * an exit — the session ends on its own when the last passage is counted — so it now says "Next",
- * which is what it does.
- *
- * There are no page dots in the middle. They were in the design this was built from, and they were
- * dropped because they cannot be honest here: a dot strip claims to show where you are in the
- * collection, but this screen walks *progress*, not the collection's order, so a user who recited three
- * passages out of order and skipped two would be looking at dots that describe neither thing. The
- * strip above already carries the one number that cannot mislead — how many are counted.
- */
+/** Keep the counting action in a stable location as the length of the passage changes. */
 @Composable
 private fun SessionFooter(session: CollectionSessionState) {
-    Row(
+    FlowRow(
         modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         SecondaryButton(
             text = stringResource(Res.string.collectionSessionActionPrevious),
             onClick = session::previous,
-            // Disabled rather than hidden: the control staying put and going grey teaches that there is
-            // a way back, and a button that appears and disappears with the position makes the row
-            // jump every time the first passage is reached.
+            leadingIcon = Icons.AutoMirrored.Filled.ArrowBack,
             enabled = session.canStepBack,
         )
-        Spacer(Modifier.weight(1f))
         PrimaryButton(
-            text = stringResource(Res.string.collectionSessionActionNext),
+            text = stringResource(Res.string.collectionSessionActionComplete),
+            leadingIcon = Icons.Filled.Check,
             onClick = session::complete,
         )
     }
@@ -441,36 +416,11 @@ private fun CollectionSessionState.advancesForwards(): Boolean {
  */
 private const val UNPINNED_ID = Long.MIN_VALUE
 
-/**
- * The publisher badge on the band: who put this collection together.
- *
- * Taken from the first member rather than from the collection, because the seed data records an author
- * per remembrance and the collection itself has no such field — and the first member's is as good an
- * answer as any, since a collection is its members. Clamped through the same [remembranceSourceLabel]
- * the member cards use, because the raw source carries a number and a title that would make the badge
- * two facts instead of one.
- */
-private fun CollectionSessionState.publisherLabel(): String =
-    collection
-        ?.members
-        ?.firstOrNull()
-        ?.source
-        ?.let(::remembranceSourceLabel)
-        .orEmpty()
-
-/**
- * The band's overflow: the things about this session that are not about the collection.
- *
- * Only here, not on the passage. Every item is a whole-session action — read the passage in full,
- * go back to where the progress says the user should be, throw the progress away — and none of them
- * has anything to do with the passage on screen beyond being reachable from it. "Read the passage in
- * full" is the one that looks like it belongs on the card, and it is here because it is the answer to
- * "how long is this one?": the card shows what it can fit, and this is the rest.
- */
 @Composable
 private fun sessionOverflowItems(
     session: CollectionSessionState,
     onOpenRemembrance: (Long) -> Unit,
+    onRestart: () -> Unit,
 ): List<AzkarMenuItem> =
     buildList {
         // Asked for once here rather than read inside the item's `onClick`, so the item is not offered
@@ -501,7 +451,7 @@ private fun sessionOverflowItems(
             AzkarMenuItem(
                 label = stringResource(Res.string.collectionSessionActionRestart),
                 icon = ActionIcons.restart,
-                onClick = session::restart,
+                onClick = onRestart,
             ),
         )
     }
@@ -516,4 +466,4 @@ private val SESSION_PAGE_PADDING = 16.dp
  * one question and should read as one block; a wider gap under the band than under the passage would
  * make the passage look like the passage's neighbour rather than like the middle of the page.
  */
-private val SESSION_REGION_GAP = 14.dp
+private val SESSION_REGION_GAP = 12.dp

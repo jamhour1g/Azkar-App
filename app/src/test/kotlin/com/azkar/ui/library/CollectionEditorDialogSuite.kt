@@ -1,13 +1,20 @@
 package com.azkar.ui.library
 
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SkikoComposeUiTest
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import androidx.compose.ui.unit.Density
 import com.azkar.i18n.ENGLISH
@@ -26,7 +33,7 @@ import org.assertj.core.api.Assertions.assertThat
  *
  * Every string here is pinned in English on purpose, exactly as [RemembranceEditorSuite] pins its own.
  * A test that reached for `stringResource` would be asserting that a resource exists; this one is
- * asserting that the second page says "Tags are how the shelf finds it again", which is a different
+ * asserting that the second page says "Add tags to find this collection later.", which is a different
  * claim and the only one worth making from outside.
  *
  * The page subtitles are the load-bearing constants. They are the only thing on screen that says
@@ -34,16 +41,16 @@ import org.assertj.core.api.Assertions.assertThat
  * picker" survives someone reordering the pages.
  */
 private const val TITLE = "New Collection"
-private const val STEP_DETAILS = "What to call it, and what it is for"
-private const val STEP_TAGS = "Tags are how the shelf finds it again"
-private const val STEP_COVER = "Give it a picture, or let the app draw one"
+private const val STEP_DETAILS = "Name your collection and add an optional description."
+private const val STEP_TAGS = "Add tags to find this collection later."
+private const val STEP_COVER = "Keep the generated cover or choose an image."
 private const val NAME_LABEL = "Collection name"
 private const val NAME_PLACEHOLDER = "e.g. Morning Azkar"
 private const val DESCRIPTION_PLACEHOLDER = "What is this collection for? (optional)"
 private const val TAG_SEARCH = "Search tags…"
 private const val NEW_TAG_PLACEHOLDER = "New tag name"
 private const val ADD_TAG = "Add tag"
-private const val COVER_NONE = "No cover selected"
+private const val COVER_NONE = "Generated cover"
 private const val CHOOSE_COVER = "Choose image…"
 private const val BACK = "Back"
 private const val NEXT = "Next"
@@ -88,8 +95,9 @@ private fun converse(
                                 onPickCover = { _ -> null },
                             ),
                         onDismiss = { reported.dismissed = true },
-                        onConfirm = { _, description, tagNames, _, _ ->
-                            reported.description = description
+                        onConfirm = { submitted ->
+                            val tagNames = submitted.submittedTagNames
+                            reported.description = submitted.submittedDescription
                             reported.tags = tagNames
                             reported.confirmations += tagNames
                         },
@@ -128,6 +136,26 @@ private fun SkikoComposeUiTest.advance() {
 // TestBalloon generates the test entry point, but the IDE does not see that usage.
 @Suppress("unused")
 val CollectionEditorDialogSuite by testSuite("The create-collection dialog") {
+
+    test("the name field receives focus and Escape dismisses without saving") {
+        val result =
+            converse {
+                onNode(hasSetTextAction() and hasText(NAME_PLACEHOLDER))
+                    .assertIsFocused()
+                    .performKeyInput { pressKey(Key.Escape) }
+            }
+        assertThat(result.dismissed).isTrue()
+        assertThat(result.confirmations).isEmpty()
+    }
+
+    test("the heading close action dismisses without submitting the draft") {
+        val result =
+            converse {
+                onNodeWithContentDescription("Close").performClick()
+            }
+        assertThat(result.dismissed).isTrue()
+        assertThat(result.confirmations).isEmpty()
+    }
 
     test("the first page is the name and nothing else") {
         converse {

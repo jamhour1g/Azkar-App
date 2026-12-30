@@ -1,28 +1,17 @@
 package com.azkar.ui.library
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import com.azkar.generated.resources.Res
 import com.azkar.generated.resources.collectionDetailActionResetProgress
 import com.azkar.generated.resources.collectionDetailResetConfirmBody
 import com.azkar.generated.resources.collectionDetailResetConfirmTitle
-import com.azkar.generated.resources.collectionsActionCancel
-import com.azkar.ui.components.AzkarDialogSurface
-import com.azkar.ui.components.PrimaryButton
-import com.azkar.ui.components.SecondaryButton
-import com.azkar.ui.theme.AzkarTheme
+import com.azkar.generated.resources.readingTimeHours
+import com.azkar.generated.resources.readingTimeHoursMinutes
+import com.azkar.generated.resources.readingTimeMinutes
+import com.azkar.generated.resources.readingTimeUnderMinute
+import com.azkar.ui.components.ActionIcons
+import com.azkar.ui.components.AzkarDialog
+import com.azkar.ui.components.ConfirmAction
 import org.jetbrains.compose.resources.stringResource
 import java.time.Duration
 
@@ -54,14 +43,17 @@ import java.time.Duration
  * between the reader and the first passage; what stayed behind is the confirmation that clears those
  * counts and the one way the remaining time is spelled.
  */
+@Composable
 internal fun formatDuration(duration: Duration): String {
-    val totalMinutes = duration.toMinutes()
-    if (totalMinutes < 1) {
-        return "<1m"
+    val total = duration.toMinutes()
+    val hours = total / 60
+    val minutes = total % 60
+    return when {
+        total < 1 -> stringResource(Res.string.readingTimeUnderMinute)
+        hours == 0L -> stringResource(Res.string.readingTimeMinutes, minutes)
+        minutes == 0L -> stringResource(Res.string.readingTimeHours, hours)
+        else -> stringResource(Res.string.readingTimeHoursMinutes, hours, minutes)
     }
-    val hours = totalMinutes / 60
-    val minutes = totalMinutes % 60
-    return if (hours > 0) "${hours}h ${minutes}m" else "${minutes}m"
 }
 
 /**
@@ -77,40 +69,14 @@ internal fun ConfirmProgressResetDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
-    Dialog(onDismissRequest = onDismiss) {
-        AzkarDialogSurface(modifier = Modifier.widthIn(min = 380.dp, max = 520.dp)) {
-            // A Column, like every other dialog on this surface. [AzkarDialogSurface] is a Box, so
-            // three children handed to it directly all measure against the same origin and paint on
-            // top of one another — which is how this dialog ended up with its buttons sitting across
-            // the middle of its own body copy.
-            Column {
-                Text(
-                    text = stringResource(Res.string.collectionDetailResetConfirmTitle),
-                    color = AzkarTheme.colors.textPrimary,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    text = stringResource(Res.string.collectionDetailResetConfirmBody),
-                    color = AzkarTheme.colors.textSecondary,
-                    fontSize = 13.sp,
-                    modifier = Modifier.padding(top = 10.dp),
-                )
-                Row(
-                    modifier = Modifier.padding(top = 18.dp),
-                    horizontalArrangement = Arrangement.End,
-                ) {
-                    SecondaryButton(
-                        text = stringResource(Res.string.collectionsActionCancel),
-                        onClick = onDismiss,
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    PrimaryButton(
-                        text = stringResource(Res.string.collectionDetailActionResetProgress),
-                        onClick = onConfirm,
-                    )
-                }
-            }
-        }
+    AzkarDialog(onDismissRequest = onDismiss) {
+        ConfirmAction(
+            title = stringResource(Res.string.collectionDetailResetConfirmTitle),
+            message = stringResource(Res.string.collectionDetailResetConfirmBody),
+            confirmLabel = stringResource(Res.string.collectionDetailActionResetProgress),
+            onDismiss = onDismiss,
+            onConfirm = onConfirm,
+            icon = ActionIcons.restart,
+        )
     }
 }

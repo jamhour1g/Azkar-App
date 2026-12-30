@@ -1,8 +1,12 @@
 package com.azkar.ui.components
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,9 +35,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.azkar.generated.resources.Res
@@ -83,7 +90,7 @@ fun AzkarSelect(
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box(modifier = modifier) {
-        AzkarSelectTrigger(label = label, icon = icon, onClick = { expanded = true })
+        AzkarSelectTrigger(label = label, icon = icon, expanded = expanded, onClick = { expanded = true })
         AzkarSelectMenu(items = items, expanded = expanded, onDismiss = { expanded = false })
     }
 }
@@ -105,51 +112,76 @@ fun AzkarSelect(
  * something else.
  */
 @Composable
-private fun AzkarSelectTrigger(
+internal fun AzkarSelectTrigger(
     label: String,
-    icon: ImageVector?,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    expanded: Boolean = false,
+    enabled: Boolean = true,
+    minHeight: Dp = TRIGGER_HEIGHT,
+    fillWidth: Boolean = false,
 ) {
     val colors = AzkarTheme.colors
+    val source = remember { MutableInteractionSource() }
+    val focused by source.collectIsFocusedAsState()
+    val active = expanded || focused
+    val border = if (active) colors.primary else colors.border
     Row(
         modifier =
-            Modifier
-                .heightIn(min = TRIGGER_HEIGHT)
+            modifier
+                .heightIn(min = minHeight)
                 .clip(AzkarExpressive.stateBoxShape)
                 .background(colors.cardBackground)
-                .border(2.dp, colors.border, AzkarExpressive.stateBoxShape)
-                .clickable { onClick() }
-                .padding(horizontal = 14.dp, vertical = 8.dp),
+                .border(if (active) 2.dp else 1.dp, border, AzkarExpressive.stateBoxShape)
+                .clickable(interactionSource = source, enabled = enabled, role = Role.DropdownList, onClick = onClick)
+                .padding(horizontal = 14.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(TRIGGER_GAP),
+        horizontalArrangement = Arrangement.spacedBy(TRIGGER_GAP, Alignment.Start),
     ) {
         if (icon != null) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = colors.textSecondary,
-                modifier = Modifier.size(14.dp),
+                modifier = Modifier.size(16.dp),
             )
         }
-
         Text(
             text = label,
-            color = colors.textPrimary,
+            modifier = Modifier.weight(1f, fill = fillWidth),
+            color = if (enabled) colors.textPrimary else colors.textSecondary,
             fontSize = TRIGGER_TEXT_SP,
             fontWeight = FontWeight.Medium,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
-        Icon(
-            imageVector = Icons.Filled.ArrowDropDown,
-            contentDescription = null,
-            tint = colors.textSecondary,
-            modifier = Modifier.size(18.dp),
-        )
+        DropdownChevron(expanded)
     }
 }
 
-/** The open half of [AzkarSelect]. Its rows are the same shape [AzkarOverflowMenu] draws. */
+private const val CHEVRON_ROTATION_MILLIS = 140
+
+@Composable
+private fun DropdownChevron(expanded: Boolean) {
+    val colors = AzkarTheme.colors
+    val rotation by
+        animateFloatAsState(
+            targetValue = if (expanded) 180f else 0f,
+            animationSpec = tween(durationMillis = CHEVRON_ROTATION_MILLIS),
+            label = "dropdownChevronRotation",
+        )
+    Icon(
+        imageVector = Icons.Filled.ArrowDropDown,
+        contentDescription = null,
+        tint = if (expanded) colors.primary else colors.textSecondary,
+        modifier =
+            Modifier
+                .size(18.dp)
+                .rotate(rotation),
+    )
+}
+
 @Composable
 private fun AzkarSelectMenu(
     items: List<AzkarMenuItem>,
@@ -175,9 +207,8 @@ private fun AzkarSelectMenuItems(
             text = {
                 Text(
                     text = item.label,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
                 )
             },
             leadingIcon = {

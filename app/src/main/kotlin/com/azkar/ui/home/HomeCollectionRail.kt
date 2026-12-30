@@ -9,10 +9,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -21,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.azkar.generated.resources.Res
@@ -30,6 +33,8 @@ import com.azkar.generated.resources.homeCollectionActionContinue
 import com.azkar.generated.resources.homeCollectionActionDone
 import com.azkar.generated.resources.homeCollectionActionStart
 import com.azkar.generated.resources.homeCollectionProgressFormat
+import com.azkar.generated.resources.homeViewCollections
+import com.azkar.ui.components.ActionIcons
 import com.azkar.ui.components.AzkarIcons
 import com.azkar.ui.components.AzkarSurfaceCard
 import com.azkar.ui.components.CompletionTrack
@@ -95,18 +100,33 @@ fun HomeCollectionRail(
     reminderIds: Set<Long>,
     onOpen: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    onBrowse: (() -> Unit)? = null,
 ) {
     if (cards.isEmpty()) return
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(AzkarSpacing.md),
     ) {
-        Text(
-            text = stringResource(Res.string.collectionsTitle),
-            fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = AzkarTheme.colors.textPrimary,
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = stringResource(Res.string.collectionsTitle),
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold,
+                color = AzkarTheme.colors.textPrimary,
+                modifier = Modifier.weight(1f),
+            )
+            if (onBrowse != null) {
+                TextButton(onClick = onBrowse) {
+                    Text(stringResource(Res.string.homeViewCollections), color = AzkarTheme.colors.primaryStrong)
+                    Spacer(Modifier.width(6.dp))
+                    Icon(ActionIcons.open, null, Modifier.size(16.dp), tint = AzkarTheme.colors.primaryStrong)
+                }
+            }
+        }
         cards.forEach { card ->
             HomeCollectionCard(
                 card = card,
@@ -151,6 +171,7 @@ private fun HomeCollectionCard(
     val colors = AzkarTheme.colors
     AzkarSurfaceCard(
         modifier = modifier.fillMaxWidth().pressableClick(scale = 1f, onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
         background = mirrorHorizontalGradient(listOf(colors.azkarCardStart, colors.azkarCardEnd), isRtlLayout()),
         contentPadding = 12.dp,
     ) {
@@ -198,10 +219,12 @@ private fun RowScope.RailProgressLabel(card: HomeCollection) {
     val colors = AzkarTheme.colors
     Text(
         text = card.name,
-        fontSize = 13.sp,
+        fontSize = 14.sp,
         fontWeight = FontWeight.Bold,
         color = colors.textPrimary,
-        modifier = Modifier.weight(1f, fill = false),
+        modifier = Modifier.weight(1f),
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
     )
     Spacer(Modifier.width(NAME_GAP))
     Text(
@@ -211,7 +234,7 @@ private fun RowScope.RailProgressLabel(card: HomeCollection) {
                 card.recitedCount,
                 card.memberCount,
             ),
-        fontSize = 11.sp,
+        fontSize = 12.sp,
         color = colors.textSecondary,
     )
     RailActionLabel(card)
@@ -243,9 +266,9 @@ private fun RailActionLabel(card: HomeCollection) {
         }
         Text(
             text = label,
-            fontSize = 11.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
-            color = colors.primary,
+            color = colors.primaryStrong,
         )
     }
 }

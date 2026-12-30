@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -19,8 +18,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.azkar.generated.resources.Res
@@ -34,13 +33,14 @@ import com.azkar.ui.components.pressableClick
 import com.azkar.ui.theme.AzkarTheme
 import com.azkar.ui.theme.AzkarVariantsPreview
 import com.azkar.ui.theme.isRtlLayout
+import com.azkar.ui.theme.passageFont
 import org.jetbrains.compose.resources.stringResource
 
 /** The brand tile's corner radius; matched to its size so it reads as a squircle, not a lozenge. */
 private val AZKAR_TILE_SHAPE = RoundedCornerShape(20.dp)
 
 /** The watermark's resting opacity — present enough to texture the card, faint enough to ignore. */
-private const val WATERMARK_ALPHA = 0.16f
+private const val WATERMARK_ALPHA = 0.07f
 
 /**
  * The full-width "Today's Azkar" card: the brand tile on the leading edge and the day's dhikr on
@@ -79,18 +79,9 @@ fun TodaysAzkarCard(
             imageVector = AzkarIcons.Khatim,
             contentDescription = null,
             tint = colors.patternTint.copy(alpha = WATERMARK_ALPHA),
-            modifier = Modifier.align(Alignment.CenterEnd).size(190.dp),
+            modifier = Modifier.align(Alignment.TopEnd).size(100.dp),
         )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            AzkarBrandTile(modifier = Modifier.size(72.dp))
-            Spacer(Modifier.width(20.dp))
-            AzkarCardCopy(
-                arabic = arabic,
-                english = english,
-                sourceText = sourceText,
-                modifier = Modifier.weight(1f),
-            )
-        }
+        AzkarCardCopy(arabic = arabic, english = english, sourceText = sourceText)
     }
 }
 
@@ -134,25 +125,29 @@ private fun AzkarCardCopy(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
-        Text(
-            text = stringResource(Res.string.todaysAzkar),
-            color = colors.primaryStrong,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
-        )
+        DailyCardHeading()
         Text(
             text = arabic,
+            fontFamily = passageFont(arabic),
+            modifier = Modifier.fillMaxWidth(),
+            maxLines = 4,
+            overflow = TextOverflow.Ellipsis,
             color = colors.textPrimary,
-            fontSize = 26.sp,
+            fontSize = 25.sp,
             fontWeight = FontWeight.Bold,
             lineHeight = 42.sp,
         )
-        Text(
-            text = english,
-            color = colors.hadithEnglish,
-            fontSize = 15.sp,
-            fontStyle = FontStyle.Italic,
-        )
+        if (english.isNotBlank()) {
+            Text(
+                text = english,
+                fontFamily = passageFont(english),
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+                color = colors.hadithEnglish,
+                fontSize = 15.sp,
+                lineHeight = 24.sp,
+            )
+        }
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -169,6 +164,31 @@ private fun AzkarCardCopy(
                 fontSize = 12.sp,
             )
         }
+    }
+}
+
+@Composable
+private fun DailyCardHeading() {
+    val colors = AzkarTheme.colors
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        AzkarBrandTile(modifier = Modifier.size(36.dp))
+        Text(
+            text = stringResource(Res.string.todaysAzkar),
+            color = colors.primaryStrong,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.weight(1f),
+        )
+        Icon(
+            ActionIcons.open,
+            contentDescription = null,
+            tint = colors.primaryStrong,
+            modifier = Modifier.size(18.dp),
+        )
     }
 }
 
@@ -193,13 +213,13 @@ private fun AzkarBrandTile(modifier: Modifier = Modifier) {
             imageVector = AzkarIcons.Khatim,
             contentDescription = null,
             tint = Color.White.copy(alpha = 0.22f),
-            modifier = Modifier.align(Alignment.BottomEnd).padding(3.dp).size(26.dp),
+            modifier = Modifier.align(Alignment.BottomEnd).padding(2.dp).size(16.dp),
         )
         Icon(
             imageVector = AzkarIcons.BookOpen,
             contentDescription = null,
             tint = Color.White,
-            modifier = Modifier.size(34.dp),
+            modifier = Modifier.size(20.dp),
         )
     }
 }

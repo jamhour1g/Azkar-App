@@ -1,26 +1,29 @@
 package com.azkar.ui.library
 
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DragHandle
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,11 +40,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.azkar.domain.model.RemembranceCollection
 import com.azkar.generated.resources.Res
@@ -60,8 +61,6 @@ import com.azkar.generated.resources.collectionsDuplicateNameSuffix
 import com.azkar.generated.resources.collectionsLabelsAll
 import com.azkar.generated.resources.collectionsLabelsScrollBack
 import com.azkar.generated.resources.collectionsLabelsScrollForward
-import com.azkar.generated.resources.collectionsSubtitle
-import com.azkar.generated.resources.collectionsTitle
 import com.azkar.ui.components.ActionIcons
 import com.azkar.ui.components.AzkarFilterChip
 import com.azkar.ui.components.AzkarIcons
@@ -69,6 +68,7 @@ import com.azkar.ui.components.AzkarMenuItem
 import com.azkar.ui.components.TooltipIconButton
 import com.azkar.ui.library.data.CollectionPresenter
 import com.azkar.ui.library.model.CollectionTile
+import com.azkar.ui.theme.AzkarSpacing
 import com.azkar.ui.theme.AzkarTheme
 import com.azkar.ui.theme.AzkarWindowSize
 import kotlinx.coroutines.CoroutineName
@@ -110,7 +110,7 @@ internal fun LibraryHub(
         state = state,
         callbacks = callbacks,
         compact = AzkarWindowSize.isCompactWidth,
-        modifier = modifier.fillMaxSize().background(AzkarTheme.colors.background).padding(HUB_PADDING),
+        modifier = modifier.fillMaxSize().background(AzkarTheme.colors.background),
     )
 }
 
@@ -135,78 +135,58 @@ private fun ShelfColumn(
     // contents: a popover that pushed the page down would slide the cards out from under the pointer
     // at the exact moment the user is choosing which of them to see.
     var filtersOpen by remember { mutableStateOf(false) }
-    Column(modifier = modifier.verticalScroll(rememberScrollState())) {
-        ShelfHeading()
-        Spacer(Modifier.height(HUB_GAP))
-        LibraryHero(
-            controls =
-                LibraryHeroControls(
-                    query = state.collectionQuery,
-                    // One field, two questions. A collection by its name, and a passage by its
-                    // text — the second is what makes a single remembrance reachable, which is the
-                    // only way to ask for one passage to be reminded about rather than a whole
-                    // collection. The shelf keeps filtering by name while the passage search settles,
-                    // so the cards never vanish under the pointer.
-                    onQueryChanged = { value ->
-                        state.collectionQuery = value
-                        state.onRemembranceQueryChanged(value)
-                    },
-                    narrowing =
-                        ShelfNarrowing(
-                            scope = state.scopeFilter,
-                            onScopeChanged = { state.scopeFilter = it },
-                            sort = state.sort,
-                            onSortSelected = { state.selectSort(it) },
-                            filtersOpen = filtersOpen,
-                            onFiltersToggle = { filtersOpen = !filtersOpen },
-                        ),
-                    onNew = callbacks.onCreate,
-                    onManageTags = callbacks.onManageTags,
-                ),
-            compact = compact,
-        )
-        Spacer(Modifier.height(HUB_GAP))
-        // What the queue will say next, and how much of the library it is drawing on. It sits under
-        // the banner rather than behind a bell in the header because the answer changed when the
-        // management of the reminders moved into the library, and a page that owns the answer should
-        // be the page that shows it.
-        LibraryReminderStrip(state = state)
-        Spacer(Modifier.height(HUB_GAP))
-        // Nothing is rendered when no collection carries a label, so a shelf the user has not
-        // organised does not grow a row of chips that narrow it to nothing.
-        if (state.shelfLabels.isNotEmpty()) {
-            LabelChips(state = state)
+    val scroll = rememberScrollState()
+    Box(modifier = modifier) {
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(scroll)
+                    .padding(
+                        horizontal = if (compact) HUB_PADDING else AzkarSpacing.screenPaddingHorizontal,
+                        vertical = HUB_PADDING,
+                    ),
+        ) {
+            LibraryHero(
+                controls =
+                    LibraryHeroControls(
+                        query = state.collectionQuery,
+                        onQueryChanged = state::onSearchQueryChanged,
+                        narrowing =
+                            ShelfNarrowing(
+                                scope = state.scopeFilter,
+                                onScopeChanged = { state.scopeFilter = it },
+                                sort = state.sort,
+                                onSortSelected = { state.selectSort(it) },
+                                filtersOpen = filtersOpen,
+                                onFiltersToggle = { filtersOpen = !filtersOpen },
+                            ),
+                        onNew = callbacks.onCreate,
+                        onManageTags = callbacks.onManageTags,
+                    ),
+                compact = compact,
+            )
             Spacer(Modifier.height(HUB_GAP))
+            // What the queue will say next, and how much of the library it is drawing on. It sits under
+            // the banner rather than behind a bell in the header because the answer changed when the
+            // management of the reminders moved into the library, and a page that owns the answer should
+            // be the page that shows it.
+            LibraryReminderStrip(state = state)
+            Spacer(Modifier.height(HUB_GAP))
+            // Nothing is rendered when no collection carries a label, so a shelf the user has not
+            // organised does not grow a row of chips that narrow it to nothing.
+            if (state.shelfLabels.isNotEmpty()) {
+                LabelChips(state = state)
+                Spacer(Modifier.height(HUB_GAP))
+            }
+            ShelfBody(state = state, callbacks = callbacks)
+            if (!state.loadFailed) {
+                CollectionsInfoLine(text = state.infoLine, modifier = Modifier.padding(top = HUB_GAP))
+            }
         }
-        ShelfBody(state = state, callbacks = callbacks)
-        CollectionsInfoLine(text = state.infoLine, modifier = Modifier.padding(top = HUB_GAP))
-    }
-}
-
-/**
- * The page's name and what the page is for, and nothing else.
- *
- * It used to carry the button that adds a collection, on the reasoning that a labelled button inside
- * a banner looks like decoration. It moved down into the banner's control row as a glyph, leaving the
- * header with the two lines it was always really for and no second toolbar competing with the page.
- */
-@Composable
-private fun ShelfHeading(modifier: Modifier = Modifier) {
-    val colors = AzkarTheme.colors
-    Column(modifier = modifier.fillMaxWidth()) {
-        Text(
-            text = stringResource(Res.string.collectionsTitle),
-            color = colors.textPrimary,
-            fontSize = 22.sp,
-            fontWeight = FontWeight.Bold,
-        )
-        Text(
-            text = stringResource(Res.string.collectionsSubtitle),
-            color = colors.textSecondary,
-            fontSize = 12.sp,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 4.dp),
+        VerticalScrollbar(
+            adapter = rememberScrollbarAdapter(scroll),
+            modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
         )
     }
 }
@@ -371,12 +351,13 @@ private fun PointerEvent.horizontalDeltaRowCanUse(state: ScrollState): Float? {
 private fun collectionPreview(
     presenter: CollectionPresenter,
     collection: RemembranceCollection,
+    description: String,
 ): String =
     collection.members
         .firstOrNull()
         ?.let { presenter.preview(presenter.localizedPrimaryText(it), PREVIEW_MAX_LENGTH) }
         ?.takeIf { it.isNotEmpty() }
-        ?: collection.description.orEmpty()
+        ?: description
 
 /**
  * The collections themselves, as a grid of cover cards.
@@ -395,7 +376,8 @@ internal fun CollectionShelf(
     callbacks: ShelfCallbacks,
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        val columns = fittedColumns(available = maxWidth, gap = HUB_GAP, minWidth = SHELF_CARD_MIN_WIDTH)
+        val minWidth = SHELF_CARD_MIN_WIDTH * LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
+        val columns = fittedColumns(available = maxWidth, gap = HUB_GAP, minWidth = minWidth)
         val cardWidth = fittedCellWidth(available = maxWidth, columns = columns, gap = HUB_GAP)
         val visible = state.visibleCollections
         // The one piece of state a drag needs, and it is the same engine the collection's own
@@ -467,19 +449,15 @@ private fun ShelfCard(
     val draggable = id != null && !state.catalogue.isSystemCollection(id)
     CollectionCard(
         tile = tile,
-        preview = collectionPreview(state.presenter, collection),
+        preview = collectionPreview(state.presenter, collection, tile.description),
         items = tile.overflowItems(state, callbacks, collection),
         onOpen = { id?.let(callbacks.onOpen) },
         // Without this the card has no way to decode the picture the user chose and falls back to the
         // generated wash, so the shelf looks as though the cover was never picked. It has no default
         // for that reason: a parameter this easy to leave out should not compile when it is.
         covers = state.covers,
-        // The height is the card's own contract. A row is sized by its tallest item, so without it
-        // one card whose preview needed a third line would make every card beside it taller than its
-        // own content.
         modifier =
             modifier
-                .height(COLLECTION_CARD_HEIGHT)
                 .onGloballyPositioned { coordinates ->
                     placement.reorder.measure(placement.index, coordinates.boundsInRoot(), placement.count)
                 }.shelfDragLayer(placement.reorder, placement.index),
@@ -815,6 +793,6 @@ private val CHIP_GAP = 8.dp
 private const val SCROLL_PAGE_FRACTION = 0.8f
 
 /** Narrow enough that a 1440dp window lays out six cards across rather than five. */
-private val SHELF_CARD_MIN_WIDTH = 190.dp
+private val SHELF_CARD_MIN_WIDTH = 230.dp
 
 private const val PREVIEW_MAX_LENGTH = 90

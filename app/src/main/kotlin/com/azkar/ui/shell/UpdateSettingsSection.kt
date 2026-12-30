@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.RestartAlt
@@ -33,7 +32,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import com.azkar.generated.resources.Res
 import com.azkar.generated.resources.settingsUpdateChannelVersion
 import com.azkar.generated.resources.settingsUpdateCheck
@@ -53,9 +51,10 @@ import com.azkar.generated.resources.settingsUpdateVersionHint
 import com.azkar.generated.resources.settingsUpdateVersionTitle
 import com.azkar.generated.resources.settingsUpdatesBody
 import com.azkar.generated.resources.settingsUpdatesTitle
-import com.azkar.ui.components.AzkarDialogSurface
+import com.azkar.ui.components.AzkarDialog
 import com.azkar.ui.components.AzkarTooltip
 import com.azkar.ui.components.SelectRow
+import com.azkar.ui.i18n.rememberPercentFormat
 import com.azkar.ui.library.setPlainText
 import com.azkar.ui.theme.AzkarComponentVariantsPreview
 import com.azkar.ui.theme.AzkarTheme
@@ -168,14 +167,12 @@ private fun UpdateSettingsCard(
         }
     }
     if (showRepositoryInfo && state.isRepositoryManaged) {
-        Dialog(onDismissRequest = { showRepositoryInfo = false }) {
-            AzkarDialogSurface(modifier = Modifier.widthIn(min = 380.dp, max = 520.dp)) {
-                LinuxRepositoryInfoContent(
-                    onCopyCommands = onCopyRepositoryCommands,
-                    onOpenGuide = onOpenLinuxRepositoryGuide,
-                    onDismiss = { showRepositoryInfo = false },
-                )
-            }
+        AzkarDialog(onDismissRequest = { showRepositoryInfo = false }) {
+            LinuxRepositoryInfoContent(
+                onCopyCommands = onCopyRepositoryCommands,
+                onOpenGuide = onOpenLinuxRepositoryGuide,
+                onDismiss = { showRepositoryInfo = false },
+            )
         }
     }
 }
@@ -318,7 +315,7 @@ private fun updateButtonLabel(status: UpdateStatus): String =
             stringResource(
                 Res.string.settingsUpdateDownloading,
                 status.version,
-                status.percent.toInt(),
+                rememberPercentFormat().format(status.percent.toInt() / 100.0),
             )
         }
 

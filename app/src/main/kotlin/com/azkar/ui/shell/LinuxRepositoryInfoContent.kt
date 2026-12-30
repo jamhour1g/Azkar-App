@@ -2,25 +2,14 @@ package com.azkar.ui.shell
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.azkar.generated.resources.Res
@@ -29,8 +18,10 @@ import com.azkar.generated.resources.settingsUpdateCopyCommands
 import com.azkar.generated.resources.settingsUpdateLinuxInfoBody
 import com.azkar.generated.resources.settingsUpdateLinuxInfoLink
 import com.azkar.generated.resources.settingsUpdateLinuxInfoTitle
-import com.azkar.ui.components.AzkarDialogSurface
-import com.azkar.ui.components.AzkarTooltip
+import com.azkar.ui.components.ActionIcons
+import com.azkar.ui.components.AzkarIcons
+import com.azkar.ui.components.DialogFrame
+import com.azkar.ui.components.PrimaryButton
 import com.azkar.ui.components.SecondaryButton
 import com.azkar.ui.theme.AzkarComponentShowcasePreview
 import com.azkar.ui.theme.AzkarTheme
@@ -42,39 +33,32 @@ internal fun LinuxRepositoryInfoContent(
     onOpenGuide: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    Column(
-        modifier = Modifier.padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+    DialogFrame(
+        title = stringResource(Res.string.settingsUpdateLinuxInfoTitle),
+        icon = AzkarIcons.Settings,
+        onDismiss = onDismiss,
+        actions = {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                SecondaryButton(
+                    text = stringResource(Res.string.settingsUpdateCopyCommands),
+                    leadingIcon = ActionIcons.copy,
+                    onClick = onCopyCommands,
+                )
+                PrimaryButton(text = stringResource(Res.string.settingsClose), onClick = onDismiss)
+            }
+        },
     ) {
-        Text(
-            stringResource(Res.string.settingsUpdateLinuxInfoTitle),
-            color = AzkarTheme.colors.textPrimary,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Bold,
-        )
         Text(
             stringResource(Res.string.settingsUpdateLinuxInfoBody),
             color = AzkarTheme.colors.textSecondary,
-            fontSize = 13.sp,
+            fontSize = 14.sp,
         )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onOpenGuide) {
-                Text(stringResource(Res.string.settingsUpdateLinuxInfoLink))
-            }
-            Spacer(Modifier.weight(1f))
-            val copyLabel = stringResource(Res.string.settingsUpdateCopyCommands)
-            AzkarTooltip(tooltip = copyLabel) {
-                IconButton(
-                    onClick = onCopyCommands,
-                    modifier =
-                        Modifier.size(40.dp).semantics(mergeDescendants = true) {
-                            contentDescription = copyLabel
-                        },
-                ) {
-                    Icon(Icons.Filled.ContentCopy, contentDescription = null, modifier = Modifier.size(20.dp))
-                }
-            }
-            SecondaryButton(text = stringResource(Res.string.settingsClose), onClick = onDismiss)
+        TextButton(onClick = onOpenGuide) {
+            Text(stringResource(Res.string.settingsUpdateLinuxInfoLink), color = AzkarTheme.colors.primaryStrong)
         }
     }
 }
@@ -83,8 +67,6 @@ internal fun LinuxRepositoryInfoContent(
 @Composable
 internal fun UpdateLinuxRepositoryInfoPreview() {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        AzkarDialogSurface(modifier = Modifier.widthIn(min = 380.dp, max = 520.dp)) {
-            LinuxRepositoryInfoContent(onCopyCommands = {}, onOpenGuide = {}, onDismiss = {})
-        }
+        LinuxRepositoryInfoContent(onCopyCommands = {}, onOpenGuide = {}, onDismiss = {})
     }
 }

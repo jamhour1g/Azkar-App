@@ -1,9 +1,15 @@
 package com.azkar.ui.library
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -14,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -23,6 +30,8 @@ import com.azkar.generated.resources.libraryReminderStripCount
 import com.azkar.generated.resources.libraryReminderStripEmpty
 import com.azkar.generated.resources.libraryReminderStripOff
 import com.azkar.generated.resources.libraryReminderStripUpNext
+import com.azkar.generated.resources.tagsUsageCollections
+import com.azkar.generated.resources.tagsUsageRemembrances
 import com.azkar.ui.components.AzkarIcons
 import com.azkar.ui.components.pressableClick
 import com.azkar.ui.notifications.QueuePreview
@@ -33,8 +42,10 @@ import com.azkar.ui.notifications.notificationLabel
 import com.azkar.ui.notifications.queuePreview
 import com.azkar.ui.notifications.rememberQueuePauseUntil
 import com.azkar.ui.notifications.reminderPausedUntilLabel
+import com.azkar.ui.theme.AzkarShapes
 import com.azkar.ui.theme.AzkarTheme
 import kotlinx.coroutines.delay
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import java.time.Instant
 import java.time.ZoneId
@@ -87,12 +98,7 @@ internal fun LibraryReminderStrip(
         } else {
             reminderPausedUntilLabel(pauseUntil)
         }
-    val sources =
-        stringResource(
-            Res.string.libraryReminderStripCount,
-            state.reminderCollectionIds.size,
-            selection.orderedIds.size,
-        )
+    val sources = reminderSourceSummary(state.reminderCollectionIds.size, selection.orderedIds.size)
     var showQueue by remember { mutableStateOf(false) }
 
     StripRow(
@@ -123,6 +129,17 @@ internal fun LibraryReminderStrip(
  * there is.
  */
 @Composable
+internal fun reminderSourceSummary(
+    collections: Int,
+    passages: Int,
+): String =
+    stringResource(
+        Res.string.libraryReminderStripCount,
+        pluralStringResource(Res.plurals.tagsUsageCollections, collections, collections),
+        pluralStringResource(Res.plurals.tagsUsageRemembrances, passages, passages),
+    )
+
+@Composable
 private fun StripRow(
     message: String,
     sources: String,
@@ -132,7 +149,14 @@ private fun StripRow(
 ) {
     val colors = AzkarTheme.colors
     Row(
-        modifier = modifier.fillMaxWidth().pressableClick(scale = 1f, onClick = onClick),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .clip(AzkarShapes.medium)
+                .background(colors.cardBackground)
+                .border(1.dp, colors.border, AzkarShapes.medium)
+                .pressableClick(scale = 1f, onClick = onClick)
+                .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(STRIP_GAP),
     ) {
@@ -142,24 +166,24 @@ private fun StripRow(
             tint = if (lit) colors.accent else colors.textSecondary,
             modifier = Modifier.size(STRIP_ICON_SIZE),
         )
-        Text(
-            text = message,
-            color = colors.textPrimary,
-            fontSize = STRIP_TEXT_SP,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+        FlowRow(
             modifier = Modifier.weight(1f),
-        )
-        Text(
-            text = sources,
-            color = colors.textSecondary,
-            fontSize = STRIP_META_SP,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+            horizontalArrangement = Arrangement.SpaceBetween,
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = message,
+                color = colors.textPrimary,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(end = 8.dp),
+            )
+            Text(text = sources, color = colors.textSecondary, fontSize = 12.sp)
+        }
         Icon(
-            imageVector = AzkarIcons.ChevronRight,
+            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
             contentDescription = null,
             tint = colors.textSecondary,
             modifier = Modifier.size(STRIP_ICON_SIZE),
@@ -226,5 +250,3 @@ private val STRIP_GAP = 8.dp
 
 /** The bell's size, and the two text sizes beside it. */
 private val STRIP_ICON_SIZE = 16.dp
-private val STRIP_TEXT_SP = 12.sp
-private val STRIP_META_SP = 11.sp

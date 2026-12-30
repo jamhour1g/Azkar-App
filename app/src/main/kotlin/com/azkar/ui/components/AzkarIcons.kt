@@ -6,14 +6,12 @@ import com.azkar.generated.resources.Res
 import com.azkar.generated.resources.bell
 import com.azkar.generated.resources.bell_off
 import com.azkar.generated.resources.book_open
-import com.azkar.generated.resources.brand
 import com.azkar.generated.resources.calendar
 import com.azkar.generated.resources.chevron_left
 import com.azkar.generated.resources.chevron_right
 import com.azkar.generated.resources.clock
 import com.azkar.generated.resources.compass
 import com.azkar.generated.resources.house
-import com.azkar.generated.resources.khatim
 import com.azkar.generated.resources.library
 import com.azkar.generated.resources.moon
 import com.azkar.generated.resources.mosque
@@ -26,62 +24,16 @@ import com.azkar.generated.resources.user
 import org.jetbrains.compose.resources.vectorResource
 
 /**
- * The Azkar set: the brand mark, the two mirrored chevrons, and composable accessors to the stroke
- * icons, which now ship as XML vector drawables in `composeResources/drawable`.
- *
- * The stroke icons are the adopted set — Lucide v0.544.0 (ISC) for bell, clock, calendar, house,
- * library, book-open, star, settings, sun family and moon, plus the app's own khatim and
- * mosque. Every source SVG is versioned under `app/assets/icons` (upstream Lucide with its LICENSE, and
- * the `azkar` artwork), and each was converted to an XML `<vector>` whose geometry matches the code
- * that used to build them here. The conversion keeps the SVG contract — an empty fill and a black
- * stroke, instead of Lucide's CSS-only `currentColor` — so, as before, the icon has no colour of its
- * own and the one `tint` passed to `Icon` is the whole of its appearance. A 20dp chevron inside a
- * prayer row and the same chevron inside the 18dp dark promo header stay locked to their text.
- *
- * [vectorResource] hands each drawable back as an [ImageVector], so every consumer of this object
- * keeps its `ImageVector`-typed API and compiles unchanged.
- *
- * Adopting the set did move some geometry: the sun, sunrise, sunset, moon, star and settings gear
- * now use the newer upstream outlines (the app's were older forks of them), the common stroke
- * settled at Lucide's 2.0 where 1.8 was, and the app's open-book and home outlines gave way to the
- * upstream book-open and house. Three hairlines are the app's own and are kept — the khatim at 1.2,
- * the mosque at 1.7, the settings gear at 1.6 — because those widths are part of how the glyphs read.
- *
- * Nothing is built in code any more. [Brand] and the two chevrons used to be, on the grounds that the
- * XML vector format cannot carry a `Brush` gradient or `autoMirror`; both of those claims were wrong
- * for this stack, where [vectorResource] parses both.
- *
- * - [Brand] is a filled, self-coloured mark: it carries its own blue gradient, and an `Icon` tint
- *   would flatten it to a single colour, which is why it is drawn with `Image`. The gradient now
- *   rides in an inline `<aapt:attr>` element in `drawable/brand.xml`.
- * - [ChevronRight] and [ChevronStart] are `autoMirror` — they flip with the layout direction so a
- *   "next" affordance points the way the reader is already travelling in either script — which
- *   `drawable/chevron_right.xml` and `chevron_left.xml` both declare.
- *
- * Every outline in this set is read verbatim out of an SVG `d` attribute, because a hand-transcribed
- * `moveTo/curveTo` chain is a second chance to introduce a typo into artwork nobody here can draw by
- * hand. The brand's own fit — the group that scales and centres it inside its viewport — is recorded
- * as a comment on the drawable that carries it.
- *
- * What left this set: dismiss. The X is generic chrome, so it lives in [ActionIcons.dismiss] — the
- * brand set's small tailored cross was traded for the material glyph, accepted at the sizes that
- * button is ever drawn at.
+ * The app mark and watermark share an eight-pointed outline. The other symbols use the tint
+ * supplied by each control. Their original artwork and Lucide license live in app/assets/icons.
  */
 object AzkarIcons {
-    /**
-     * The app mark: a gradient eight-pointed star (the khatim) with a white mosque inside it.
-     *
-     * Drawn with `Image` rather than `Icon` throughout, because it carries its own colours — an
-     * `Icon` tint would flatten the gradient. The drawable fits its own artwork to its viewport,
-     * which is what the tray depends on: it draws this into a fixed square and is downscaled to a
-     * 24px Linux tray slot, where a mark filling only 70% of its viewport lands both small and high.
-     */
+    /** Keep the gradient when drawing the mark in the header, window and native tray. */
     val Brand: ImageVector
-        @Composable get() = vectorResource(Res.drawable.brand)
+        @Composable get() = rememberBrandMark()
 
-    /** The khatim on its own, stroked hairline — the watermark behind the azkar card's text. */
     val Khatim: ImageVector
-        @Composable get() = vectorResource(Res.drawable.khatim)
+        get() = khatimWatermark
 
     /** Fajr's horizon, or a plain mosque wherever the context is "the app", not "a prayer". */
     val Mosque: ImageVector

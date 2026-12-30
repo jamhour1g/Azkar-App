@@ -5,12 +5,17 @@ import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -18,7 +23,11 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -26,6 +35,8 @@ import com.azkar.generated.resources.*
 import com.azkar.generated.resources.Res
 import com.azkar.generated.resources.updateAvailableMessage
 import com.azkar.generated.resources.updateAvailableTitle
+import com.azkar.ui.components.ActionIcons
+import com.azkar.ui.components.TooltipIconButton
 import com.azkar.ui.preview.previewAzkarAppState
 import com.azkar.ui.theme.AzkarColors
 import com.azkar.ui.theme.AzkarMotion
@@ -33,7 +44,6 @@ import com.azkar.ui.theme.AzkarPreview
 import com.azkar.ui.theme.AzkarTheme
 import com.azkar.ui.theme.fadeThroughEnter
 import com.azkar.ui.theme.fadeThroughExit
-import com.azkar.ui.theme.isRtlLayout
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration.Companion.milliseconds
@@ -53,25 +63,19 @@ fun ToastHost(
     state: AzkarAppState,
     modifier: Modifier = Modifier,
 ) {
-    val rtl = isRtlLayout()
-    Box(modifier = modifier.fillMaxSize()) {
-        state.toasts.forEach { toast ->
-            // Keyed so a toast keeps its own transition state while it is on its way out. Without it
-            // the list reuses each card's `remember` positionally, and a toast exiting behind another
-            // would inherit its neighbour's visibility — one toast leaving would drag the rest with it.
-            key(toast.id) {
-                ToastCard(
-                    toast = toast,
-                    state = state,
-                    modifier =
-                        Modifier
-                            .align(if (rtl) Alignment.BottomStart else Alignment.BottomEnd)
-                            .padding(
-                                start = 40.dp,
-                                end = 40.dp,
-                                bottom = 40.dp,
-                            ),
-                )
+    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.BottomEnd) {
+        if (state.toasts.isEmpty()) return@Box
+        Column(
+            modifier =
+                Modifier
+                    .padding(20.dp)
+                    .widthIn(max = 360.dp)
+                    .verticalScroll(rememberScrollState(), reverseScrolling = true),
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            state.toasts.forEach { toast ->
+                key(toast.id) { ToastCard(toast = toast, state = state) }
             }
         }
     }
@@ -118,12 +122,15 @@ private fun ToastCard(
         exit = fadeThroughExit(),
         modifier = modifier,
     ) {
-        Column(
+        val shape = RoundedCornerShape(16.dp)
+        Row(
             modifier =
                 Modifier
-                    .width(320.dp)
-                    .background(gradient, RoundedCornerShape(10.dp))
-                    .border(1.dp, borderColor, RoundedCornerShape(10.dp))
+                    .width(360.dp)
+                    .clip(shape)
+                    .background(gradient)
+                    .border(1.dp, borderColor, shape)
+                    .semantics { liveRegion = LiveRegionMode.Polite }
                     .then(
                         toast.onClick?.let { action ->
                             Modifier.clickable {
@@ -131,20 +138,41 @@ private fun ToastCard(
                                 state.dismissToast(toast.id)
                             }
                         } ?: Modifier,
-                    ).padding(12.dp),
+                    ).padding(start = 16.dp, end = 10.dp, top = 12.dp, bottom = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = toast.title,
-                color = colors.textPrimary,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-            )
-            Text(
-                text = toast.message.ifBlank { stringResource(Res.string.toastMessageFallback) },
-                color = colors.textSecondary,
-                fontSize = 12.sp,
+            ToastCopy(toast, modifier = Modifier.weight(1f))
+            TooltipIconButton(
+                icon = ActionIcons.dismiss,
+                tooltip = stringResource(Res.string.notificationDismiss),
+                onClick = { state.dismissToast(toast.id) },
+                buttonSize = 32.dp,
+                iconSize = 16.dp,
             )
         }
+    }
+}
+
+@Composable
+private fun ToastCopy(
+    toast: ToastMessage,
+    modifier: Modifier = Modifier,
+) {
+    val colors = AzkarTheme.colors
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            text = toast.title,
+            color = colors.textPrimary,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Text(
+            text = toast.message.ifBlank { stringResource(Res.string.toastMessageFallback) },
+            color = colors.textSecondary,
+            fontSize = 13.sp,
+            lineHeight = 20.sp,
+        )
     }
 }
 

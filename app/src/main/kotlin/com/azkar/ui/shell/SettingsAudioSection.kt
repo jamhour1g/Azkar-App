@@ -12,6 +12,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
@@ -27,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -45,6 +47,7 @@ import com.azkar.generated.resources.settingsAudioTitle
 import com.azkar.generated.resources.settingsAudioVolume
 import com.azkar.ui.components.TooltipIconButton
 import com.azkar.ui.components.rememberControlledField
+import com.azkar.ui.i18n.rememberPercentFormat
 import com.azkar.ui.notifications.AudioPreferences
 import com.azkar.ui.notifications.DesktopAudioPlayer
 import com.azkar.ui.notifications.NotificationSettingsState
@@ -52,6 +55,7 @@ import com.azkar.ui.preview.rememberPreviewNotificationSettingsState
 import com.azkar.ui.theme.AzkarSpacing
 import com.azkar.ui.theme.AzkarTheme
 import com.azkar.ui.theme.AzkarVariantsPreview
+import com.azkar.ui.theme.passageFont
 import com.azkar.util.runCatchingCancellable
 import io.github.vinceglb.filekit.FileKit
 import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
@@ -64,19 +68,13 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
-import kotlin.math.roundToInt
 
 @AzkarVariantsPreview
 @Composable
 internal fun SettingsAudioSectionPreview() {
     SettingsAudioSection(
         audio =
-            AudioPreferences(
-                notificationsEnabled = true,
-                notificationFile = "/home/reader/Music/reminder.mp3",
-                prayerEnabled = true,
-                prayerFile = "/home/reader/Music/adhan.mp3",
-            ),
+            previewAudioPreferences(),
         settings = rememberPreviewNotificationSettingsState(),
         player = remember { DesktopAudioPlayer() },
         modifier = Modifier.width(1040.dp).padding(AzkarSpacing.screenPaddingHorizontal),
@@ -233,7 +231,12 @@ private fun AudioChoiceHeader(choice: AudioChoiceModel) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text(choice.title, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+        Text(
+            text = choice.title,
+            modifier = Modifier.weight(1f).padding(end = 8.dp),
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 15.sp,
+        )
         Switch(checked = choice.enabled, onCheckedChange = choice.onEnabled)
     }
 }
@@ -250,6 +253,11 @@ private fun AudioFileSelector(choice: AudioChoiceModel) {
             state = rememberControlledField(choice.path, choice.onPath),
             label = { Text(choice.pathLabel) },
             lineLimits = TextFieldLineLimits.SingleLine,
+            textStyle =
+                LocalTextStyle.current.copy(
+                    textDirection = TextDirection.Ltr,
+                    fontFamily = passageFont(choice.path),
+                ),
             modifier = Modifier.weight(1f),
         )
         TooltipIconButton(
@@ -281,7 +289,7 @@ private fun AudioVolumeControl(choice: AudioChoiceModel) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(stringResource(Res.string.settingsAudioVolume), color = AzkarTheme.colors.textSecondary)
-            Text("${(choice.volume * 100).roundToInt()}%", color = AzkarTheme.colors.textSecondary)
+            Text(rememberPercentFormat().format(choice.volume), color = AzkarTheme.colors.textSecondary)
         }
         val sliderState = rememberSliderState(value = choice.volume)
         sliderState.value = choice.volume
@@ -337,3 +345,11 @@ private fun AudioPreviewButtons(
         }
     }
 }
+
+internal fun previewAudioPreferences() =
+    AudioPreferences(
+        notificationsEnabled = true,
+        notificationFile = "/home/reader/Music/reminder.mp3",
+        prayerEnabled = true,
+        prayerFile = "/home/reader/Music/adhan.mp3",
+    )

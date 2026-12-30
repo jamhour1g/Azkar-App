@@ -2,48 +2,57 @@ package com.azkar.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimeInput
 import androidx.compose.material3.TimePicker
-import androidx.compose.material3.TimePickerDefaults
 import androidx.compose.material3.TimePickerDisplayMode
+import androidx.compose.material3.TimePickerLayoutType
+import androidx.compose.material3.TimePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import com.azkar.generated.resources.Res
+import com.azkar.generated.resources.reminderManagerTimeExample
 import com.azkar.generated.resources.reminderManagerTimePickerCancel
 import com.azkar.generated.resources.reminderManagerTimePickerClock
 import com.azkar.generated.resources.reminderManagerTimePickerConfirm
+import com.azkar.generated.resources.reminderManagerTimePickerDial
 import com.azkar.generated.resources.reminderManagerTimePickerTitle
 import com.azkar.generated.resources.reminderManagerTimePickerToggleDisplay
+import com.azkar.ui.notifications.activeDayLabel
 import com.azkar.ui.theme.AzkarComponentVariantsPreview
 import com.azkar.ui.theme.AzkarSpacing
 import com.azkar.ui.theme.AzkarTheme
 import com.azkar.ui.theme.AzkarVariantsPreview
 import org.jetbrains.compose.resources.stringResource
 import java.time.DayOfWeek
-import java.time.format.TextStyle
 
 /**
  * The days a schedule runs on, as seven toggles.
@@ -67,55 +76,49 @@ fun AzkarDayPicker(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    FlowRow(
+    Layout(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(AzkarSpacing.xs),
-        verticalArrangement = Arrangement.spacedBy(AzkarSpacing.xs),
-    ) {
-        DayOfWeek.entries.forEach { day ->
-            val active = day in activeDays
-            AzkarFilterChip(
-                text = dayLabel(day),
-                selected = active,
-                onClick = { onDayChange(day, !active) },
-                enabled = enabled,
-            )
+        content = {
+            DayOfWeek.entries.forEach { day ->
+                val active = day in activeDays
+                AzkarFilterChip(
+                    text = dayLabel(day),
+                    selected = active,
+                    onClick = { onDayChange(day, !active) },
+                    enabled = enabled,
+                )
+            }
+        },
+    ) { measurables, constraints ->
+        val gap = AzkarSpacing.xs.roundToPx()
+        val days = measurables.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }
+        val rowWidth = days.sumOf { it.width } + gap * (days.size - 1)
+        val cellWidth = days.maxOf { it.width }
+        val cellHeight = days.maxOf { it.height }
+        // If one row does not fit, use two balanced rows instead of leaving Sunday on its own.
+        val columns =
+            when {
+                rowWidth <= constraints.maxWidth -> days.size
+                else -> ((constraints.maxWidth + gap) / (cellWidth + gap)).coerceIn(1, 4)
+            }
+        val rows = (days.size + columns - 1) / columns
+        val height = rows * cellHeight + gap * (rows - 1)
+        layout(constraints.constrainWidth(rowWidth), constraints.constrainHeight(height)) {
+            var start = 0
+            repeat(rows) { row ->
+                val count = days.size / rows + if (row < days.size % rows) 1 else 0
+                var x = 0
+                repeat(count) {
+                    val day = days[start++]
+                    day.placeRelative(x, row * (cellHeight + gap))
+                    x += (if (rows == 1) day.width else cellWidth) + gap
+                }
+            }
         }
     }
 }
 
-/**
- * A time, typed or turned on a dial.
- *
- * Both halves are the stock Material 3 control rather than something rebuilt here. An earlier version
- * of this was two dropdowns of hours and minutes, on the reasoning that the app had no picker of its
- * own — which is true, and is also an argument for using the one Compose ships instead of writing a
- * fourth way to set a time. The dial is [TimePicker]; the typed half is a text field over the same
- * [androidx.compose.material3.TimePickerState] machinery via [TimeInput], and the two are the same
- * control in the two display
- * modes Material 3 already defines, so the dialog can hand the reader over from one to the other
- * without the field and the dial disagreeing about what the answer is.
- *
- * They are two ways into one value rather than two values. The field always shows [AzkarClock]'s
- * rendering of the stored minute, so turning the dial is visible in the text immediately, and typing
- * is visible in the dial the moment the text parses. A picker with two independent states would need a
- * rule for which one wins, and every such rule is wrong for somebody.
- *
- * Typing is not committed until it parses. [AzkarClock.parse] returns null for half-written input —
- * that is the whole reason it returns null rather than guessing — and while it does, the text stands
- * as typed. The alternative, normalising the field on every keystroke, is what makes a time field
- * impossible to type into: `9:45 PM` becomes `9:00 AM` the moment the `9` is followed by anything, and
- * the reader loses the character they were in the middle of entering.
- *
- * The dialog's own colours come from [TimePickerDefaults.colors], which reads
- * [androidx.compose.material3.MaterialTheme.colorScheme]. That is not a shortcut around this app's
- * colour rules — it is the one seam [com.azkar.ui.theme.AzkarTheme] already projects through, so the
- * dial is themed by the same tokens as everything else without this file knowing any of them.
- *
- * @param minuteOfDay the stored value, a minute since midnight, which is how every schedule in the
- * app keeps time.
- * @param onMinuteChange receives a whole minute-of-day, so the caller's writer needs no arithmetic.
- */
+/** Keep partial input while focused. Only valid times change the underlying schedule. */
 @Composable
 fun AzkarTimePicker(
     minuteOfDay: Int,
@@ -124,22 +127,23 @@ fun AzkarTimePicker(
     enabled: Boolean = true,
 ) {
     val locale = AzkarTheme.locale
-    var text by remember { mutableStateOf("") }
-    var editing by remember { mutableStateOf(false) }
-    var dialOpen by remember { mutableStateOf(false) }
-
+    var draft by remember(locale, enabled) { mutableStateOf<String?>(null) }
+    var dialOpen by remember(enabled) { mutableStateOf(false) }
+    val formatted = AzkarClock.format(minuteOfDay, locale)
+    val invalid = draft?.let { AzkarClock.parse(it) == null } == true
     AzkarOutlinedField(
-        value = if (editing) text else AzkarClock.format(minuteOfDay, locale),
+        value = draft ?: formatted,
         onValueChange = { entered ->
-            if (!enabled) return@AzkarOutlinedField
-            text = entered
-            editing = true
-            AzkarClock.parse(entered)?.let(onMinuteChange)
+            if (enabled) {
+                draft = entered
+                AzkarClock.parse(entered)?.let(onMinuteChange)
+            }
         },
-        placeholder = AzkarClock.format(minuteOfDay, locale),
-        modifier = modifier,
-        leadingIcon = AzkarIcons.Clock,
+        placeholder = formatted,
+        modifier = modifier.onFocusChanged { if (!it.isFocused) draft = null },
         enabled = enabled,
+        isError = invalid,
+        supportingText = if (invalid) stringResource(Res.string.reminderManagerTimeExample, formatted) else null,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
         trailingContent = {
             TooltipIconActionButton(
@@ -157,31 +161,20 @@ fun AzkarTimePicker(
             onConfirm = {
                 onMinuteChange(it)
                 dialOpen = false
-                editing = false
+                draft = null
             },
             onDismiss = { dialOpen = false },
         )
     }
 }
 
-/**
- * The Material 3 dial, in the app's dialog pane.
- *
- * [AzkarDialogSurface] rather than one of Material 3's own dialogs, for the same reason the rest of
- * the app's dialogs use it: the pane's padding and border are already the app's, and a time picker
- * sitting in a differently-padded window reads as a different application. The picker *inside* it is
- * untouched Material 3.
- *
- * Both display modes are offered and the reader chooses, because the dial is unusable for typing
- * `4:45` and the keyboard is unusable for finding four forty-five. Material 3 already models this as
- * one state with two renderings, so switching between them keeps the selection — which is why the
- * toggle is [androidx.compose.material3.TimePickerState.selection] rather than a second field.
- */
+/** The clock and keyboard share one draft. Only the confirmation button commits it. */
 @Composable
 private fun AzkarTimePickerDialog(
     minuteOfDay: Int,
     onConfirm: (Int) -> Unit,
     onDismiss: () -> Unit,
+    initialMode: TimePickerDisplayMode = TimePickerDisplayMode.Picker,
 ) {
     val state =
         rememberTimePickerState(
@@ -189,55 +182,81 @@ private fun AzkarTimePickerDialog(
             (minuteOfDay % MINUTES_IN_HOUR).coerceIn(0, MINUTES_IN_HOUR - 1),
             false,
         )
-    var displayMode by remember { mutableStateOf(TimePickerDisplayMode.Picker) }
+    var displayMode by remember(initialMode) { mutableStateOf(initialMode) }
 
-    Dialog(onDismissRequest = onDismiss) {
-        AzkarDialogSurface(modifier = Modifier.widthIn(min = 360.dp, max = 400.dp)) {
-            Column(
-                modifier = Modifier.padding(AzkarSpacing.lg),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(AzkarSpacing.md),
-            ) {
-                Text(
-                    text = stringResource(Res.string.reminderManagerTimePickerTitle),
-                    color = AzkarTheme.colors.textPrimary,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                // Bounded rather than left to itself: the dial is taller than the pane's own minimum,
-                // and without a bound the two display modes would jump the dialog's height as the
-                // reader toggles between them.
-                Box(modifier = Modifier.heightIn(max = DIAL_MAX_HEIGHT)) {
-                    if (displayMode == TimePickerDisplayMode.Input) {
-                        TimeInput(state = state)
-                    } else {
-                        TimePicker(state = state, colors = TimePickerDefaults.colors())
-                    }
-                }
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(AzkarSpacing.sm),
-                    verticalAlignment = Alignment.CenterVertically,
+    AzkarDialog(onDismissRequest = onDismiss) {
+        val typing = displayMode == TimePickerDisplayMode.Input
+        DialogFrame(
+            title = stringResource(Res.string.reminderManagerTimePickerTitle),
+            icon = AzkarIcons.Clock,
+            width = 460.dp,
+            scrollBody = false,
+            actions = {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
-                    AzkarOutlinedButton(
-                        text = stringResource(Res.string.reminderManagerTimePickerToggleDisplay),
-                        onClick = {
-                            displayMode =
-                                if (displayMode == TimePickerDisplayMode.Picker) {
-                                    TimePickerDisplayMode.Input
-                                } else {
-                                    TimePickerDisplayMode.Picker
-                                }
-                        },
+                    ClockModeToggle(typing) {
+                        displayMode = if (typing) TimePickerDisplayMode.Picker else TimePickerDisplayMode.Input
+                    }
+                    SecondaryButton(
+                        text = stringResource(Res.string.reminderManagerTimePickerCancel),
+                        onClick = onDismiss,
                     )
                     PrimaryButton(
                         text = stringResource(Res.string.reminderManagerTimePickerConfirm),
                         onClick = { onConfirm(state.hour * MINUTES_IN_HOUR + state.minute) },
                     )
                 }
-                AzkarOutlinedButton(
-                    text = stringResource(Res.string.reminderManagerTimePickerCancel),
-                    onClick = onDismiss,
-                )
+            },
+        ) {
+            ClockFace(state, typing)
+        }
+    }
+}
+
+@Composable
+private fun ClockModeToggle(
+    typing: Boolean,
+    onClick: () -> Unit,
+) {
+    val label =
+        stringResource(
+            if (typing) Res.string.reminderManagerTimePickerDial else Res.string.reminderManagerTimePickerToggleDisplay,
+        )
+    if (LocalDensity.current.fontScale > 1.2f) {
+        TooltipIconActionButton(
+            icon = if (typing) AzkarIcons.Clock else Icons.Filled.Keyboard,
+            tooltip = label,
+            onClick = onClick,
+            tint = AzkarTheme.colors.primaryStrong,
+        )
+    } else {
+        TextButton(onClick = onClick) { Text(label, color = AzkarTheme.colors.primaryStrong) }
+    }
+}
+
+@Composable
+private fun ClockFace(
+    state: TimePickerState,
+    typing: Boolean,
+) {
+    // Material's hour and minute cells have fixed dimensions. Enlarge them together with their
+    // digits, within the width available for the dial and period selector.
+    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        val density = LocalDensity.current
+        val available = if (typing) maxWidth / 300.dp else minOf(maxWidth / 300.dp, maxHeight / 396.dp)
+        val zoom = minOf(density.fontScale.coerceIn(1f, 1.2f), available.coerceAtLeast(0.8f))
+        val clockDensity = Density(density.density * zoom, density.fontScale.coerceAtMost(1f))
+        Box(Modifier.verticalScroll(rememberScrollState())) {
+            CompositionLocalProvider(LocalDensity provides clockDensity) {
+                if (typing) {
+                    TimeInput(state = state)
+                } else {
+                    TimePicker(state = state, layoutType = TimePickerLayoutType.Vertical)
+                }
             }
         }
     }
@@ -245,7 +264,6 @@ private fun AzkarTimePickerDialog(
 
 private const val MINUTES_IN_HOUR = 60
 private const val HOURS_IN_DAY = 24
-private val DIAL_MAX_HEIGHT = 380.dp
 
 @AzkarComponentVariantsPreview
 @Composable
@@ -281,6 +299,17 @@ internal fun AzkarTimePickerDialogPreview() {
 
 @AzkarVariantsPreview
 @Composable
+internal fun AzkarTimeInputDialogPreview() {
+    AzkarTimePickerDialog(
+        minuteOfDay = 23 * 60 + 45,
+        onConfirm = {},
+        onDismiss = {},
+        initialMode = TimePickerDisplayMode.Input,
+    )
+}
+
+@AzkarVariantsPreview
+@Composable
 internal fun AzkarDayPickerPreview() {
     Column(
         modifier = Modifier.width(420.dp),
@@ -289,22 +318,22 @@ internal fun AzkarDayPickerPreview() {
         AzkarDayPicker(
             activeDays = emptySet(),
             onDayChange = { _, _ -> },
-            dayLabel = { day -> day.getDisplayName(TextStyle.SHORT, AzkarTheme.locale) },
+            dayLabel = ::activeDayLabel,
         )
         AzkarDayPicker(
             activeDays = setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY),
             onDayChange = { _, _ -> },
-            dayLabel = { day -> day.getDisplayName(TextStyle.SHORT, AzkarTheme.locale) },
+            dayLabel = ::activeDayLabel,
         )
         AzkarDayPicker(
             activeDays = DayOfWeek.entries.toSet(),
             onDayChange = { _, _ -> },
-            dayLabel = { day -> day.getDisplayName(TextStyle.SHORT, AzkarTheme.locale) },
+            dayLabel = ::activeDayLabel,
         )
         AzkarDayPicker(
             activeDays = DayOfWeek.entries.toSet(),
             onDayChange = { _, _ -> },
-            dayLabel = { day -> day.getDisplayName(TextStyle.SHORT, AzkarTheme.locale) },
+            dayLabel = ::activeDayLabel,
             enabled = false,
         )
     }

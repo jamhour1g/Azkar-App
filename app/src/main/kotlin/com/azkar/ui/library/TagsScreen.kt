@@ -2,28 +2,22 @@ package com.azkar.ui.library
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.RestoreFromTrash
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.automirrored.outlined.Label
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,29 +29,21 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.azkar.domain.model.TagSummary
 import com.azkar.domain.model.TagUsage
 import com.azkar.generated.resources.Res
+import com.azkar.generated.resources.clearSearch
 import com.azkar.generated.resources.collectionsToastTitle
-import com.azkar.generated.resources.tagsActionDelete
-import com.azkar.generated.resources.tagsActionMore
 import com.azkar.generated.resources.tagsActionNew
-import com.azkar.generated.resources.tagsActionRename
-import com.azkar.generated.resources.tagsActionRestore
 import com.azkar.generated.resources.tagsActionSave
-import com.azkar.generated.resources.tagsActionViewUsage
 import com.azkar.generated.resources.tagsDeletedTitle
 import com.azkar.generated.resources.tagsDialogNewHint
 import com.azkar.generated.resources.tagsDialogNewTitle
-import com.azkar.generated.resources.tagsDialogRenameCurrent
 import com.azkar.generated.resources.tagsDialogRenameNote
 import com.azkar.generated.resources.tagsDialogRenameTitle
 import com.azkar.generated.resources.tagsEmptyDeletedHint
@@ -68,21 +54,14 @@ import com.azkar.generated.resources.tagsFooterShowing
 import com.azkar.generated.resources.tagsPageLabel
 import com.azkar.generated.resources.tagsPageNext
 import com.azkar.generated.resources.tagsPagePrevious
-import com.azkar.generated.resources.tagsRowAdded
 import com.azkar.generated.resources.tagsSearchEmptyHint
 import com.azkar.generated.resources.tagsSearchEmptyTitle
-import com.azkar.generated.resources.tagsUnusedLabel
-import com.azkar.generated.resources.tagsUsageCollections
-import com.azkar.generated.resources.tagsUsageRemembrances
 import com.azkar.i18n.ARABIC
 import com.azkar.i18n.ENGLISH
 import com.azkar.ui.components.AzkarCard
 import com.azkar.ui.components.AzkarIcons
-import com.azkar.ui.components.AzkarMenuItem
-import com.azkar.ui.components.AzkarOverflowMenu
-import com.azkar.ui.components.IconActionButton
 import com.azkar.ui.components.SecondaryButton
-import com.azkar.ui.library.data.CollectionPresenter
+import com.azkar.ui.components.TooltipIconActionButton
 import com.azkar.ui.library.data.TagGateway
 import com.azkar.ui.library.data.TagSaveResult
 import com.azkar.ui.shell.ShowToast
@@ -94,8 +73,6 @@ import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
@@ -240,7 +217,7 @@ private fun TagDialogs(
             title = stringResource(Res.string.tagsDialogNewTitle),
             initialName = "",
             confirmLabel = stringResource(Res.string.tagsActionNew),
-            note = stringResource(Res.string.tagsDialogNewHint),
+            subtitle = stringResource(Res.string.tagsDialogNewHint),
             onSubmit = { name, translations -> state.create(name, translations, activeLocale) },
             onDismiss = targets::closeName,
         )
@@ -249,13 +226,9 @@ private fun TagDialogs(
     targets.renaming?.let { tag ->
         TagNameDialog(
             title = stringResource(Res.string.tagsDialogRenameTitle),
-            // The stored name, not the one on screen. The field below is filled with it, so the
-            // "Currently: X" line and the field it sits over have to be reading the same word or one
-            // of them is describing a tag that does not exist.
             initialName = tag.name,
             confirmLabel = stringResource(Res.string.tagsActionSave),
-            subtitle = stringResource(Res.string.tagsDialogRenameCurrent, tag.name),
-            note = stringResource(Res.string.tagsDialogRenameNote),
+            subtitle = stringResource(Res.string.tagsDialogRenameNote),
             initialTranslations = tag.translationEntries(),
             initialNameLocale = tag.nameLocale,
             onSubmit = { name, translations -> state.rename(tag.id, name, translations, tag.nameLocale) },
@@ -346,6 +319,10 @@ private fun TagListCard(
         state.searchMissedEverything -> {
             TagEmptyState(
                 title = stringResource(Res.string.tagsSearchEmptyTitle, state.query.trim()),
+                icon = Icons.Outlined.Search,
+                action = {
+                    SecondaryButton(stringResource(Res.string.clearSearch), onClick = { state.onQueryChanged("") })
+                },
                 hint = stringResource(Res.string.tagsSearchEmptyHint),
                 modifier = modifier,
             )
@@ -354,6 +331,7 @@ private fun TagListCard(
         state.noDeletedTags -> {
             TagEmptyState(
                 title = stringResource(Res.string.tagsEmptyDeletedTitle),
+                icon = Icons.Outlined.Delete,
                 hint = stringResource(Res.string.tagsEmptyDeletedHint),
                 modifier = modifier,
             )
@@ -419,312 +397,6 @@ private fun TagRows(
     }
 }
 
-/**
- * One tag: its mark, its name, what it is on, when it arrived, and the three things done to it.
- *
- * The counts are the reason this row is four columns wide. "How many shelves use this label" is the
- * question a delete raises, and answering it here means the confirmation is agreeing with something
- * already on screen rather than introducing a figure for the first time. The *View usage* button is
- * the third step of the same argument: the row says how many, and this is what says which.
- *
- * The pencil beside the button and the delete behind the kebab are both deliberate. Renaming is the
- * edit somebody makes by noticing the word is wrong, and a word is read in a row, so its control is
- * in the row; deleting is destructive and rate-limited by how far away it is, which the kebab already
- * is on every other row in the app.
- */
-@Composable
-private fun TagRow(
-    tag: TagSummary,
-    onRename: () -> Unit,
-    onDelete: () -> Unit,
-    onUsage: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = AzkarTheme.colors
-    val locale = AzkarTheme.locale
-    Row(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .padding(horizontal = ROW_PADDING, vertical = ROW_PADDING_VERTICAL),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        TagAvatar(tag)
-        Spacer(Modifier.width(ROW_GAP))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = tag.displayName(locale),
-                color = colors.textPrimary,
-                fontSize = ROW_NAME_SP,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            UsageLine(
-                tag = tag,
-                modifier = Modifier.padding(top = ROW_DETAIL_GAP),
-            )
-        }
-        Spacer(Modifier.width(SMALL_GAP))
-        AddedColumn(tag = tag)
-        Spacer(Modifier.width(SMALL_GAP))
-        SecondaryButton(
-            text = stringResource(Res.string.tagsActionViewUsage),
-            onClick = onUsage,
-            leadingIcon = Icons.Outlined.Visibility,
-        )
-        IconActionButton(
-            icon = Icons.Outlined.Edit,
-            contentDescription = stringResource(Res.string.tagsActionRename),
-            onClick = onRename,
-            tint = colors.textSecondary,
-        )
-        // Rename is the pencil beside this and is not repeated here. It used to be, and the row
-        // carried two controls that opened the same dialog — which reads as one of them being
-        // broken rather than as the choice being offered twice. What is left in here is the action
-        // that has no glyph out here: a menu of one is a button that happens to open a list.
-        AzkarOverflowMenu(
-            icon = Icons.Filled.MoreVert,
-            contentDescription = stringResource(Res.string.tagsActionMore),
-            items =
-                listOf(
-                    AzkarMenuItem(
-                        label = stringResource(Res.string.tagsActionDelete),
-                        onClick = onDelete,
-                        icon = Icons.Filled.Delete,
-                    ),
-                ),
-        )
-    }
-}
-
-/**
- * The coloured square, and why it is that colour.
- *
- * The glyph is the one the *library* already gives this category — [CollectionPresenter.iconKeyFor]
- * over the same table the shelf's chips use — so a tag looks the same here as it does on the chip
- * that filters by it, and the two could not be maintained apart without one of them lying.
- *
- * The fill is not in the table, and is hashed from the name instead. Nothing picks a colour for a tag,
- * so a colour taken from the row's position would repaint every tag below it each time one is deleted
- * or reordered; hashing the name means a tag is the same square on every read, in every sort, and in
- * every session — which is the only property a colour can have here without becoming a second meaning.
- *
- * Both of them read `tag.name`, the stored name, rather than the name the row shows beside it. That
- * is the whole reason a tag keeps two: the stored name is the tag's identity — it is what the unique
- * index is built on and what a rename collides against — so a mark drawn from the reader's language
- * would repaint itself the moment somebody switched language, and a tag with two names would become
- * two colours. The row next to it is for reading; this one is for recognition.
- */
-@Composable
-private fun TagAvatar(
-    tag: TagSummary,
-    modifier: Modifier = Modifier,
-) {
-    val colors = AzkarTheme.colors
-    Box(
-        modifier =
-            modifier
-                .size(AVATAR_SIZE)
-                .clip(RoundedCornerShape(AVATAR_SHAPE))
-                .background(tagAvatarBrush(tag.name)),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = iconForCollection(CollectionPresenter.iconKeyFor(tag.name)),
-            contentDescription = null,
-            tint = colors.primaryStrong.copy(alpha = AVATAR_GLYPH_ALPHA),
-            modifier = Modifier.size(AVATAR_GLYPH),
-        )
-    }
-}
-
-/**
- * The wash behind a tag's avatar tile, dealt out of the theme's own surfaces by the tag's slot.
- *
- * Built rather than declared for the same reason [mosaicBrush] is built rather than a table of eight
- * hexes: every fill on this tile is a colour the palette already decided, which is what lets it change
- * with the theme instead of sitting on it as a stain. [mosaicBrush] is the rule being followed — the
- * same material at several tints, keyed on an id so the choice is stable, and never a hue the theme
- * has not already chosen for something else.
- *
- * `internal` rather than private because the tag dialogs and the usage panel put the same tile beside
- * their titles. A mark drawn from a different rule would be the one place on the screen that did not
- * look like the tag it was about.
- */
-@Composable
-internal fun tagAvatarBrush(name: String): Brush {
-    val colors = AzkarTheme.colors
-    return when (tagAvatarSlot(name, AVATAR_SLOTS)) {
-        0 -> Brush.linearGradient(listOf(colors.azkarCardStart, colors.azkarCardEnd))
-        1 -> Brush.linearGradient(listOf(colors.favoriteCardStart, colors.favoriteCardEnd))
-        2 -> Brush.linearGradient(listOf(colors.brandTileStart, colors.brandTileEnd))
-        3 -> Brush.linearGradient(listOf(colors.nextPrayerSurface, colors.azkarCardEnd))
-        4 -> Brush.linearGradient(listOf(colors.toastMediumStart, colors.toastMediumEnd))
-        5 -> Brush.linearGradient(listOf(colors.toastLowStart, colors.toastLowEnd))
-        6 -> Brush.linearGradient(listOf(colors.reminderSection, colors.cardBackground))
-        else -> Brush.linearGradient(listOf(colors.artPillSurface, colors.artBadgeSurface))
-    }
-}
-
-/** How many washes [tagAvatarBrush] deals between tags. */
-private const val AVATAR_SLOTS = 8
-
-/**
- * What a tag is attached to, in the user's language, and in words when there is nothing.
- *
- * The whole phrase is painted in the accent rather than only the figures, and that is forced by the
- * translation: "2 collections · 40 remembrances" is two words the reader scans for, but splitting the
- * count from its noun to colour just the number would pin one word order into the layout and read
- * wrong the moment the user's language puts anything else in between.
- *
- * Joined with a middot rather than the word "and" because the user's language may lay the line out
- * right to left, and a separator that is a symbol is one nothing has to reorder.
- */
-@Composable
-private fun UsageLine(
-    tag: TagSummary,
-    modifier: Modifier = Modifier,
-) {
-    val colors = AzkarTheme.colors
-    if (tag.usageCount == 0) {
-        Text(
-            text = stringResource(Res.string.tagsUnusedLabel),
-            color = colors.textSecondary,
-            fontSize = ROW_DETAIL_SP,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = modifier,
-        )
-        return
-    }
-    Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text =
-                pluralStringResource(
-                    Res.plurals.tagsUsageCollections,
-                    tag.collectionCount,
-                    tag.collectionCount,
-                ),
-            color = colors.primary,
-            fontSize = ROW_DETAIL_SP,
-            maxLines = 1,
-        )
-        Text(text = MIDDOT, color = colors.textSecondary, fontSize = ROW_DETAIL_SP)
-        Text(
-            text =
-                pluralStringResource(
-                    Res.plurals.tagsUsageRemembrances,
-                    tag.remembranceCount,
-                    tag.remembranceCount,
-                ),
-            color = colors.primary,
-            fontSize = ROW_DETAIL_SP,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-/**
- * When the tag arrived, or nothing at all when it has no date.
- *
- * A tag written before the column existed has no creation time, and printing "Added —" for it would
- * be a fact the database does not hold. The column is omitted instead, so the row is one line short
- * rather than one line wrong.
- *
- * The date is formatted against the shell's locale rather than the machine's, so a UI in Arabic reads
- * its dates in Arabic, and against the current zone rather than UTC — the tag was added *here*.
- */
-@Composable
-private fun AddedColumn(
-    tag: TagSummary,
-    modifier: Modifier = Modifier,
-) {
-    val added = tag.createdAt ?: return
-    val colors = AzkarTheme.colors
-    Row(
-        modifier = modifier.widthIn(max = ADDED_WIDTH),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            imageVector = AzkarIcons.Calendar,
-            contentDescription = null,
-            tint = colors.textSecondary,
-            modifier = Modifier.size(ADDED_GLYPH),
-        )
-        Spacer(Modifier.width(SMALL_GAP))
-        Text(
-            text =
-                stringResource(
-                    Res.string.tagsRowAdded,
-                    addedFormat().format(added.atZone(ZoneId.systemDefault())),
-                ),
-            color = colors.textSecondary,
-            fontSize = ROW_DETAIL_SP,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-/**
- * The soft-deleted rows.
- *
- * Drawn by the same loop as the live ones so they share the card's rules, and held apart by the
- * label rather than by a second card: these are the same rows in a different state, and a user
- * looking at both at once is looking at one list. They carry no counts and no *View usage* button
- * because a deleted tag is on nothing by definition — [TagSummary.isDeleted] is what the shelves read
- * to decide that, and a figure here would contradict them.
- *
- * The avatar is still here, though. A name with no mark reads as an orphan, and the mark is the one
- * thing that says which label this is — on a shelf's chip, in the editor's picker, and here. Losing it
- * in the deleted section would mean the row you are deciding whether to put back is the only row on the
- * page you cannot recognise at a glance.
- */
-@Composable
-private fun DeletedTagRow(
-    tag: TagSummary,
-    onRestore: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = AzkarTheme.colors
-    val locale = AzkarTheme.locale
-    Row(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .padding(horizontal = ROW_PADDING, vertical = ROW_PADDING_VERTICAL),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        TagAvatar(tag)
-        Spacer(Modifier.width(SMALL_GAP))
-        Text(
-            text = tag.displayName(locale),
-            color = colors.textSecondary,
-            fontSize = ROW_NAME_SP,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        AzkarOverflowMenu(
-            icon = Icons.Filled.MoreVert,
-            contentDescription = stringResource(Res.string.tagsActionRestore),
-            items =
-                listOf(
-                    AzkarMenuItem(
-                        label = stringResource(Res.string.tagsActionRestore),
-                        onClick = onRestore,
-                        icon = Icons.Filled.RestoreFromTrash,
-                    ),
-                ),
-        )
-    }
-}
-
 /** The label that introduces the deleted rows inside the card. */
 @Composable
 private fun TagSectionLabel(
@@ -740,66 +412,50 @@ private fun TagSectionLabel(
     )
 }
 
-/**
- * The numbers that say how much of the list there is, and which page of it is on show.
- *
- * This row used to carry the case-insensitivity note too, and that was the wrong place for it. A rule
- * about every name on the page is not a fact about the page, so it read as furniture and got skimmed
- * — and the one user who needs it is the one about to type a name they are not sure of. It now sits
- * under the field in [TagNameDialog], where it can be read at the moment it applies. See
- * [tagsDialogRenameNote].
- *
- * The pagination says which page rather than a range, because a range would have to be translated
- * into prose ("tags 13–24 of 31") and every one of those words is another thing to get wrong. The
- * arrows dim at the ends rather than disappearing, so the row does not change width as the user pages
- * through it.
- */
 @Composable
 private fun TagsFooter(
     state: TagsState,
     modifier: Modifier = Modifier,
 ) {
-    Row(
+    if (state.rows.isEmpty()) return
+    FlowRow(
         modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
+        itemVerticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text(
             text = pluralStringResource(Res.plurals.tagsFooterShowing, state.rows.size, state.rows.size),
             color = AzkarTheme.colors.textSecondary,
             fontSize = FOOTER_SP,
         )
-        Spacer(Modifier.width(SMALL_GAP))
-        PageArrow(
-            icon = AzkarIcons.ChevronStart,
-            description = stringResource(Res.string.tagsPagePrevious),
-            enabled = state.currentPage > 0,
-            onClick = state::previousPage,
-        )
-        Text(
-            text = stringResource(Res.string.tagsPageLabel, state.currentPage + 1, state.pageCount),
-            color = AzkarTheme.colors.textSecondary,
-            fontSize = FOOTER_SP,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.widthIn(min = PAGE_LABEL_WIDTH),
-            textAlign = TextAlign.Center,
-        )
-        PageArrow(
-            icon = AzkarIcons.ChevronRight,
-            description = stringResource(Res.string.tagsPageNext),
-            enabled = state.currentPage < state.pageCount - 1,
-            onClick = state::nextPage,
-        )
+        if (state.pageCount > 1) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                PageArrow(
+                    icon = AzkarIcons.ChevronStart,
+                    description = stringResource(Res.string.tagsPagePrevious),
+                    enabled = state.currentPage > 0,
+                    onClick = state::previousPage,
+                )
+                Text(
+                    text = stringResource(Res.string.tagsPageLabel, state.currentPage + 1, state.pageCount),
+                    color = AzkarTheme.colors.textSecondary,
+                    fontSize = FOOTER_SP,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.widthIn(min = PAGE_LABEL_WIDTH),
+                    textAlign = TextAlign.Center,
+                )
+                PageArrow(
+                    icon = AzkarIcons.ChevronRight,
+                    description = stringResource(Res.string.tagsPageNext),
+                    enabled = state.currentPage < state.pageCount - 1,
+                    onClick = state::nextPage,
+                )
+            }
+        }
     }
 }
 
-/**
- * One end of the page range.
- *
- * Dimmed rather than removed at the ends, and [IconActionButton] has no `enabled` of its own, so the
- * state is carried by the tint. The press is left wired at the ends because
- * [TagsState.nextPage] and [TagsState.previousPage] already clamp to the list they have — a second
- * guard here would be a second answer to a question one place is responsible for.
- */
 @Composable
 private fun PageArrow(
     icon: ImageVector,
@@ -808,42 +464,33 @@ private fun PageArrow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    IconActionButton(
+    TooltipIconActionButton(
         icon = icon,
-        contentDescription = description,
+        tooltip = description,
+        enabled = enabled,
         onClick = onClick,
         iconSize = FOOTER_GLYPH,
-        tint =
-            if (enabled) {
-                AzkarTheme.colors.textSecondary
-            } else {
-                AzkarTheme.colors.textSecondary.copy(alpha = FOOTER_DISABLED_ALPHA)
-            },
+        tint = AzkarTheme.colors.textSecondary,
         modifier = modifier,
     )
 }
 
-/** A title, a sentence, and no action — there is nothing here to act on. */
+/** Search misses offer a shortcut back to the unfiltered list. */
 @Composable
 private fun TagEmptyState(
     title: String,
     hint: String,
     modifier: Modifier = Modifier,
+    icon: ImageVector = Icons.AutoMirrored.Outlined.Label,
+    action: (@Composable () -> Unit)? = null,
 ) {
-    val colors = AzkarTheme.colors
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(
-            text = title,
-            color = colors.textPrimary,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.SemiBold,
-        )
-        Text(
-            text = hint,
-            color = colors.textSecondary,
-            fontSize = 12.sp,
-        )
-    }
+    CollectionsEmptyState(
+        icon = icon,
+        action = action,
+        title = title,
+        hint = hint,
+        modifier = modifier.heightIn(min = STATE_BOX_HEIGHT),
+    )
 }
 
 // ---- previews ------------------------------------------------------------------------------------
@@ -879,13 +526,15 @@ private fun TagsFullScreenPreview(
     query: String = "",
 ) {
     val coroutineScope = rememberCoroutineScope()
+    val locale = AzkarTheme.locale
     val tags = if (empty) emptyList() else PREVIEW_TAGS
     val deleted = if (empty) emptyList() else PREVIEW_DELETED_TAGS
     val state =
-        remember(coroutineScope, scope, empty, query) {
+        remember(coroutineScope, scope, empty, query, locale) {
             TagsState(
                 scope = coroutineScope,
                 gateway = PreviewTagGateway(tags, deleted),
+                labelOf = { it.displayName(locale) },
                 onTagsChanged = {},
             ).apply {
                 selectScope(scope)
@@ -936,6 +585,19 @@ private val DELETED_AT = Instant.parse("2024-01-01T00:00:00Z")
 private val ADDED_AT = Instant.parse("2026-10-01T09:00:00Z")
 private val previewTagTranslations =
     mapOf(
+        "daily" to mapOf(ARABIC to "يومي"),
+        "family" to mapOf(ARABIC to "الأسرة"),
+        "gratitude" to mapOf(ARABIC to "الشكر"),
+        "health" to mapOf(ARABIC to "الصحة"),
+        "patience" to mapOf(ARABIC to "الصبر"),
+        "protection" to mapOf(ARABIC to "التحصين"),
+        "quran" to mapOf(ARABIC to "القرآن"),
+        "sleep" to mapOf(ARABIC to "النوم"),
+        "worship" to mapOf(ARABIC to "العبادة"),
+        "zakat" to mapOf(ARABIC to "الزكاة"),
+        "old travel" to mapOf(ARABIC to "السفر سابقًا"),
+        "ramadan" to mapOf(ARABIC to "رمضان"),
+        "study" to mapOf(ARABIC to "الدراسة"),
         "morning" to mapOf(ENGLISH to "Morning Azkar", ARABIC to "أذكار الصباح"),
         "evening" to mapOf(ENGLISH to "Evening Azkar", ARABIC to "أذكار المساء"),
         "prayer" to mapOf(ENGLISH to "Prayer", ARABIC to "الصلاة"),
@@ -1071,22 +733,6 @@ internal fun previewTagSummary(
     )
 
 /**
- * The date pattern, rebuilt only when the shell's language changes.
- *
- * A top-level `val` cannot hold a formatter built from `AzkarTheme.locale`, because that is a
- * composable read: the locale is not known until the theme is composed, so a formatter built at
- * class-load time would be bound to the machine's language and would keep it through a language
- * change in the app. Remembering it against the locale is what keeps the two agreeing.
- */
-@Composable
-private fun addedFormat(): DateTimeFormatter {
-    val locale = AzkarTheme.locale
-    return remember(locale) { DateTimeFormatter.ofPattern(ADDED_PATTERN, locale) }
-}
-
-private const val ADDED_PATTERN = "dd MMM yyyy"
-
-/**
  * The page inset, and why it is not the theme's own [AzkarSpacing.screenPaddingHorizontal].
  *
  * The theme's inset is written for text set against the window edge. The hero band here is a filled
@@ -1104,34 +750,10 @@ private val STATE_BOX_HEIGHT = 300.dp
 // The toolbar. Fixed so a long translated sort name cannot eat the search field beside it.
 // The rows.
 private val ROW_PADDING = 16.dp
-private val ROW_PADDING_VERTICAL = 12.dp
-private val ROW_GAP = 12.dp
-private val ROW_DETAIL_GAP = 3.dp
-private val ROW_NAME_SP = 14.sp
-private val ROW_DETAIL_SP = 11.sp
 private val ROW_SECTION_SP = 11.sp
 private val ROW_SECTION_PADDING = 10.dp
-private val AVATAR_SIZE = 38.dp
-private val AVATAR_SHAPE = 12.dp
-private val AVATAR_GLYPH = 19.dp
-
-/**
- * How opaque the avatar's glyph is drawn, matched to the wash behind it rather than to the page.
- *
- * The same value the collection mosaic gives its icon: the tile is already the loudest thing on the
- * row, and a glyph at full strength on top of it would read as a second label competing with the
- * tag's name. Faded to roughly a third, it stays recognisable as the category and leaves the name
- * the only text on the row worth reading.
- */
-private const val AVATAR_GLYPH_ALPHA = 0.35f
-private val ADDED_WIDTH = 150.dp
-private val ADDED_GLYPH = 13.dp
 
 // The footer.
 private val FOOTER_GLYPH = 15.dp
-private val FOOTER_SP = 11.sp
-private const val FOOTER_DISABLED_ALPHA = 0.35f
+private val FOOTER_SP = 13.sp
 private val PAGE_LABEL_WIDTH = 48.dp
-
-/** The separator between the two halves of a usage line: a symbol, so nothing has to reorder it. */
-private const val MIDDOT = " · "

@@ -2,9 +2,9 @@
 <resources>
     <!-- Header Bar -->
     <string name="title">اذكار - رفيقك الروحي</string>
-    <string name="azkar">اذكار</string>
+    <string name="azkar">أذكار</string>
     <string name="yourCompanion">رفيقك الروحي</string>
-    <string name="azkarLibrary">مكتبة الاذكار</string>
+    <string name="azkarLibrary">مكتبة الأذكار</string>
     <string name="home">الرئيسية</string>
     <!-- Tray menu -->
     <string name="trayMenuOpen">فتح الأذكار</string>
@@ -20,7 +20,7 @@
     <string name="reminderPauseEightHours">٨ ساعات</string>
     <string name="reminderPausedUntil">التذكيرات متوقفة مؤقتًا حتى %1$s</string>
     <string name="trayMenuQuit">خروج</string>
-    <string name="trayNextPrayerCountdown">%1$s في %2$s</string>
+    <string name="trayNextPrayerCountdown">%1$s بعد %2$s</string>
     <string name="previewPrayerLocation">رام الله، فلسطين</string>
     <string name="previewMorningCollection">أذكار الصباح</string>
     <string name="previewEveningCollection">أذكار المساء</string>
@@ -64,9 +64,8 @@
     <string name="todayPrayerTimes">مواقيت الصلاة اليوم</string>
     <string name="desktopPrayerTomorrowTime">%1$s غدًا</string>
     <string name="desktopPrayerCloseSchedule">إغلاق</string>
-    <string name="nextPrayerIn">متبقي على الصلاة:</string>
+    <string name="nextPrayerIn">الوقت المتبقي للصلاة</string>
     <string name="nextPrayerLabel">الصلاة القادمة</string>
-    <string name="prayerTimesLocation">مواقيت الصلاة في %1$s</string>
     <string name="prayerTimeRemaining">02:15:30</string>
     <string name="prayerNotification">تنبيهات الصلوات</string>
     <string name="prayerNotificationTurnOn">تشغيل تنبيهات صلاة %1$s</string>
@@ -112,9 +111,11 @@
     <string name="libraryActionMore">إجراءات إضافية</string>
     <string name="libraryReadDialogTitle">تفاصيل الذكر</string>
     <string name="libraryLoading">جاري تحميل المكتبة...</string>
+    <string name="libraryRetry">إعادة المحاولة</string>
+    <string name="libraryRetryHint">أعِد تحميل المكتبة لعرض مجموعاتك وأذكارك.</string>
     <string name="libraryLoadFailed">فشل تحميل بيانات المكتبة.</string>
     <!-- Authoring: naming a collection or a tag in a language other than the app's -->
-    <string name="contentLanguageNote">يُحفظ كما تكتبه. وعند تغيير لغة التطبيق سيظهر كما هو حتى تضيف ترجمة.</string>
+    <string name="contentLanguageNote">يظهر النص الأصلي في اللغتين إذا لم تُضف ترجمة.</string>
     <string name="contentTranslationAdd">إضافة ترجمة</string>
     <string name="contentTranslationFor">الاسم بـ %1$s</string>
     <string name="contentPrimaryLanguage">الاسم الأساسي بـ %1$s</string>
@@ -122,9 +123,8 @@
     <string name="contentTranslationLanguageTaken">توجد بالفعل نسخة بـ %s.</string>
     <!-- Library: the collections hub -->
     <string name="collectionsTitle">المجموعات</string>
-    <string name="collectionsSubtitle">لكل ذكر مكانه. افتح مجموعة لتقرأ ما فيها.</string>
     <string name="collectionsActionNew">مجموعة جديدة</string>
-    <string name="collectionsSearchCollections">ابحث في المجموعات...</string>
+    <string name="collectionsSearchCollections">ابحث في المجموعات والأذكار…</string>
     <string name="collectionsSearchRemembrances">ابحث في كل الأذكار...</string>
     <string name="collectionsScopeLabel">اعرض</string>
     <string name="collectionsSortLabel">الترتيب</string>
@@ -161,24 +161,24 @@
     <string name="collectionsEmptyHint">أنشئ مجموعة تجمع الأذكار التي تعود إليها.</string>
     <string name="collectionsNoMatchesTitle">لا شيء على الرف يطابق</string>
     <string name="collectionsNoMatchesHint">جرّب كلمة أخرى، أو أزل التصفية من الأعلى.</string>
-    <string name="collectionsSearchEmptyTitle">لا ذكر مطابق</string>
-    <string name="collectionsSearchEmptyHint">يشمل البحث النص والمصدر وتصنيفات كل المجموعات.</string>
-    <string name="collectionsKindOfficial">جاهزة مع التطبيق</string>
-    <string name="collectionsKindCustom">مجموعتك</string>
+    <string name="collectionsSearchEmptyTitle">لا توجد مجموعات أو أذكار مطابقة</string>
+    <string name="collectionsSearchEmptyHint">جرّب كلمة أخرى أو امسح البحث.</string>
+    <string name="collectionsKindOfficial">مدمجة</string>
+    <string name="collectionsKindCustom">شخصية</string>
     <!-- Library: the create / edit / duplicate dialog, which walks its way through its steps -->
     <string name="collectionsDialogCreateTitle">مجموعة جديدة</string>
     <string name="collectionsDialogEditTitle">تحرير المجموعة</string>
     <string name="collectionsDialogDuplicateTitle">نسخ المجموعة</string>
     <!-- One sentence per step. It replaces the task sentence once there is more than one step: three
          fields behind one scroll read as a wall, so the header says which field it is standing on. -->
-    <string name="collectionsDialogStepDetails">ما الذي تُسمّيه، وما الغرض منه</string>
-    <string name="collectionsDialogStepTags">الوسوم هي الطريقة التي يجد بها الرفُ المجموعة ثانيةً</string>
-    <string name="collectionsDialogStepCover">امنحه صورة، أو دع التطبيق يرسم واحدة</string>
+    <string name="collectionsDialogStepDetails">سمِّ المجموعة وأضف وصفًا لها إن شئت.</string>
+    <string name="collectionsDialogStepTags">أضف وسومًا لتجد المجموعة بسهولة.</string>
+    <string name="collectionsDialogStepCover">احتفظ بالغلاف التلقائي أو اختر صورة.</string>
     <!-- A one-step editor has no progress to narrate, so it keeps the sentence about the task. -->
     <string name="collectionsDialogDuplicateSubtitle">أنشئ نسخة يمكن تعديلها على حدة</string>
     <string name="collectionsDialogStepProgress">الخطوة %1$d من %2$d</string>
     <string name="collectionsDialogDeleteTitle">حذف المجموعة؟</string>
-    <string name="collectionsDialogDeleteBody">ستُزال "%1$s" من رفك. الأذكار التي فيها لا تُحذف.</string>
+    <string name="collectionsDialogDeleteBody">ستُحذف مجموعة «%1$s» من مكتبتك وستبقى الأذكار محفوظة.</string>
     <string name="collectionsDialogClose">إغلاق</string>
     <string name="collectionsDialogNameLabel">اسم المجموعة</string>
     <string name="collectionsDialogNamePlaceholder">مثال: أذكار الصباح</string>
@@ -196,17 +196,17 @@
     <string name="collectionsDialogTagsCollapse">طي الوسوم</string>
     <string name="collectionsDialogTagsExpand">توسيع الوسوم</string>
     <string name="collectionsDialogCoverLabel">الغلاف</string>
-    <string name="collectionsDialogCoverNoneTitle">لم يُختر غلاف</string>
-    <string name="collectionsDialogCoverNoneBody">سيُنشأ غلاف بسيط تلقائيًا.</string>
+    <string name="collectionsDialogCoverNoneTitle">غلاف تلقائي</string>
+    <string name="collectionsDialogCoverNoneBody">يتغيّر التصميم حسب الوسوم ومظهر التطبيق.</string>
     <string name="collectionsDialogCoverChosenTitle">تم اختيار الغلاف</string>
-    <string name="collectionsDialogCoverChosenBody">هذه الصورة تنتقل مع المجموعة.</string>
+    <string name="collectionsDialogCoverChosenBody">ستظهر هذه الصورة في مكتبتك.</string>
     <!-- See the English note: a description on a card's cover photograph, and only on a real one. -->
     <string name="collectionsCoverPhoto">صورة الغلاف</string>
     <string name="collectionsDialogCoverBusy">جارٍ النسخ…</string>
     <string name="collectionsActionChooseCover">اختر صورة…</string>
     <!-- See the English note: the title bar of the system file dialog, in the language on screen. -->
     <string name="collectionsDialogChooseCoverTitle">اختر صورة الغلاف</string>
-    <string name="collectionsActionRemoveCover">أزل الصورة</string>
+    <string name="collectionsActionRemoveCover">استخدام الغلاف التلقائي</string>
     <string name="collectionsNoticeCoverSet">تم تحديث الغلاف.</string>
     <string name="collectionsNoticeCoverRemoved">تمت إزالة الغلاف.</string>
     <string name="collectionsDialogNameRequired">أعطِ المجموعة اسمًا.</string>
@@ -264,7 +264,14 @@
     <string name="collectionDetailAdd">إضافة</string>
     <string name="collectionDetailRemove">إزالة</string>
     <string name="collectionDetailRemoveTitle">إزالة من المجموعة؟</string>
-    <string name="collectionDetailRemoveBody">سيغادر %1$d ذكرًا هذه المجموعة. وتبقى في بقية مكتبتك.</string>
+    <plurals name="collectionDetailRemoveBody">
+        <item quantity="zero">لن تتم إزالة أي أذكار.</item>
+        <item quantity="one">سيُزال هذا الذكر من المجموعة وسيبقى في مكتبتك.</item>
+        <item quantity="two">سيُزال هذان الذكران من المجموعة وسيبقيان في مكتبتك.</item>
+        <item quantity="few">ستُزال %1$d أذكار من المجموعة وستبقى في مكتبتك.</item>
+        <item quantity="many">سيُزال %1$d ذكرًا من المجموعة وستبقى الأذكار في مكتبتك.</item>
+        <item quantity="other">سيُزال %1$d ذكر من المجموعة وستبقى الأذكار في مكتبتك.</item>
+    </plurals>
     <string name="collectionDetailActionDeleteRemembrance">حذف الذكر</string>
     <string name="collectionDetailDeleteRemembranceTitle">هل تريد حذف هذا الذكر؟</string>
     <string name="collectionDetailDeleteRemembranceBody">سيُحذف الذكر نهائيًا من جميع المجموعات. لا يمكن التراجع عن ذلك.</string>
@@ -289,14 +296,14 @@
     <string name="toastMessageFallback">تم.</string>
     <!-- Settings -->
     <string name="settingsTitle">الإعدادات</string>
-    <string name="settingsSubtitle">شكل التطبيق ولغته</string>
+    <string name="settingsSubtitle">خصّص مظهر التطبيق والتذكيرات ومواقيت الصلاة.</string>
     <!-- المجموعات الأربع التي تُصنَّف ضمنها أقسام صفحة الإعدادات -->
     <string name="settingsGroupGeneral">عام</string>
     <string name="settingsGroupAppearance">المظهر</string>
     <string name="settingsGroupReminders">التذكيرات</string>
     <string name="settingsGroupPrayer">الصلاة</string>
     <string name="settingsAudioTitle">الأصوات</string>
-    <string name="settingsAudioHint">اختر ملفات صوتية محلية لتذكيرات الأذكار ومواقيت الصلاة. أدخل مسار الملف، واضبط مستوى الصوت، واستمع إليه.</string>
+    <string name="settingsAudioHint">اختر صوتًا للتذكيرات ولكل صلاة، واستمع إليه قبل اعتماده.</string>
     <string name="settingsAudioNotification">صوت تذكير الذكر</string>
     <string name="settingsAudioNotificationFile">مسار الملف الصوتي المحلي</string>
     <string name="settingsAudioPrayer">أصوات الصلاة</string>
@@ -305,27 +312,27 @@
     <string name="settingsAudioChoose">اختيار ملف صوتي</string>
     <string name="settingsAudioStop">إيقاف صوت الصلاة</string>
     <string name="settingsStartupTitle">بدء التشغيل</string>
-    <string name="settingsStartupHint">هل يفتح أذكار نفسه عند تسجيل دخولك.</string>
+    <string name="settingsStartupHint">افتح أذكار عند تسجيل الدخول.</string>
     <string name="settingsStartupDisabledByUser">تم تعطيل بدء التشغيل في إعدادات النظام. فعّله من هناك للسماح لأذكار بالعمل عند تسجيل الدخول.</string>
     <string name="settingsStartupManagedByPolicy">يتحكم مسؤول النظام في إعداد بدء التشغيل.</string>
     <string name="settingsStartupDevelopmentBuild">لا تدعم نسخة التطوير هذه من أذكار التشغيل التلقائي عند تسجيل الدخول. ثبّت أذكار لاستخدام هذا الإعداد.</string>
     <string name="settingsStartupUnsupported">بدء التشغيل غير متاح في هذه البيئة. استخدم التطبيق المثبّت مع جلسة تسجيل دخول مدعومة.</string>
     <string name="settingsStartupOpenSystemSettings">فتح إعدادات النظام</string>
     <string name="settingsThemeHeader">السمة</string>
-    <string name="settingsThemeBody">اتبع إعدادات سطح المكتب، أو اختر الفاتح أو الداكن لكل مرة تفتح فيها التطبيق.</string>
+    <string name="settingsThemeBody">اتبع مظهر النظام أو اختر مظهرًا للتطبيق.</string>
     <string name="settingsThemeSystem">النظام</string>
     <string name="settingsThemeLight">فاتح</string>
     <string name="settingsThemeDark">داكن</string>
     <string name="settingsLanguageHeader">اللغة</string>
-    <string name="settingsLanguageBody">سيؤثر الاختيار على الواجهة ونصوص الأذكار.</string>
+    <string name="settingsLanguageBody">تُستخدم هذه اللغة للواجهة وللترجمات المتاحة.</string>
     <string name="settingsTypographyHeader">النص</string>
-    <string name="settingsTypographyBody">الخط وحجم النص المستخدَمان في كل مكان، بما في ذلك التذكيرات.</string>
+    <string name="settingsTypographyBody">تسري هذه الخيارات على التطبيق وبطاقات التذكير.</string>
     <string name="settingsTypographyFontLabel">الخط</string>
-    <string name="settingsTypographyFontHint">الخط الذي يعرض به التطبيق نصه.</string>
+    <string name="settingsTypographyFontHint">استخدم خطوط التطبيق أو خطًا مثبّتًا على جهازك.</string>
     <string name="settingsTypographyAzkarFont">أذكار (Inter + Amiri)</string>
     <string name="settingsTypographyFontMissing">لم يعد هذا الخط مثبتًا على الجهاز، لذا يستخدم التطبيق خط أذكار.</string>
     <string name="settingsTypographySizeLabel">حجم النص</string>
-    <string name="settingsTypographySizeHint">حجم نص التطبيق كنسبة مئوية من الحجم الافتراضي.</string>
+    <string name="settingsTypographySizeHint">الحجم الافتراضي هو 100٪.</string>
     <string name="settingsTypographyPreview">معاينة</string>
     <string name="settingsTypographySample">ذكر المساء يدعو إلى الشكر، ويقول ذلك مرة واحدة، بوضوح، في جملة طويلة بما يكفي لتُقرأ بالحجم الذي اخترته هنا.</string>
 
@@ -367,7 +374,7 @@
     <string name="collectionDetailActionResetProgress">تصفير التقدّم</string>
     <string name="collectionDetailActionResume">استأنف</string>
     <string name="collectionDetailResetConfirmTitle">تصفير تقدّم الذِّكر؟</string>
-    <string name="collectionDetailResetConfirmBody">سيُنسى كل عدّ سُجّل على هذه المجموعة. أما الأذكار نفسها فتبقى كما هي.</string>
+    <string name="collectionDetailResetConfirmBody">سيُعاد عدّاد التلاوة إلى الصفر لكل ذكر في هذه المجموعة. ستبقى الأذكار محفوظة.</string>
     <string name="collectionsNoticeProgressReset">صُفِّر تقدّم الذِّكر</string>
     <string name="collectionsNoticeOnHome">ظاهرة في الرئيسية</string>
     <string name="collectionsNoticeOffHome">مخفية عن الرئيسية</string>
@@ -384,10 +391,10 @@
     <string name="collectionDetailActionReminderChance">احتمال التخطي</string>
     <string name="collectionDetailActionReminderChanceHint">مدى احتمال تخطّي الطابور لهذه المجموعة في النسبة الموزونة.</string>
     <string name="libraryReminderStripOff">التذكيرات موقوفة</string>
-    <string name="libraryReminderStripEmpty">اختر ما تُذكَّر به</string>
-    <string name="libraryReminderStripCount">%1$d مجموعة · %2$d ذكرًا</string>
+    <string name="libraryReminderStripEmpty">اختر الأذكار التي تريد التذكير بها</string>
+    <string name="libraryReminderStripCount">%1$s · %2$s</string>
     <string name="libraryReminderStripUpNext">التالي: %1$s</string>
-    <string name="libraryReminderQueueTitle">ما هو قادم</string>
+    <string name="libraryReminderQueueTitle">التذكيرات القادمة</string>
     <string name="libraryReminderQueueSchedule">الجدول</string>
     <string name="libraryReminderQueueWindowValue">%1$s – %2$s</string>
     <string name="libraryReminderQueuePosition">%1$d</string>
@@ -402,9 +409,7 @@
     <string name="collectionsActionClose">إغلاق</string>
 
     <!-- The library's own layout: the banner and the chips above the shelf. -->
-    <string name="libraryHeroLabel">مكتبة الأذكار</string>
-    <string name="libraryHeroTitle">أذكارك اليومية</string>
-    <string name="libraryHeroSubtitle">تصفّح أذكارك اليومية ونظّمها حسب تصنيفها.</string>
+    <string name="libraryHeroSubtitle">افتح مجموعة للقراءة، أو ابحث عن ذكر في المكتبة.</string>
     <string name="collectionsProgressFormat">ذُكر %1$d من %2$d</string>
 
     <!-- The categories the seed data is tagged with. Every tag name in the shipped TSV has a label
@@ -415,9 +420,9 @@
          toolbar. Grouped together because they are drawn as one column and are read as one page. -->
     <string name="collectionDetailBackLink">كل المجموعات</string>
     <string name="collectionDetailHeroProgressFormat">أُتمّ %1$d من %2$d</string>
-    <string name="collectionDetailRemainingFormat">يتبقّى ~ %1$s</string>
-    <string name="collectionDetailDurationFormat">~%1$s</string>
-    <string name="collectionDetailPositionFormat">%1$d / %2$d</string>
+    <string name="collectionDetailRemainingFormat">المتبقي %1$s</string>
+    <string name="collectionDetailDurationFormat">نحو %1$s</string>
+    <string name="collectionDetailPositionFormat">%1$d من %2$d</string>
     <string name="collectionDetailContinueReading">متابعة القراءة</string>
     <string name="collectionDetailActionRemindMe">ذكِّرني</string>
     <string name="collectionMembersSortBy">ترتيب حسب</string>
@@ -462,7 +467,14 @@
     <string name="tagsSearchPlaceholder">ابحث في الوسوم</string>
     <string name="tagsShowDeleted">المحذوف</string>
     <string name="tagsStatCollections">%1$d مستخدمة في المجموعات</string>
-    <string name="tagsStatRemembrances">%1$d ذكرًا موسومًا</string>
+    <plurals name="tagsStatRemembrances">
+        <item quantity="zero">لا استخدامات في الأذكار</item>
+        <item quantity="one">استخدام واحد في الأذكار</item>
+        <item quantity="two">استخدامان في الأذكار</item>
+        <item quantity="few">%1$d استخدامات في الأذكار</item>
+        <item quantity="many">%1$d استخدامًا في الأذكار</item>
+        <item quantity="other">%1$d استخدام في الأذكار</item>
+    </plurals>
     <string name="tagsScopeAll">كل الوسوم</string>
     <string name="tagsScopeUsed">مستخدمة</string>
     <string name="tagsScopeUnused">غير مستخدمة</string>
@@ -475,7 +487,7 @@
     <string name="tagsShowDeletedCount">المحذوف (%1$d)</string>
     <string name="tagsRowAdded">أُضيف في %1$s</string>
     <string name="tagsActionViewUsage">عرض الاستخدام</string>
-    <string name="tagsDialogRenameNote">أسماء الوسوم غير حساسة لحالة الأحرف؛ إعادة التسمية تحدّث كل موضع يُستخدم فيه هذا الوسم.</string>
+    <string name="tagsDialogRenameNote">سيتغيّر اسم الوسم في جميع مواضع استخدامه.</string>
     <string name="tagsPageLabel">%1$d / %2$d</string>
     <string name="tagsPagePrevious">الصفحة السابقة</string>
     <string name="tagsPageNext">الصفحة التالية</string>
@@ -496,15 +508,14 @@
     <string name="tagsEmptyDeletedHint">الوسوم التي تحذفها تبقى هنا، حتى تستطيع إعادة أحدها.</string>
     <string name="tagsDialogNewTitle">وسم جديد</string>
     <string name="tagsDialogRenameTitle">إعادة تسمية الوسم</string>
-    <string name="tagsDialogRenameCurrent">الحالي %1$s</string>
-    <string name="tagsDialogNewHint">التسميات تجمع المجموعات والأذكار، وتُصغَّر الأحرف فلا يهم اختلاف الحالة.</string>
+    <string name="tagsDialogNewHint">استخدم الوسم لتنظيم المجموعات والأذكار.</string>
     <string name="tagsDialogNameLabel">الاسم</string>
     <string name="tagsDialogNamePlaceholder">مثال: الصباح</string>
     <string name="tagsDialogNameRequired">الوسم يحتاج اسمًا.</string>
     <string name="tagsDialogNameTaken">يوجد وسم آخر بهذا الاسم.</string>
     <string name="tagsDialogDeleteTitle">حذف هذا الوسم؟</string>
-    <string name="tagsDialogDeleteBody">سيُزال %1$s من %2$s و%3$s.</string>
-    <string name="tagsDialogDeleteNote">لا شيء يضيع؛ يبقى الوسم هنا لتستعيده.</string>
+    <string name="tagsDialogDeleteBody">سيُزال وسم «%1$s» من %2$s و%3$s.</string>
+    <string name="tagsDialogDeleteNote">يمكنك استعادة الوسم من قائمة الوسوم المحذوفة.</string>
     <string name="tagsUsageCount">%1$d</string>
 
     <plurals name="tagsUsageCollections">
@@ -601,7 +612,7 @@
     <string name="reminderManagerQueueCadenceContinuous">مستمر بلا انقطاع</string>
     <string name="reminderManagerQueueCadenceContinuousHint">في هذا الوضع لا يوجد وقت بداية أو نهاية.</string>
     <string name="reminderManagerQueueDaysLabel">الأيام</string>
-    <string name="reminderManagerQueueDaysHint">يبقى يوم واحد على الأقل مفعّلًا، فلا تتوقف القائمة إلى الأبد.</string>
+    <string name="reminderManagerQueueDaysHint">اختر يومًا واحدًا على الأقل للتذكيرات.</string>
     <string name="reminderManagerDayMonday">الاثنين</string>
     <string name="reminderManagerDayTuesday">الثلاثاء</string>
     <string name="reminderManagerDayWednesday">الأربعاء</string>
@@ -618,8 +629,8 @@
     <string name="settingsNotificationStartupFailed">تعذّر تحديث إعداد بدء التشغيل.</string>
     <!-- Settings screen: prayer blocks -->
     <string name="settingsPrayerLocationTitle">الموقع</string>
-    <string name="settingsPrayerLocationHint">المكان الذي تُحسب منه كل أوقات الصلاة.</string>
-    <string name="settingsPrayerPerPrayerHint">يُفعَّل أو يُعطَّل كل وقت من الشاشة الرئيسية.</string>
+    <string name="settingsPrayerLocationHint">تُحسب مواقيت الصلاة بحسب هذا الموقع.</string>
+    <string name="settingsPrayerPerPrayerHint">يمكنك تشغيل تنبيه كل صلاة أو إيقافه من الصفحة الرئيسية.</string>
     <string name="settingsPrayerCalculationTitle">الحساب</string>
     <string name="settingsDesktopPrayer">عرض مواقيت الصلاة باستخدام</string>
     <string name="settingsDesktopPrayerGnomeHint">عند اختيار إضافة جنوم، يستخدم أذكار اللوحة العادية إلى أن تصبح الإضافة متاحة. قد تحتاج إلى تسجيل الخروج والدخول مجددًا بعد تثبيت الإضافة.</string>
@@ -636,7 +647,7 @@
     <string name="settingsPrayerPanelMenuExtended">موسّع</string>
     <string name="settingsDesktopPrayerTaskbar">إظهار في شريط المهام</string>
     <string name="settingsDesktopPrayerWindowsHint">اعرض وقت الصلاة والوقت المتبقي في شريط مهام ويندوز. أوقف هذا الخيار لاستخدام علبة النظام.</string>
-    <string name="settingsPrayerCalculationHint">الطريقة التي يحوّل بها ذلك المكان إلى أوقات صلاة.</string>
+    <string name="settingsPrayerCalculationHint">اختر طريقة حساب مواقيت الصلاة المعتمدة في منطقتك.</string>
     <string name="settingsPrayerCityLabel">المدينة أو المكان</string>
     <string name="settingsPrayerSearchLabel">ابحث عن مدينة</string>
     <string name="settingsPrayerCurrentLocation">الموقع الحالي</string>
@@ -676,8 +687,8 @@
     </plurals>
     <string name="reminderManagerTimePickerTitle">اختر وقتًا</string>
     <string name="reminderManagerTimePickerClock">فتح قرص الساعة</string>
-    <string name="reminderManagerTimePickerToggleDisplay">اكتبه بدلًا من ذلك</string>
-    <string name="reminderManagerTimePickerConfirm">اعتماد هذا الوقت</string>
+    <string name="reminderManagerTimePickerToggleDisplay">إدخال الوقت</string>
+    <string name="reminderManagerTimePickerConfirm">تعيين الوقت</string>
     <string name="reminderManagerTimePickerCancel">إلغاء</string>
     <!-- صفحة الإعدادات: الشريط الجانبي الذي يفهرس الصفحة، وطريقة الخروج منها -->
     <string name="settingsNavGroup">الإعدادات</string>
@@ -687,9 +698,9 @@
     <!-- صفحة الإعدادات: مجموعة التذكيرات. شكل البطاقة مُصنَّف تحت المظهر لأنه إعداد مظهر،
          أما هذان فيقرّران أن يقع التذكير وكيف يُسمح له بالوصول. -->
     <string name="settingsNotificationsScheduleTitle">جدول التذكير</string>
-    <string name="settingsNotificationsScheduleHint">متى تكون القائمة مفعّلة، ومن أي الأذكار تستمد.</string>
+    <string name="settingsNotificationsScheduleHint">حدّد مواعيد التذكيرات والأذكار التي تودّ تلقيها.</string>
     <string name="settingsReminderCardTitle">بطاقة التذكير</string>
-    <string name="settingsReminderCardHint">كم يبقى التذكير ظاهرًا، وأين يظهر، وحجمه.</string>
+    <string name="settingsReminderCardHint">اضبط مدة ظهور البطاقات ومكانها وحجمها.</string>
     <string name="settingsUpdatesTitle">حول</string>
     <string name="settingsUpdatesBody">اعرض إصدار التطبيق واختر قناة التحديث.</string>
     <string name="settingsUpdateVersionTitle">الإصدار</string>
@@ -705,7 +716,7 @@
     <string name="settingsUpdateCheck">التحقق من وجود تحديثات</string>
     <string name="settingsUpdateChecking">جارٍ التحقق من التحديثات…</string>
     <string name="settingsUpdateDownload">تنزيل التحديث</string>
-    <string name="settingsUpdateDownloading">جارٍ تنزيل %1$s (%2$d٪)</string>
+    <string name="settingsUpdateDownloading">جارٍ تنزيل %1$s (%2$s)</string>
     <string name="settingsUpdateInstall">التثبيت وإعادة التشغيل</string>
     <string name="settingsUpdateDowngradeWarning">سيؤدي هذا إلى تثبيت إصدار أقدم. لن يتراجع عن تغييرات قاعدة البيانات التي أجرتها الإصدارات الأحدث.</string>
     <string name="settingsUpdateCopyDowngrade">نسخ أوامر الرجوع إلى إصدار أقدم</string>
@@ -730,4 +741,34 @@
     <string name="trayMenuHidePanel">إخفاء اللوحة</string>
     <string name="trayMenuShowPanel">إظهار اللوحة</string>
     <string name="trayPanelHiddenMessage">لا يزال أذكار يعمل في علبة النظام. انقر بزر الماوس الأيمن على أيقونته واختر إظهار اللوحة لإعادتها.</string>
+    <string name="reminderManagerTimePickerDial">عرض الساعة</string>
+    <string name="settingsSectionPath">%1$s  /  %2$s</string>
+    <string name="settingsDesktopPrayerSubtitle">اختر طريقة عرض مواقيت الصلاة على سطح المكتب.</string>
+    <string name="homeViewCollections">عرض الكل</string>
+    <string name="openFavorite">قراءة المزيد</string>
+    <string name="clearSearch">مسح البحث</string>
+    <string name="readingTimeUnderMinute">أقل من دقيقة</string>
+    <string name="readingTimeMinutes">%1$d د</string>
+    <string name="readingTimeHours">%1$d س</string>
+    <string name="readingTimeHoursMinutes">%1$d س و%2$d د</string>
+    <string name="previewAmman">عمّان، الأردن</string>
+    <string name="sessionPosition">الذكر %1$d من %2$d</string>
+    <string name="collectionSessionActionComplete">تمّت القراءة</string>
+    <string name="reminderManagerTimeExample">أدخل وقتًا مثل %1$s.</string>
+    <string name="collectionsDialogTagsNoMatch">لا توجد وسوم مطابقة.</string>
+    <string name="collectionSelectMatches">تحديد النتائج</string>
+    <string name="trayTimeUnderMinute">أقل من دقيقة</string>
+    <string name="trayTimeMinutes">%1$d د</string>
+    <string name="trayTimeHours">%1$d س</string>
+    <string name="trayTimeHoursMinutes">%1$d س و%2$d د</string>
+    <string name="previewLongCollectionName">مجموعة مختارة من أذكار الصباح والمساء والأدعية اليومية</string>
+    <string name="previewLongCollectionDescription">مجموعة من الأذكار والأدعية القصيرة لقراءتها بعد صلاة الفجر وعند غروب الشمس وقبل النوم. اختر الوقت الذي يناسبك واقرأ على مهل.</string>
+    <string name="previewLongTagName">أذكار الصباح والمساء والأدعية المأثورة</string>
+    <string name="previewQuietCollection">أوقات السكينة</string>
+    <string name="previewMorningPassage">سُبْحَانَ اللَّهِ وَبِحَمْدِهِ</string>
+    <string name="previewSearchForgiveness">الاستغفار</string>
+    <string name="libraryShowMoreResults">عرض المزيد من النتائج</string>
+    <string name="collectionSaveFailed">تعذّر حفظ المجموعة. ما زالت تعديلاتك هنا. حاول مرة أخرى.</string>
+    <string name="libraryClearFilters">إزالة عوامل التصفية</string>
+    <string name="collectionRetrySave">إعادة محاولة الحفظ</string>
 </resources>

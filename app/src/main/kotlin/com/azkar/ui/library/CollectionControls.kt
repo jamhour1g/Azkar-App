@@ -1,25 +1,24 @@
 package com.azkar.ui.library
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.StarOutline
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -35,9 +34,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -51,25 +51,16 @@ import com.azkar.generated.resources.collectionsEmptyTitle
 import com.azkar.generated.resources.collectionsNoMatchesHint
 import com.azkar.generated.resources.collectionsNoMatchesTitle
 import com.azkar.generated.resources.libraryLoading
-import com.azkar.generated.resources.libraryReminderStripCount
 import com.azkar.ui.components.ActionIcons
-import com.azkar.ui.components.AzkarOutlinedField
+import com.azkar.ui.components.AzkarSelectTrigger
 import com.azkar.ui.components.BorderedStateBox
-import com.azkar.ui.components.TooltipIconButton
+import com.azkar.ui.components.SecondaryButton
 import com.azkar.ui.theme.AzkarComponentVariantsPreview
 import com.azkar.ui.theme.AzkarTheme
 import com.azkar.ui.theme.AzkarVariantsPreview
 import org.jetbrains.compose.resources.stringResource
 
-/** How long the open/close chevron takes to flip, long enough to read as a rotation. */
-private const val CHEVRON_ROTATION_MILLIS = 140
-
-/**
- * The app's dropdown: a read-only field with a popup under it.
- *
- * Built from [AzkarOutlinedField] rather than `ExposedDropdownMenu` so it keeps the popup radius,
- * the card background and the hover tint the rest of the library uses, and so the field and the popup
- * cannot drift apart the way a platform dropdown and a custom one do.
+/** A single focusable control with a popup for choosing its value.
  *
  * @param selected the currently chosen option, or `null` when nothing has been chosen.
  * @param label renders an option as the single string both the field and the menu show, so the two
@@ -93,31 +84,14 @@ fun <T> AzkarDropdown(
     var expanded by remember { mutableStateOf(false) }
     val sizing = if (fillAvailableWidth) Modifier.fillMaxWidth() else Modifier.width(fieldWidth)
     Box(modifier = modifier.then(sizing)) {
-        AzkarOutlinedField(
-            value = selected?.let { label(it) }.orEmpty(),
-            onValueChange = {},
-            placeholder = placeholder,
-            singleLine = true,
+        AzkarSelectTrigger(
+            fillWidth = true,
+            label = selected?.let { label(it) } ?: placeholder,
+            onClick = { expanded = true },
+            expanded = expanded,
             minHeight = minHeight,
-            active = expanded,
             enabled = enabled,
             modifier = Modifier.fillMaxWidth(),
-            trailingContent = { DropdownChevron(expanded = expanded) },
-        )
-        // The click target is an overlay rather than the field itself, so it swallows presses before
-        // they reach the field. It has no content to scale, and the chevron flip plus the focus ring
-        // already report the press, so the default ripple is dropped for consistency with the rest
-        // of the controls.
-        Box(
-            modifier =
-                Modifier
-                    .matchParentSize()
-                    .clip(RoundedCornerShape(10.dp))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        enabled = enabled,
-                    ) { expanded = true },
         )
         DropdownMenu(
             expanded = expanded,
@@ -149,26 +123,6 @@ fun <T> AzkarDropdown(
  * page, so the arrow flips and takes the accent colour while the menu is up.
  */
 @Composable
-private fun DropdownChevron(expanded: Boolean) {
-    val colors = AzkarTheme.colors
-    val rotation by
-        animateFloatAsState(
-            targetValue = if (expanded) 180f else 0f,
-            animationSpec = tween(durationMillis = CHEVRON_ROTATION_MILLIS),
-            label = "dropdownChevronRotation",
-        )
-    Icon(
-        imageVector = Icons.Filled.ArrowDropDown,
-        contentDescription = null,
-        tint = if (expanded) colors.primary else colors.textSecondary,
-        modifier =
-            Modifier
-                .size(16.dp)
-                .rotate(rotation),
-    )
-}
-
-@Composable
 private fun DropdownOption(
     label: String,
     selected: Boolean,
@@ -181,12 +135,13 @@ private fun DropdownOption(
                 text = label,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = if (selected) colors.primary else colors.textPrimary,
+                color = if (selected) colors.primaryStrong else colors.textPrimary,
             )
         },
         onClick = onClick,
         modifier =
             Modifier
+                .semantics { this.selected = selected }
                 .clip(RoundedCornerShape(8.dp))
                 .background(if (selected) colors.highlight else Color.Transparent),
     )
@@ -294,36 +249,47 @@ internal fun CollectionsEmptyState(
     title: String,
     hint: String,
     modifier: Modifier = Modifier,
+    icon: ImageVector = ActionIcons.read,
     action: (@Composable () -> Unit)? = null,
 ) {
     val colors = AzkarTheme.colors
     BorderedStateBox(modifier = modifier.fillMaxSize()) {
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .padding(18.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            CollectionStateStar(loading = false)
-            Text(
-                text = title,
-                color = colors.textPrimary,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 10.dp),
-            )
-            Text(
-                text = hint,
-                color = colors.textSecondary,
-                fontSize = 13.sp,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 6.dp),
-            )
-            if (action != null) {
-                Column(modifier = Modifier.padding(top = 14.dp)) { action() }
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val viewport =
+                if (constraints.hasBoundedHeight) {
+                    Modifier.verticalScroll(rememberScrollState()).heightIn(min = maxHeight)
+                } else {
+                    Modifier
+                }
+            Column(
+                modifier = Modifier.fillMaxWidth().then(viewport).padding(18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Box(
+                    Modifier.size(52.dp).background(colors.highlight, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(icon, contentDescription = null, tint = colors.primaryStrong, modifier = Modifier.size(26.dp))
+                }
+                Text(
+                    text = title,
+                    color = colors.textPrimary,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 10.dp),
+                )
+                Text(
+                    text = hint,
+                    color = colors.textSecondary,
+                    fontSize = 13.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+                if (action != null) {
+                    Column(modifier = Modifier.padding(top = 14.dp)) { action() }
+                }
             }
         }
     }
@@ -346,7 +312,7 @@ internal fun CollectionsEmptyStatePreview() {
             hint = stringResource(Res.string.collectionsNoMatchesHint),
             modifier = Modifier.height(220.dp),
             action = {
-                CollectionsInfoLine(text = stringResource(Res.string.libraryReminderStripCount, 12, 96))
+                CollectionsInfoLine(text = reminderSourceSummary(12, 96))
             },
         )
     }
@@ -391,38 +357,17 @@ internal fun CollectionsInfoLine(
 @AzkarComponentVariantsPreview
 @Composable
 internal fun CollectionsInfoLinePreview() {
-    CollectionsInfoLine(text = stringResource(Res.string.libraryReminderStripCount, 12, 96))
+    CollectionsInfoLine(text = reminderSourceSummary(12, 96))
 }
 
-/**
- * The one thing an empty shelf offers, as a glyph rather than a sentence.
- *
- * Every empty state in the library — no collections, no members, the session finished, the
- * collection deleted — ends in the same shape: a title, a hint, and a single way out. All five said
- * that way out in words, and a word next to nothing else on the screen is a paragraph where a mark
- * would do. Each one is also a different verb — go back, add, start again — and each has exactly one
- * glyph that means only that verb, so the label was carrying information the picture could carry.
- *
- * The tooltip is not optional. A glyph is a label to somebody who already knows it and a puzzle to
- * everybody else, and a tooltip is how a control says its name without spending the width on it.
- *
- * Sized up from [com.azkar.ui.components.CircleIconButton]'s 28dp because this sits in an empty box with room around it
- * rather than in a dense toolbar — it is often the only thing on the screen to aim at.
- */
+/** The way forward should be visible without hovering over an unfamiliar icon. */
 @Composable
 internal fun EmptyStateAction(
     icon: ImageVector,
     description: String,
     onClick: () -> Unit,
 ) {
-    TooltipIconButton(
-        icon = icon,
-        tooltip = description,
-        onClick = onClick,
-        modifier = Modifier.size(EMPTY_ACTION_SIZE),
-        buttonSize = EMPTY_ACTION_SIZE,
-        iconSize = EMPTY_ACTION_GLYPH,
-    )
+    SecondaryButton(text = description, leadingIcon = icon, onClick = onClick)
 }
 
 @AzkarComponentVariantsPreview
@@ -434,7 +379,3 @@ internal fun EmptyStateActionPreview() {
         onClick = {},
     )
 }
-
-/** Comfortably past the 48dp a pointer target is asked to be, because this is often the only one. */
-private val EMPTY_ACTION_SIZE = 52.dp
-private val EMPTY_ACTION_GLYPH = 24.dp

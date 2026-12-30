@@ -1,6 +1,7 @@
 package com.azkar.ui.library.data
 
 import com.azkar.domain.model.LocalizedPair
+import com.azkar.domain.model.impl.RemembranceImpl
 import com.azkar.ui.library.customCollection
 import com.azkar.ui.library.officialCollection
 import com.azkar.ui.library.remembrance
@@ -62,6 +63,63 @@ val CollectionPresenterSuite by testSuite("The mark stands for the first label")
 val CollectionPresenterWordingSuite by testSuite("A card is called what its translations call it") {
     val english = Locale.ENGLISH
     val arabic = Locale.forLanguageTag("ar")
+
+    test("an Arabic reader sees one original, the English meaning, and the Arabic explanation") {
+        val passage = CollectionPresenter(Locale.forLanguageTag("ar-EG")).readingPassage(remembrance(id = 3L))
+
+        assertThat(passage.original).isEqualTo("ذكر 3")
+        assertThat(passage.translation).isEqualTo("Remembrance 3")
+        assertThat(passage.explanation).isEqualTo("شرح 3")
+        assertThat(passage.copyText).isEqualTo("ذكر 3\n\nRemembrance 3")
+    }
+
+    test("a repeated translation is omitted from both the reader and the clipboard") {
+        val passage = CollectionPresenter(english).readingPassage(remembrance(id = 4L, text = "ذكر 4"))
+
+        assertThat(passage.translation).isEmpty()
+        assertThat(passage.copyText).isEqualTo("ذكر 4")
+    }
+
+    test("the editor updates regional passages in place without discarding explanations") {
+        val original = remembrance(id = 9L)
+        val egypt = Locale.forLanguageTag("ar-EG")
+        val british = Locale.UK
+        val translations = original.translations.mapKeys { if (it.key == arabic) egypt else british }
+        val regional = RemembranceImpl(id = 9L, translations = translations)
+        assertThat(regional.textIn(arabic)).isEqualTo("ذكر 9")
+        val edited = regional.withTexts("نص معدل", "Updated translation")
+        assertThat(edited.translations.keys).containsExactlyInAnyOrder(egypt, british)
+        assertThat(edited.textIn(arabic)).isEqualTo("نص معدل")
+        assertThat(edited.textIn(english)).isEqualTo("Updated translation")
+        assertThat(
+            edited.translations
+                .getValue(egypt)
+                .translationPair.id,
+        ).isEqualTo(9L)
+        assertThat(edited.translations.getValue(british).explanationPair)
+            .isEqualTo(original.translations.getValue(english).explanationPair)
+    }
+
+    test("copying a long passage retains the original and unabridged translation") {
+        val translation = "A line with its own punctuation.\n".repeat(15) + "Final line."
+        val item = remembrance(id = 8L, text = translation)
+        val presenter = CollectionPresenter(english)
+        assertThat(presenter.toTile(item).primaryPreview).doesNotContain("Final line.")
+        assertThat(presenter.readingPassage(item).copyText).isEqualTo("ذكر 8\n\n$translation")
+    }
+
+    test("a citation without a passage is never copied as the passage") {
+        val item = RemembranceImpl(id = 8L, source = "Source only")
+        val passage = CollectionPresenter(english).readingPassage(item)
+        assertThat(passage.original).isEmpty()
+        assertThat(passage.copyText).isEmpty()
+        assertThat(passage.source).isEqualTo("Source only")
+    }
+
+    test("a tile without an explanation leaves the second line empty") {
+        val passage = CollectionPresenter(english).toTile(remembrance(id = 5L, explanation = ""))
+        assertThat(passage.secondaryPreview).isEmpty()
+    }
 
     /** A shipped shelf carrying both languages, as the seed writes it. */
     fun shelf(locale: Locale) =

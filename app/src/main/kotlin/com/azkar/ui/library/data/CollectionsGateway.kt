@@ -67,16 +67,13 @@ fun Remembrance.withTexts(
         val base = current ?: Translations(Translations.Pair(null, ""), Translations.Pair(null, ""))
         return base.copy(translationPair = base.translationPair.copy(text = text))
     }
-    val patched =
-        translations +
-            (ARABIC_LOCALE to retexted(translations[ARABIC_LOCALE], arabic)) +
-            (
-                if (english == null) {
-                    emptyMap()
-                } else {
-                    mapOf(ENGLISH_LOCALE to retexted(translations[ENGLISH_LOCALE], english))
-                }
-            )
+    val arabicLocale = translationLocale(ARABIC_LOCALE)
+    val patched = translations.toMutableMap()
+    patched[arabicLocale] = retexted(translations[arabicLocale], arabic)
+    if (english != null) {
+        val englishLocale = translationLocale(ENGLISH_LOCALE)
+        patched[englishLocale] = retexted(translations[englishLocale], english)
+    }
     return RemembranceImpl(
         id = id,
         grade = grade,

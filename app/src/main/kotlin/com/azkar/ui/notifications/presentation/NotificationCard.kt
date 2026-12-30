@@ -5,11 +5,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -37,6 +36,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -52,6 +52,7 @@ import com.azkar.generated.resources.notificationDismiss
 import com.azkar.generated.resources.notificationRemoveFavorite
 import com.azkar.i18n.textDirectionOf
 import com.azkar.ui.components.ActionIcons
+import com.azkar.ui.components.AzkarIcons
 import com.azkar.ui.components.AzkarSurfaceCard
 import com.azkar.ui.components.mirrorHorizontalGradient
 import com.azkar.ui.components.pressableClick
@@ -60,6 +61,7 @@ import com.azkar.ui.notifications.NotificationContent
 import com.azkar.ui.theme.AzkarMotion
 import com.azkar.ui.theme.AzkarTheme
 import com.azkar.ui.theme.isRtlLayout
+import com.azkar.ui.theme.passageFont
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -177,29 +179,35 @@ fun NotificationCard(
     ) {
         Column(modifier = Modifier.then(if (fillsSlot) Modifier.fillMaxSize() else Modifier.fillMaxWidth())) {
             CountdownRule(remaining = remaining)
-            Column(
-                modifier =
-                    Modifier
-                        .then(if (fillsSlot) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
-                        .padding(horizontal = CARD_SIDE_PADDING, vertical = CARD_BLOCK_PADDING),
-                verticalArrangement = Arrangement.spacedBy(CARD_BLOCK_GAP),
-            ) {
-                when (val content = item.content) {
-                    is NotificationContent.Remembrance -> {
-                        RemembranceBody(
-                            content = content,
-                            favorite = { FavoriteControlSlot(item, onToggleFavorite, favoriteScope) },
-                            onDismiss = onDismiss,
-                            fillsSlot = fillsSlot,
-                        )
-                    }
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val compact = fillsSlot && maxHeight < 184.dp * LocalDensity.current.fontScale
+                Column(
+                    modifier =
+                        Modifier
+                            .then(if (fillsSlot) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
+                            .padding(
+                                horizontal = CARD_SIDE_PADDING,
+                                vertical = if (compact) 5.dp else CARD_BLOCK_PADDING,
+                            ),
+                    verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else CARD_BLOCK_GAP),
+                ) {
+                    when (val content = item.content) {
+                        is NotificationContent.Remembrance -> {
+                            RemembranceBody(
+                                content = content,
+                                favorite = { FavoriteControlSlot(item, onToggleFavorite, favoriteScope) },
+                                onDismiss = onDismiss,
+                                fillsSlot = fillsSlot,
+                            )
+                        }
 
-                    is NotificationContent.Prayer -> {
-                        PrayerBody(content = content, onDismiss = onDismiss, fillsSlot = fillsSlot)
-                    }
+                        is NotificationContent.Prayer -> {
+                            PrayerBody(content, onDismiss, fillsSlot, compact)
+                        }
 
-                    null -> {
-                        PlainBody(item = item, onDismiss = onDismiss, fillsSlot = fillsSlot)
+                        null -> {
+                            PlainBody(item = item, onDismiss = onDismiss, fillsSlot = fillsSlot)
+                        }
                     }
                 }
             }
@@ -339,10 +347,7 @@ internal fun CountdownRule(
                 .height(ACCENT_RULE_HEIGHT)
                 .background(track)
                 .drawBehind {
-                    clipRect(
-                        left = 0f,
-                        right = size.width * fraction.value.coerceIn(0f, 1f),
-                    ) {
+                    clipRect(right = size.width * fraction.value.coerceIn(0f, 1f)) {
                         drawRect(fill)
                     }
                 },
@@ -372,7 +377,8 @@ private fun ColumnScope.RemembranceBody(
             Text(
                 text = stringResource(Res.string.notificationCardPosition, content.position, content.total),
                 fontSize = LABEL_SP,
-                letterSpacing = LABEL_TRACKING,
+                lineHeight = 18.sp,
+                letterSpacing = if (isRtlLayout()) 0.sp else LABEL_TRACKING,
                 fontWeight = FontWeight.Medium,
                 color = AzkarTheme.colors.textSecondary,
                 maxLines = 1,
@@ -383,7 +389,6 @@ private fun ColumnScope.RemembranceBody(
     PassageBox(
         text = content.text,
         modifier = if (fillsSlot) Modifier.weight(1f) else Modifier,
-        fillSlot = fillsSlot,
     )
 }
 
@@ -399,44 +404,69 @@ private fun ColumnScope.PrayerBody(
     content: NotificationContent.Prayer,
     onDismiss: () -> Unit,
     fillsSlot: Boolean,
+    compact: Boolean,
 ) {
     val colors = AzkarTheme.colors
-
     CardHeader(onDismiss = onDismiss) {
-        Text(
-            text = content.prayer,
-            fontSize = LABEL_SP,
-            letterSpacing = LABEL_TRACKING,
-            fontWeight = FontWeight.Medium,
-            color = colors.textSecondary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = AzkarIcons.Mosque,
+                contentDescription = null,
+                tint = colors.primaryStrong,
+                modifier = Modifier.size(18.dp),
+            )
+            Text(
+                text = content.prayer,
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (compact && content.city.isNotBlank()) {
+                PrayerCity(content.city)
+            }
+        }
     }
-
-    Text(
-        text = content.time,
-        modifier = if (fillsSlot) Modifier.weight(1f) else Modifier.fillMaxWidth(),
-        fontSize = PRAYER_TIME_SP,
-        letterSpacing = PRAYER_TIME_TRACKING,
-        fontWeight = FontWeight.SemiBold,
-        color = colors.textPrimary,
-        textAlign = TextAlign.Center,
-        maxLines = 1,
-    )
-
-    if (content.city.isNotBlank()) {
+    Box(
+        modifier = if (fillsSlot) Modifier.fillMaxWidth().weight(1f) else Modifier.fillMaxWidth(),
+        contentAlignment = Alignment.Center,
+    ) {
         Text(
-            text = content.city,
-            modifier = Modifier.fillMaxWidth(),
-            fontSize = CITY_SP,
-            fontWeight = FontWeight.Medium,
-            color = colors.textSecondary,
+            text = content.time,
+            fontSize = if (compact) 24.sp else PRAYER_TIME_SP,
+            lineHeight = if (compact) 30.sp else 42.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = colors.primaryStrong,
             textAlign = TextAlign.Center,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
         )
     }
+    if (!compact && content.city.isNotBlank()) {
+        PrayerCity(content.city, modifier = Modifier.fillMaxWidth())
+    }
+}
+
+@Composable
+private fun PrayerCity(
+    city: String,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        text = city,
+        modifier = modifier,
+        fontSize = 13.sp,
+        lineHeight = 20.sp,
+        fontWeight = FontWeight.Medium,
+        color = AzkarTheme.colors.textSecondary,
+        textAlign = TextAlign.Center,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 /**
@@ -457,6 +487,7 @@ private fun ColumnScope.PlainBody(
         Text(
             text = item.title,
             fontSize = 14.sp,
+            lineHeight = 20.sp,
             fontWeight = FontWeight.SemiBold,
             color = colors.textPrimary,
             maxLines = 1,
@@ -467,6 +498,7 @@ private fun ColumnScope.PlainBody(
         text = item.message,
         modifier = if (fillsSlot) Modifier.weight(1f) else Modifier.fillMaxWidth(),
         fontSize = 13.sp,
+        lineHeight = 20.sp,
         color = colors.textSecondary,
         maxLines = PLAIN_BODY_MAX_LINES,
         overflow = TextOverflow.Ellipsis,
@@ -502,7 +534,6 @@ private fun ColumnScope.PlainBody(
 private fun PassageBox(
     text: String,
     modifier: Modifier = Modifier,
-    fillSlot: Boolean = true,
 ) {
     if (text.isBlank()) return
     val colors = AzkarTheme.colors
@@ -521,7 +552,8 @@ private fun PassageBox(
         ) {
             Text(
                 text = text,
-                modifier = if (fillSlot) Modifier.fillMaxSize() else Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth(),
+                fontFamily = passageFont(text),
                 fontSize = PASSAGE_SP,
                 lineHeight = PASSAGE_LINE_SP,
                 fontWeight = PASSAGE_WEIGHT,
@@ -552,15 +584,14 @@ private fun PassageBox(
 private fun CardHeader(
     onDismiss: () -> Unit,
     favorite: (@Composable () -> Unit)? = null,
-    claims: @Composable RowScope.() -> Unit,
+    claims: @Composable () -> Unit,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(CARD_BLOCK_GAP),
     ) {
-        claims()
-        Spacer(Modifier.weight(1f))
+        Box(Modifier.weight(1f)) { claims() }
         favorite?.invoke()
         DismissButton(onDismiss = onDismiss)
     }
@@ -692,7 +723,7 @@ private val CARD_BLOCK_PADDING = 12.dp
 private val CARD_BLOCK_GAP = 8.dp
 
 private val DISMISS_TOUCH_TARGET = 32.dp
-private val DISMISS_ICON = 14.dp
+private val DISMISS_ICON = 16.dp
 private const val DISMISS_PRESS_SCALE = 0.9f
 
 /**
@@ -705,13 +736,13 @@ private const val DISMISS_PRESS_SCALE = 0.9f
  * than as a blot.
  */
 private val FAVORITE_TOUCH_TARGET = 32.dp
-private val FAVORITE_ICON = 13.dp
+private val FAVORITE_ICON = 17.dp
 private const val FAVORITE_PRESS_SCALE = 0.9f
 
 private val PassageBoxShape = RoundedCornerShape(12.dp)
 private val PASSAGE_BOX_BORDER_WIDTH = 1.dp
 private val PASSAGE_HORIZONTAL_PADDING = 12.dp
-private val PASSAGE_VERTICAL_PADDING = 10.dp
+private val PASSAGE_VERTICAL_PADDING = 5.dp
 
 /**
  * The size a passage is read at on a card this size.
@@ -731,7 +762,7 @@ private val PASSAGE_SP = 17.sp
  * stacked marks sit above their letters and below the line beneath, and a naskh face at normal leading
  * collides with itself in a way a Latin face does not.
  */
-private val PASSAGE_LINE_SP = 26.sp
+private val PASSAGE_LINE_SP = 28.sp
 
 private val PASSAGE_WEIGHT = FontWeight.Medium
 
@@ -766,22 +797,3 @@ private val LABEL_TRACKING = 1.1.sp
 private const val PLAIN_BODY_MAX_LINES = 6
 
 private val PRAYER_TIME_SP = 30.sp
-
-/**
- * Tracking for the prayer time, and the only negative value on the card.
- *
- * A time is a short run of digits and punctuation, and at thirty pixels a proportional face sets it with
- * a visible gap between every pair. Closing it by less than a pixel per gap makes the string read as one
- * object rather than as the characters it is made of, which matters here because the time is the whole
- * content of this card.
- */
-private val PRAYER_TIME_TRACKING = (-0.5).sp
-
-/**
- * The city, in medium rather than the regular the labels use.
- *
- * It is the second line of the card rather than a caption over the first, and at eleven pixels in the
- * quiet ink it disappeared against the inset it sits on. A half-step of weight is enough to keep it
- * subordinate to the time without making it the thing that has to be read.
- */
-private val CITY_SP = 11.5.sp

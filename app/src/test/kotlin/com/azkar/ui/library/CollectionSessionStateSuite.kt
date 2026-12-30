@@ -159,6 +159,19 @@ val CollectionSessionStateSuite by testSuite("The recitation session") {
         assertThat(session.upcoming.map { it.id }).doesNotContain(2L)
     }
 
+    test("restarting from a skipped passage also clears the pin") {
+        val session = sessionWith(members = listOf(1L, 2L))
+        assertThat(session.canSkip).isTrue()
+        session.skip()
+        assertThat(session.canSkip).isFalse()
+        assertThat(session.isPinned).isTrue()
+
+        session.restart()
+
+        assertThat(session.isPinned).isFalse()
+        assertThat(session.current?.id).isEqualTo(1L)
+    }
+
     test("restarting clears every count so the session begins again") {
         val gateway = gatewayWith(members = listOf(1L, 2L), recited = setOf(1L))
         val session = sessionWith(gateway = gateway, members = listOf(1L, 2L), recited = setOf(1L))

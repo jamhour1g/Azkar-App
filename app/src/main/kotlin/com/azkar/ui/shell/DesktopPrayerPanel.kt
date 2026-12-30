@@ -79,9 +79,8 @@ internal val prayerTrayLayoutAvailable: Boolean
     get() = DesktopPlatform.current == DesktopPlatform.WINDOWS || DesktopPlatform.current == DesktopPlatform.LINUX
 
 @Composable
-internal fun DesktopPrayerPanelSetting() {
+internal fun DesktopPrayerPanelSetting(preferences: NotificationPreferencesRepository) {
     val panel = DesktopPrayerPanel.current
-    val preferences = koinInject<NotificationPreferencesRepository>()
     if (panel != null) {
         PlatformPrayerPanelSetting(panel, preferences)
     } else if (prayerTrayLayoutAvailable) {

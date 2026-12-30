@@ -1,15 +1,15 @@
 package com.azkar.ui.library
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -32,7 +32,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -41,15 +41,12 @@ import com.azkar.domain.model.RemembranceCollection
 import com.azkar.generated.resources.Res
 import com.azkar.generated.resources.collectionDetailActionRemindMe
 import com.azkar.generated.resources.collectionDetailBackLink
-import com.azkar.generated.resources.collectionDetailDurationFormat
 import com.azkar.generated.resources.collectionsActionAddMembers
 import com.azkar.generated.resources.collectionsActionInReminders
 import com.azkar.generated.resources.collectionsActionPin
 import com.azkar.generated.resources.collectionsActionStart
 import com.azkar.generated.resources.collectionsActionUnpin
 import com.azkar.generated.resources.collectionsMemberCount
-import com.azkar.generated.resources.hero_day
-import com.azkar.generated.resources.hero_night
 import com.azkar.generated.resources.libraryActionMore
 import com.azkar.generated.resources.remembranceCreateActionOpen
 import com.azkar.generated.resources.trayMenuResume
@@ -59,8 +56,7 @@ import com.azkar.ui.components.AzkarIcons
 import com.azkar.ui.components.AzkarMenuItem
 import com.azkar.ui.components.AzkarOverflowMenu
 import com.azkar.ui.components.AzkarTooltip
-import com.azkar.ui.components.KhatimPattern
-import com.azkar.ui.components.mirrorHorizontalGradient
+import com.azkar.ui.components.PatternedHeroBackdrop
 import com.azkar.ui.components.pressableClick
 import com.azkar.ui.library.data.CollectionStats
 import com.azkar.ui.preview.previewCollection
@@ -72,8 +68,7 @@ import com.azkar.ui.theme.AzkarControlVariantsPreview
 import com.azkar.ui.theme.AzkarTheme
 import com.azkar.ui.theme.AzkarVariantsPreview
 import com.azkar.ui.theme.AzkarWindowSize
-import com.azkar.ui.theme.isRtlLayout
-import org.jetbrains.compose.resources.painterResource
+import com.azkar.ui.theme.LocalWindowSizeClass
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -86,10 +81,6 @@ import org.jetbrains.compose.resources.stringResource
  * remembrances read as four unrelated panels, and a user opening a collection is answering one
  * question: *where am I, and how far through am I?* A single painted band answers both in one glance
  * and hands the grid the whole page back.
- *
- * The artwork is the app's own hero illustration rather than a new asset per collection: a page of
- * twenty-nine cards cannot each carry a photograph, and one shared band with the artwork bleeding off
- * the trailing edge is what lets the copy at the leading edge be the only thing that moves.
  *
  * Everything printed here is a fact this page already had — the name, the description, the member
  * count, the estimate, the progress, when the next reminder fires — gathered into one band instead of
@@ -112,92 +103,49 @@ internal fun CollectionDetailHero(
     actions: CollectionHeroActions,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(HERO_SHAPE)
-    // Read once here rather than inside the layout, so that the height the band is given and the
-    // arithmetic that justifies it are two names apart and can only disagree by being edited apart.
-    val height = if (AzkarTheme.locale.usesArabicTypeface) HERO_HEIGHT_ARABIC else HERO_HEIGHT_LATIN
-
+    val minHeight = if (AzkarTheme.locale.usesArabicTypeface) HERO_HEIGHT_ARABIC else HERO_HEIGHT_LATIN
     Box(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .height(height)
-                .clip(shape),
+        modifier = modifier.fillMaxWidth().heightIn(min = minHeight).clip(RoundedCornerShape(HERO_SHAPE)),
     ) {
-        HeroBackdrop()
-
-        HeroCopy(
-            collection = collection,
-            memberCount = memberCount,
-            stats = stats,
-            actions = actions,
-            // No inset here: [HeroCopy] applies [HERO_INSET] itself. Applying it on both sides of the
-            // call spent 40 of the band's height on air before the back link was drawn, and the copy
-            // that ran off the end of that was not merely tight — a `Column` hands its last child
-            // whatever height is left, so the facts row was measured at zero and the band clipped it
-            // away entirely. See the arithmetic on [HERO_HEIGHT_LATIN].
-            modifier =
-                Modifier
-                    .align(Alignment.TopStart)
-                    .widthIn(max = HERO_COPY_MAX_WIDTH)
-                    .fillMaxSize(),
-        )
-
-        HeroActions(
-            isPinned = collection.isPinned,
-            inReminders = inReminders,
-            actions = actions,
-            modifier =
-                Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = HERO_INSET, end = HERO_INSET),
-        )
+        PatternedHeroBackdrop()
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(HERO_INSET),
+            verticalArrangement = Arrangement.spacedBy(HERO_GAP),
+        ) {
+            val separateActions = LocalWindowSizeClass.current.width < 600.dp * LocalDensity.current.fontScale
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(HERO_PILL_GAP),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                HeroPill(
+                    icon = Icons.AutoMirrored.Filled.ArrowBack,
+                    label = stringResource(Res.string.collectionDetailBackLink),
+                    onClick = actions.onBack,
+                )
+                if (separateActions) {
+                    HeroUtilities(actions, collection.isPinned, heroActionLabels(collection.isPinned, inReminders))
+                } else {
+                    HeroActions(isPinned = collection.isPinned, inReminders = inReminders, actions = actions)
+                }
+            }
+            HeroCopy(
+                collection = collection,
+                memberCount = memberCount,
+                stats = stats,
+                modifier = Modifier.widthIn(max = HERO_COPY_MAX_WIDTH),
+            )
+            if (separateActions) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(HERO_PILL_GAP),
+                    verticalArrangement = Arrangement.spacedBy(HERO_PILL_GAP),
+                ) {
+                    MemberActions(actions, heroActionLabels(collection.isPinned, inReminders))
+                }
+            }
+        }
     }
-}
-
-/**
- * The three layers the band is painted on: the artwork, the wash that makes the copy legible over it,
- * and the pattern.
- *
- * Its own composable so that the band above reads as what it decides — how big the window is and what
- * sits in it — rather than as three stacked rectangles whose layering order has to be read off the
- * source to be believed.
- */
-@Composable
-private fun HeroBackdrop() {
-    val colors = AzkarTheme.colors
-    // The illustration sits behind everything and is bled off the trailing edge so the band reads
-    // as a window rather than as a picture in a frame. Cropped rather than fitted because the
-    // artwork is much taller than this band and fitting it would letterbox it.
-    Image(
-        painter = painterResource(if (colors.isDark) Res.drawable.hero_night else Res.drawable.hero_day),
-        contentDescription = null,
-        modifier = Modifier.fillMaxSize(),
-        contentScale = ContentScale.Crop,
-        alignment = Alignment.BottomEnd,
-    )
-
-    // The scrim. Mirrored rather than fixed because the copy is at the leading edge, and in
-    // Arabic that is the right-hand edge: a fixed left-to-right wash would put the legible half
-    // of the band on the side with nothing written on it.
-    Box(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .background(
-                    mirrorHorizontalGradient(
-                        listOf(colors.heroScrimStart, colors.heroScrimEnd),
-                        isRtlLayout(),
-                    ),
-                ),
-    )
-
-    // The geometric texture, over the artwork rather than behind it, and clipped to the band's own
-    // shape so nothing pokes out past the corners.
-    KhatimPattern(
-        tint = colors.artPatternTint,
-        modifier = Modifier.fillMaxSize(),
-    )
 }
 
 /**
@@ -212,43 +160,16 @@ private fun HeroCopy(
     collection: RemembranceCollection,
     memberCount: Int,
     stats: CollectionStats,
-    actions: CollectionHeroActions,
     modifier: Modifier = Modifier,
 ) {
     val colors = AzkarTheme.colors
-    // The icon key is resolved from the aggregate rather than handed in, so that the band, the shelf
-    // tile and the mosaic all answer "which glyph for a collection with no key of its own" the same
-    // way, and only in one place.
     val iconKey = collection.iconKey.orEmpty().ifBlank { defaultIconKeyFor(collection.kind) }
-    Column(
-        modifier =
-            modifier
-                // A plain inset, not a reservation for anything below: the band's controls all
-                // live along its top edge now — the back link, the title, and the row of actions
-                // at the trailing edge — so the copy is the only thing that has to fit in the
-                // height, and it is the one thing that cannot be given a fixed budget. That is
-                // what lets the band be as short as the tallest copy it has to hold.
-                .padding(HERO_INSET),
-        verticalArrangement = Arrangement.spacedBy(HERO_GAP),
-    ) {
-        // "All Collections" in words rather than a bare arrow, and in the band's own glass rather
-        // than plain ink on the pattern. Both were once wrong in a way that only showed up against
-        // the artwork: the link was the one control in the band drawn as bare `textSecondary`, so
-        // the geometric pattern ran straight through its letters while the pills beside it all sat
-        // on a surface — and a reader arriving from the library needs to be told where they came
-        // from, because the header above still highlights *Library*. Naming the destination costs a
-        // line of width and saves the decode.
-        HeroPill(
-            icon = Icons.AutoMirrored.Filled.ArrowBack,
-            label = stringResource(Res.string.collectionDetailBackLink),
-            onClick = actions.onBack,
-        )
-
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(HERO_GAP)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             HeroBadge(icon = iconForCollection(iconKey))
             Spacer(Modifier.width(HERO_TITLE_GAP))
             Text(
-                text = collection.name,
+                text = collection.displayName(AzkarTheme.locale),
                 color = colors.textPrimary,
                 fontSize = HERO_TITLE_SP,
                 lineHeight = HERO_TITLE_LINE_SP,
@@ -262,7 +183,7 @@ private fun HeroCopy(
             )
         }
 
-        val description = collection.description
+        val description = collection.displayDescription(AzkarTheme.locale)
         if (!description.isNullOrBlank()) {
             Text(
                 text = description,
@@ -358,21 +279,19 @@ internal fun HeroFacts(
     stats: CollectionStats,
     modifier: Modifier = Modifier,
 ) {
-    Row(
+    FlowRow(
         modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
+        itemVerticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(HERO_FACT_GAP),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         HeroFact(
             icon = Icons.AutoMirrored.Outlined.FormatListBulleted,
             text = pluralStringResource(Res.plurals.collectionsMemberCount, memberCount, memberCount),
         )
-        HeroFactDivider()
-        HeroFact(
-            icon = AzkarIcons.Clock,
-            text = stringResource(Res.string.collectionDetailDurationFormat, formatDuration(stats.estimatedRemaining)),
-        )
-        HeroFactDivider()
+        if (!stats.isComplete && !stats.estimatedRemaining.isZero) {
+            HeroFact(icon = AzkarIcons.Clock, text = formatDuration(stats.estimatedRemaining))
+        }
         HeroFact(icon = AzkarIcons.BookOpen, text = stringResource(collection.kind.labelResource))
     }
 }
@@ -506,12 +425,11 @@ private fun HeroActions(
     // rather than six more arguments also means a label can never be spelled one way in the compact
     // band and another way in the wide one.
     val labels = heroActionLabels(isPinned = isPinned, inReminders = inReminders)
-    if (AzkarWindowSize.isCompactWidth) {
+    if (AzkarWindowSize.isCompactWidth || LocalDensity.current.fontScale > 1.15f) {
         CompactHeroActions(
             actions = actions,
             isPinned = isPinned,
             labels = labels,
-            background = AzkarTheme.colors.artPillSurface,
             modifier = modifier,
         )
     } else {
@@ -622,26 +540,44 @@ private fun CompactHeroActions(
     actions: CollectionHeroActions,
     isPinned: Boolean,
     labels: HeroActionLabels,
-    background: Color,
     modifier: Modifier = Modifier,
 ) {
-    Row(
+    FlowRow(
         modifier = modifier,
+        itemVerticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(HERO_PILL_GAP),
+        verticalArrangement = Arrangement.spacedBy(HERO_PILL_GAP),
+    ) {
+        MemberActions(actions, labels)
+        HeroUtilities(actions, isPinned, labels)
+    }
+}
+
+@Composable
+private fun MemberActions(
+    actions: CollectionHeroActions,
+    labels: HeroActionLabels,
+) {
+    actions.onAddMembers?.let { add ->
+        HeroPill(icon = Icons.Filled.Layers, label = labels.addMembers, onClick = add)
+    }
+    HeroPill(
+        icon = Icons.Filled.Add,
+        label = labels.createRemembrance,
+        onClick = actions.onCreateRemembrance,
+    )
+}
+
+@Composable
+private fun HeroUtilities(
+    actions: CollectionHeroActions,
+    isPinned: Boolean,
+    labels: HeroActionLabels,
+) {
+    Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(HERO_PILL_GAP),
     ) {
-        actions.onAddMembers?.let { onAddMembers ->
-            CompactHeroAction(
-                icon = Icons.Filled.Layers,
-                label = labels.addMembers,
-                onClick = onAddMembers,
-            )
-        }
-        CompactHeroAction(
-            icon = Icons.Filled.Add,
-            label = labels.createRemembrance,
-            onClick = actions.onCreateRemembrance,
-        )
         CompactHeroAction(
             icon = ActionIcons.pin(isPinned),
             label = labels.pin,
@@ -661,14 +597,14 @@ private fun CompactHeroActions(
                 items = actions.menuItems,
                 buttonSize = HERO_PILL_HEIGHT,
                 iconSize = HERO_PILL_GLYPH,
-                background = background,
+                background = AzkarTheme.colors.artPillSurface,
             )
         }
     }
 }
 
 @Composable
-private fun CompactHeroAction(
+internal fun CompactHeroAction(
     icon: ImageVector,
     label: String,
     onClick: () -> Unit,
@@ -784,11 +720,11 @@ internal fun HeroPill(
     selected: Boolean = false,
 ) {
     val colors = AzkarTheme.colors
-    val ink = if (selected) colors.primary else colors.artPillInk
+    val ink = if (selected) colors.primaryStrong else colors.artPillInk
     Row(
         modifier =
             modifier
-                .height(HERO_PILL_HEIGHT)
+                .heightIn(min = HERO_PILL_HEIGHT)
                 .clip(RoundedCornerShape(HERO_PILL_SHAPE))
                 .background(colors.artPillSurface)
                 .pressableClick(onClick = onClick)
@@ -894,21 +830,21 @@ private val HERO_BADGE_SHAPE = 14.dp
 private val HERO_TITLE_GAP = 12.dp
 private val HERO_TITLE_SP = 24.sp
 private val HERO_TITLE_LINE_SP = 29.sp
-private val HERO_BODY_SP = 12.sp
+private val HERO_BODY_SP = 13.sp
 private val HERO_BODY_LINE_SP = 17.sp
 private const val HERO_DESCRIPTION_LINES = 2
 
 private val HERO_FACT_GAP = 12.dp
 private val HERO_FACT_TEXT_GAP = 6.dp
 private val HERO_FACT_GLYPH = 14.dp
-private val HERO_FACT_SP = 11.sp
+private val HERO_FACT_SP = 12.sp
 private val HERO_DIVIDER_WIDTH = 1.dp
 private val HERO_DIVIDER_HEIGHT = 12.dp
 
 internal val HERO_PILL_GAP = 8.dp
 internal val HERO_PILL_SHAPE = 18.dp
 internal val HERO_PILL_HEIGHT = 36.dp
-internal val HERO_PILL_GLYPH = 14.dp
+internal val HERO_PILL_GLYPH = 17.dp
 internal val HERO_PILL_SP = 12.sp
 internal val HERO_PILL_PAD_X = 14.dp
 internal val HERO_PILL_TEXT_GAP = 6.dp
@@ -920,4 +856,4 @@ internal val HERO_PILL_TEXT_GAP = 6.dp
  * glyph and a word, so each can be small, while this one has to read from across a 212dp band on its
  * own.
  */
-private val HERO_ACTION_GLYPH = 18.dp
+private val HERO_ACTION_GLYPH = 20.dp

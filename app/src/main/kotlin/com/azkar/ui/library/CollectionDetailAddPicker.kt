@@ -83,7 +83,7 @@ class CollectionDetailAddPicker(
     }
 
     fun selectAllCandidates() {
-        selected = candidates.mapNotNullTo(mutableSetOf()) { it.id }
+        selected = selected + candidates.mapNotNull { it.id }
     }
 
     fun clearSelection() {

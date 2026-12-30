@@ -27,6 +27,18 @@ import java.util.Locale
  */
 @Suppress("unused")
 val CollectionDetailStateSuite by testSuite("The collection detail grid") {
+    test("selecting search matches keeps choices from previous searches") {
+        val detail = detailWith(members = listOf(1L), additional = listOf(2L, 3L, 4L))
+        val picker = detail.addPicker
+        picker.open()
+        picker.toggleSelection(2L)
+        picker.onQueryChanged("Remembrance 4")
+        picker.selectAllCandidates()
+        assertThat(picker.selected).containsExactlyInAnyOrder(2L, 4L)
+        picker.clearSelection()
+        assertThat(picker.selected).isEmpty()
+    }
+
     test("positions are stamped in the collection's own order, not the shelf's") {
         val detail = detailWith(members = listOf(1L, 2L, 3L))
 
@@ -185,6 +197,7 @@ private const val MORNING_LABEL = "Morning"
  */
 private fun detailWith(
     members: List<Long>,
+    additional: List<Long> = emptyList(),
     categories: Map<Long, List<String>> = emptyMap(),
     texts: Map<Long, String> = emptyMap(),
     sources: Map<Long, String?> = emptyMap(),
@@ -204,7 +217,8 @@ private fun detailWith(
             name = "Morning Azkar",
             members = remembrances,
         )
-    val gateway = FakeCollectionsGateway(collections = listOf(collection), remembrances = remembrances)
+    val available = remembrances + additional.map { remembrance(id = it) }
+    val gateway = FakeCollectionsGateway(collections = listOf(collection), remembrances = available)
     val scope = CoroutineScope(TestDispatchers.unconfined)
     val collections =
         CollectionsCatalogue(

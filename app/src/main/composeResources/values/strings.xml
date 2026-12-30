@@ -64,9 +64,8 @@
     <string name="todayPrayerTimes">Today's Prayer Times</string>
     <string name="desktopPrayerTomorrowTime">%1$s tomorrow</string>
     <string name="desktopPrayerCloseSchedule">Close</string>
-    <string name="nextPrayerIn">Next prayer in:</string>
+    <string name="nextPrayerIn">Next prayer in</string>
     <string name="nextPrayerLabel">Next prayer</string>
-    <string name="prayerTimesLocation">Prayer times for %1$s</string>
     <string name="prayerTimeRemaining">2h 15m 30s</string>
     <string name="prayerNotification">All Prayer Notifications</string>
     <string name="prayerNotificationTurnOn">Turn on notifications for %1$s</string>
@@ -112,9 +111,11 @@
     <string name="libraryActionMore">More actions</string>
     <string name="libraryReadDialogTitle">Remembrance Details</string>
     <string name="libraryLoading">Loading library...</string>
+    <string name="libraryRetry">Try again</string>
+    <string name="libraryRetryHint">Reload the library to see your collections and remembrances.</string>
     <string name="libraryLoadFailed">Failed to load library data.</string>
     <!-- Authoring: naming a collection or a tag in a language other than the app's -->
-    <string name="contentLanguageNote">Saved as you type it. Switch the app language and this will read the same until you add a translation.</string>
+    <string name="contentLanguageNote">Without a translation, the original text appears in both languages.</string>
     <string name="contentTranslationAdd">Add a translation</string>
     <string name="contentTranslationFor">Name in %1$s</string>
     <string name="contentPrimaryLanguage">Primary name in %1$s</string>
@@ -122,9 +123,8 @@
     <string name="contentTranslationLanguageTaken">A version in %s already exists.</string>
     <!-- Library: the collections hub -->
     <string name="collectionsTitle">Collections</string>
-    <string name="collectionsSubtitle">Every azkar has a home. Open one to read what is inside it.</string>
     <string name="collectionsActionNew">New Collection</string>
-    <string name="collectionsSearchCollections">Search collections...</string>
+    <string name="collectionsSearchCollections">Search collections and remembrances…</string>
     <string name="collectionsSearchRemembrances">Search every remembrance...</string>
     <string name="collectionsScopeLabel">Show</string>
     <string name="collectionsSortLabel">Sort</string>
@@ -161,24 +161,24 @@
     <string name="collectionsEmptyHint">Make one to gather the azkar you come back to.</string>
     <string name="collectionsNoMatchesTitle">Nothing on the shelf matches</string>
     <string name="collectionsNoMatchesHint">Try a different word, or clear the filter above.</string>
-    <string name="collectionsSearchEmptyTitle">No remembrance matched</string>
-    <string name="collectionsSearchEmptyHint">The search reaches the text, the source and the categories of every collection.</string>
-    <string name="collectionsKindOfficial">Included with Azkar</string>
-    <string name="collectionsKindCustom">Your collection</string>
+    <string name="collectionsSearchEmptyTitle">No collections or remembrances found</string>
+    <string name="collectionsSearchEmptyHint">Try another word or clear your search.</string>
+    <string name="collectionsKindOfficial">Built-in</string>
+    <string name="collectionsKindCustom">Personal</string>
     <!-- Library: the create / edit / duplicate dialog, which walks its way through its steps -->
     <string name="collectionsDialogCreateTitle">New Collection</string>
     <string name="collectionsDialogEditTitle">Edit Collection</string>
     <string name="collectionsDialogDuplicateTitle">Duplicate Collection</string>
     <!-- One sentence per step. It replaces the task sentence once there is more than one step: three
          fields behind one scroll read as a wall, so the header says which field it is standing on. -->
-    <string name="collectionsDialogStepDetails">What to call it, and what it is for</string>
-    <string name="collectionsDialogStepTags">Tags are how the shelf finds it again</string>
-    <string name="collectionsDialogStepCover">Give it a picture, or let the app draw one</string>
+    <string name="collectionsDialogStepDetails">Name your collection and add an optional description.</string>
+    <string name="collectionsDialogStepTags">Add tags to find this collection later.</string>
+    <string name="collectionsDialogStepCover">Keep the generated cover or choose an image.</string>
     <!-- A one-step editor has no progress to narrate, so it keeps the sentence about the task. -->
     <string name="collectionsDialogDuplicateSubtitle">Make a copy that can be changed on its own</string>
     <string name="collectionsDialogStepProgress">Step %1$d of %2$d</string>
     <string name="collectionsDialogDeleteTitle">Delete Collection?</string>
-    <string name="collectionsDialogDeleteBody">"%1$s will be removed from your shelf. The remembrances in it are not deleted."</string>
+    <string name="collectionsDialogDeleteBody">“%1$s” will be removed from your library. Its remembrances will be kept.</string>
     <string name="collectionsDialogClose">Close</string>
     <string name="collectionsDialogNameLabel">Collection name</string>
     <string name="collectionsDialogNamePlaceholder">e.g. Morning Azkar</string>
@@ -196,17 +196,17 @@
     <string name="collectionsDialogTagsCollapse">Collapse tags</string>
     <string name="collectionsDialogTagsExpand">Expand tags</string>
     <string name="collectionsDialogCoverLabel">Cover</string>
-    <string name="collectionsDialogCoverNoneTitle">No cover selected</string>
-    <string name="collectionsDialogCoverNoneBody">A simple cover will be generated automatically.</string>
+    <string name="collectionsDialogCoverNoneTitle">Generated cover</string>
+    <string name="collectionsDialogCoverNoneBody">The design follows your tags and theme.</string>
     <string name="collectionsDialogCoverChosenTitle">Cover selected</string>
-    <string name="collectionsDialogCoverChosenBody">This picture travels with the collection.</string>
+    <string name="collectionsDialogCoverChosenBody">This image will appear in your library.</string>
     <!-- The description on a card's cover photograph. The generated wash stays undescribed — it is decoration, and announcing a gradient a screen reader cannot convey is noise — while a picture the user chose is content the shelf is showing, so it is named. -->
     <string name="collectionsCoverPhoto">Cover photo</string>
     <string name="collectionsDialogCoverBusy">Copying…</string>
     <string name="collectionsActionChooseCover">Choose image…</string>
     <!-- The title bar of the operating system's own file dialog, which this app composes nothing of. Resolved at the point of the click and passed down, because the holder that opens the chooser outlives a language switch. -->
     <string name="collectionsDialogChooseCoverTitle">Choose a cover image</string>
-    <string name="collectionsActionRemoveCover">Remove the picture</string>
+    <string name="collectionsActionRemoveCover">Use generated cover</string>
     <string name="collectionsNoticeCoverSet">Cover updated.</string>
     <string name="collectionsNoticeCoverRemoved">Cover removed.</string>
     <string name="collectionsDialogNameRequired">Give the collection a name.</string>
@@ -266,7 +266,10 @@
     <string name="collectionDetailAdd">Add</string>
     <string name="collectionDetailRemove">Remove</string>
     <string name="collectionDetailRemoveTitle">Remove From Collection?</string>
-    <string name="collectionDetailRemoveBody">%1$d remembrances will leave this collection. They stay in the rest of your library.</string>
+    <plurals name="collectionDetailRemoveBody">
+        <item quantity="one">Remove this remembrance from the collection? It will stay in your library.</item>
+        <item quantity="other">Remove %1$d remembrances from the collection? They will stay in your library.</item>
+    </plurals>
     <string name="collectionDetailActionDeleteRemembrance">Delete remembrance</string>
     <string name="collectionDetailDeleteRemembranceTitle">Delete this remembrance?</string>
     <string name="collectionDetailDeleteRemembranceBody">This permanently deletes the remembrance and removes it from every collection. This cannot be undone.</string>
@@ -291,14 +294,14 @@
     <string name="toastMessageFallback">Done.</string>
     <!-- Settings -->
     <string name="settingsTitle">Settings</string>
-    <string name="settingsSubtitle">Manage how Azkar looks, shows reminders, and calculates prayer times.</string>
+    <string name="settingsSubtitle">Manage appearance, reminders, and prayer times.</string>
     <!-- Settings page: the four groups the rail files the blocks under. -->
     <string name="settingsGroupGeneral">General</string>
     <string name="settingsGroupAppearance">Appearance</string>
     <string name="settingsGroupReminders">Reminders</string>
     <string name="settingsGroupPrayer">Prayer</string>
     <string name="settingsAudioTitle">Sounds</string>
-    <string name="settingsAudioHint">Choose local audio files for remembrance reminders and prayer times. Enter a file path, set its volume, and preview it.</string>
+    <string name="settingsAudioHint">Choose and preview a sound for each reminder or prayer.</string>
     <string name="settingsAudioNotification">Remembrance reminder sound</string>
     <string name="settingsAudioNotificationFile">Local audio file path</string>
     <string name="settingsAudioPrayer">Prayer sounds</string>
@@ -307,27 +310,27 @@
     <string name="settingsAudioChoose">Choose audio file</string>
     <string name="settingsAudioStop">Stop prayer sound</string>
     <string name="settingsStartupTitle">Startup</string>
-    <string name="settingsStartupHint">Whether Azkar opens itself when you sign in.</string>
+    <string name="settingsStartupHint">Open Azkar when you sign in.</string>
     <string name="settingsStartupDisabledByUser">Startup was disabled in system settings. Enable it there to allow Azkar to start at login.</string>
     <string name="settingsStartupManagedByPolicy">Startup is managed by your system administrator.</string>
     <string name="settingsStartupDevelopmentBuild">This development build of Azkar doesn’t support startup at sign-in. Install Azkar to use this setting.</string>
     <string name="settingsStartupUnsupported">Startup is unavailable in this environment. Use the installed app with a supported login session.</string>
     <string name="settingsStartupOpenSystemSettings">Open system settings</string>
     <string name="settingsThemeHeader">Theme</string>
-    <string name="settingsThemeBody">Follow the desktop, or pin light or dark for every launch.</string>
+    <string name="settingsThemeBody">Match your desktop or choose a theme.</string>
     <string name="settingsThemeSystem">System</string>
     <string name="settingsThemeLight">Light</string>
     <string name="settingsThemeDark">Dark</string>
     <string name="settingsLanguageHeader">Language</string>
-    <string name="settingsLanguageBody">Your selection updates interface and remembrance text.</string>
+    <string name="settingsLanguageBody">Use this language for the app and for available translations.</string>
     <string name="settingsTypographyHeader">Text</string>
-    <string name="settingsTypographyBody">The typeface and size used everywhere, reminders included.</string>
+    <string name="settingsTypographyBody">Applies to the app and reminder cards.</string>
     <string name="settingsTypographyFontLabel">Typeface</string>
-    <string name="settingsTypographyFontHint">Which typeface the app draws its text in.</string>
+    <string name="settingsTypographyFontHint">Use the built-in fonts or a font installed on your device.</string>
     <string name="settingsTypographyAzkarFont">Azkar (Inter + Amiri)</string>
     <string name="settingsTypographyFontMissing">That typeface is no longer installed, so the app is falling back to Azkar.</string>
     <string name="settingsTypographySizeLabel">Text size</string>
-    <string name="settingsTypographySizeHint">How large the app's text is drawn, as a percentage of the default size.</string>
+    <string name="settingsTypographySizeHint">100% is the default size.</string>
     <string name="settingsTypographyPreview">Preview</string>
     <string name="settingsTypographySample">The evening remembrance asks for gratitude, and says so once, plainly, in a sentence long enough to read at the size you have chosen here.</string>
 
@@ -353,7 +356,7 @@
     <string name="collectionDetailActionResetProgress">Reset progress</string>
     <string name="collectionDetailActionResume">Resume</string>
     <string name="collectionDetailResetConfirmTitle">Reset recitation progress?</string>
-    <string name="collectionDetailResetConfirmBody">Every count recorded against this collection will be forgotten. The remembrances themselves are untouched.</string>
+    <string name="collectionDetailResetConfirmBody">This clears your recitation counts for this collection. The remembrances will be kept.</string>
     <string name="collectionsNoticeProgressReset">Recitation progress reset</string>
     <string name="collectionsNoticeOnHome">Shown on Home</string>
     <string name="collectionsNoticeOffHome">Hidden from Home</string>
@@ -370,10 +373,10 @@
     <string name="collectionDetailActionReminderChance">Skip chance</string>
     <string name="collectionDetailActionReminderChanceHint">How likely the queue is to skip this collection, in the weighted mode.</string>
     <string name="libraryReminderStripOff">Reminders are off</string>
-    <string name="libraryReminderStripEmpty">Choose what to be reminded of</string>
-    <string name="libraryReminderStripCount">%1$d collections · %2$d passages</string>
+    <string name="libraryReminderStripEmpty">Choose remembrances for your reminders</string>
+    <string name="libraryReminderStripCount">%1$s · %2$s</string>
     <string name="libraryReminderStripUpNext">Next: %1$s</string>
-    <string name="libraryReminderQueueTitle">What's coming</string>
+    <string name="libraryReminderQueueTitle">Upcoming reminders</string>
     <string name="libraryReminderQueueSchedule">Schedule</string>
     <string name="libraryReminderQueueWindowValue">%1$s – %2$s</string>
     <string name="libraryReminderQueuePosition">%1$d</string>
@@ -388,9 +391,7 @@
     <string name="collectionsActionClose">Close</string>
 
     <!-- The library's own layout: the banner and the chips above the shelf. -->
-    <string name="libraryHeroLabel">Azkar Library</string>
-    <string name="libraryHeroTitle">Your Daily Remembrances</string>
-    <string name="libraryHeroSubtitle">Browse and organize your daily remembrances by category.</string>
+    <string name="libraryHeroSubtitle">Open a collection to read, or find a remembrance across your library.</string>
     <string name="collectionsProgressFormat">%1$d of %2$d recited</string>
 
     <!-- The categories the seed data is tagged with. Every tag name in the shipped TSV has a label
@@ -401,9 +402,9 @@
          toolbar. Grouped together because they are drawn as one column and are read as one page. -->
     <string name="collectionDetailBackLink">All Collections</string>
     <string name="collectionDetailHeroProgressFormat">%1$d of %2$d completed</string>
-    <string name="collectionDetailRemainingFormat">~ %1$s remaining</string>
-    <string name="collectionDetailDurationFormat">~%1$s</string>
-    <string name="collectionDetailPositionFormat">%1$d / %2$d</string>
+    <string name="collectionDetailRemainingFormat">%1$s left</string>
+    <string name="collectionDetailDurationFormat">About %1$s</string>
+    <string name="collectionDetailPositionFormat">%1$d of %2$d</string>
     <string name="collectionDetailContinueReading">Continue Reading</string>
     <string name="collectionDetailActionRemindMe">Remind me</string>
     <string name="collectionMembersSortBy">Sort by</string>
@@ -454,7 +455,10 @@
          the second and third never read as a count of one thing in the reader's mind, they read as
          "of the tags above". -->
     <string name="tagsStatCollections">%1$d used in collections</string>
-    <string name="tagsStatRemembrances">%1$d remembrances tagged</string>
+    <plurals name="tagsStatRemembrances">
+        <item quantity="one">%1$d tag use on remembrances</item>
+        <item quantity="other">%1$d tag uses on remembrances</item>
+    </plurals>
     <!-- The scope and order dropdowns. Every entry names a state the list can be in rather than the
          action that produces it, so the closed control can be read on its own. -->
     <string name="tagsScopeAll">All tags</string>
@@ -474,7 +478,7 @@
     <string name="tagsActionViewUsage">View usage</string>
     <!-- The footer states the one rule a user cannot discover and one number they would otherwise
          have to count rows to get. -->
-    <string name="tagsDialogRenameNote">Tag names are case-insensitive; renaming updates every place this tag is used.</string>
+    <string name="tagsDialogRenameNote">Changing this name updates the tag everywhere.</string>
     <string name="tagsPageLabel">%1$d / %2$d</string>
     <string name="tagsPagePrevious">Previous page</string>
     <string name="tagsPageNext">Next page</string>
@@ -497,8 +501,7 @@
     <string name="tagsEmptyDeletedHint">Tags you remove are kept here, so you can put one back.</string>
     <string name="tagsDialogNewTitle">New tag</string>
     <string name="tagsDialogRenameTitle">Rename tag</string>
-    <string name="tagsDialogRenameCurrent">Currently %1$s</string>
-    <string name="tagsDialogNewHint">Labels group collections and remembrances. Names are folded, so case does not matter.</string>
+    <string name="tagsDialogNewHint">Use a tag to group collections and remembrances.</string>
     <string name="tagsDialogNameLabel">Name</string>
     <string name="tagsDialogNamePlaceholder">e.g. morning</string>
     <string name="tagsDialogNameRequired">A tag needs a name.</string>
@@ -506,8 +509,8 @@
     <!-- The counts are stated in the sentence rather than left to the row: a confirmation is where a
          user decides whether deleting is safe, and the figures are the decision. -->
     <string name="tagsDialogDeleteTitle">Delete this tag?</string>
-    <string name="tagsDialogDeleteBody">%1$s will come off %2$s and %3$s.</string>
-    <string name="tagsDialogDeleteNote">Nothing is lost. The tag stays here so you can put it back.</string>
+    <string name="tagsDialogDeleteBody">The tag “%1$s” will be removed from %2$s and %3$s.</string>
+    <string name="tagsDialogDeleteNote">You can restore this tag from Deleted tags.</string>
     <string name="tagsUsageCount">%1$d</string>
 
     <plurals name="tagsUsageCollections">
@@ -588,7 +591,7 @@
     <string name="reminderManagerQueueCadenceContinuous">Keep running</string>
     <string name="reminderManagerQueueCadenceContinuousHint">There is no start and end hour in this mode.</string>
     <string name="reminderManagerQueueDaysLabel">Days</string>
-    <string name="reminderManagerQueueDaysHint">At least one day stays on, so the queue never stops for good.</string>
+    <string name="reminderManagerQueueDaysHint">Choose at least one day for reminders.</string>
     <string name="reminderManagerDayMonday">Mon</string>
     <string name="reminderManagerDayTuesday">Tue</string>
     <string name="reminderManagerDayWednesday">Wed</string>
@@ -605,8 +608,8 @@
     <string name="settingsNotificationStartupFailed">Could not update the startup setting.</string>
     <!-- Settings screen: prayer blocks -->
     <string name="settingsPrayerLocationTitle">Location</string>
-    <string name="settingsPrayerLocationHint">The place every prayer time is calculated from.</string>
-    <string name="settingsPrayerPerPrayerHint">Each prayer is turned on or off from the home screen.</string>
+    <string name="settingsPrayerLocationHint">Prayer times are based on this location.</string>
+    <string name="settingsPrayerPerPrayerHint">Turn alerts for individual prayers on or off from Home.</string>
     <string name="settingsPrayerCalculationTitle">Calculation</string>
     <string name="settingsDesktopPrayer">Show prayer times using</string>
     <string name="settingsDesktopPrayerGnomeHint">When you choose the GNOME extension, Azkar uses the standard panel until the extension is available. After installing the extension, you may need to sign out and back in.</string>
@@ -623,7 +626,7 @@
     <string name="settingsPrayerPanelMenuExtended">Extended</string>
     <string name="settingsDesktopPrayerTaskbar">Show on the taskbar</string>
     <string name="settingsDesktopPrayerWindowsHint">Show the prayer time and countdown in the Windows taskbar. Turn this off to use the system tray.</string>
-    <string name="settingsPrayerCalculationHint">The convention that turns that place into prayer times.</string>
+    <string name="settingsPrayerCalculationHint">Choose the calculation method used in your area.</string>
     <string name="settingsPrayerCityLabel">City or place</string>
     <string name="settingsPrayerSearchLabel">Search for a city</string>
     <string name="settingsPrayerCurrentLocation">Current location</string>
@@ -659,8 +662,8 @@
     </plurals>
     <string name="reminderManagerTimePickerTitle">Choose a time</string>
     <string name="reminderManagerTimePickerClock">Open the clock dial</string>
-    <string name="reminderManagerTimePickerToggleDisplay">Type it instead</string>
-    <string name="reminderManagerTimePickerConfirm">Use this time</string>
+    <string name="reminderManagerTimePickerToggleDisplay">Type time</string>
+    <string name="reminderManagerTimePickerConfirm">Set time</string>
     <string name="reminderManagerTimePickerCancel">Cancel</string>
     <!-- Settings page: the rail that indexes the page, and the way out of it -->
     <string name="settingsNavGroup">Settings</string>
@@ -670,9 +673,9 @@
     <!-- Settings page: the reminders group. How a card is drawn is filed under Appearance, because it is
          a look setting; these two are what makes a reminder happen and how it is allowed to arrive. -->
     <string name="settingsNotificationsScheduleTitle">Reminder schedule</string>
-    <string name="settingsNotificationsScheduleHint">When the queue is on, and which passages it draws from.</string>
+    <string name="settingsNotificationsScheduleHint">Choose when to receive reminders and which remembrances to include.</string>
     <string name="settingsReminderCardTitle">Reminder card</string>
-    <string name="settingsReminderCardHint">How long a reminder stays up, where it appears, and how big it is.</string>
+    <string name="settingsReminderCardHint">Adjust how long cards stay on screen, their position and size.</string>
     <string name="settingsUpdatesTitle">About</string>
     <string name="settingsUpdatesBody">View the installed version and choose an update track.</string>
     <string name="settingsUpdateVersionTitle">Version</string>
@@ -688,7 +691,7 @@
     <string name="settingsUpdateCheck">Check for updates</string>
     <string name="settingsUpdateChecking">Checking for updates…</string>
     <string name="settingsUpdateDownload">Download update</string>
-    <string name="settingsUpdateDownloading">Downloading %1$s (%2$d%)</string>
+    <string name="settingsUpdateDownloading">Downloading %1$s (%2$s)</string>
     <string name="settingsUpdateInstall">Install and restart</string>
     <string name="settingsUpdateDowngradeWarning">This installs an older app version. It does not undo database changes made by newer versions.</string>
     <string name="settingsUpdateCopyDowngrade">Copy RPM downgrade commands</string>
@@ -713,4 +716,34 @@
     <string name="trayMenuHidePanel">Hide panel</string>
     <string name="trayMenuShowPanel">Show panel</string>
     <string name="trayPanelHiddenMessage">Azkar is still running in the system tray. Right-click its icon and select Show panel to bring it back.</string>
+    <string name="reminderManagerTimePickerDial">Use clock</string>
+    <string name="settingsSectionPath">%1$s  /  %2$s</string>
+    <string name="settingsDesktopPrayerSubtitle">Choose how to see prayer times on your desktop.</string>
+    <string name="homeViewCollections">View all</string>
+    <string name="openFavorite">Read more</string>
+    <string name="clearSearch">Clear search</string>
+    <string name="readingTimeUnderMinute">Under a minute</string>
+    <string name="readingTimeMinutes">%1$d min</string>
+    <string name="readingTimeHours">%1$d hr</string>
+    <string name="readingTimeHoursMinutes">%1$d hr %2$d min</string>
+    <string name="previewAmman">Amman, Jordan</string>
+    <string name="sessionPosition">Remembrance %1$d of %2$d</string>
+    <string name="collectionSessionActionComplete">Mark as read</string>
+    <string name="reminderManagerTimeExample">Enter a time like %1$s.</string>
+    <string name="collectionsDialogTagsNoMatch">No matching tags.</string>
+    <string name="collectionSelectMatches">Select matches</string>
+    <string name="trayTimeUnderMinute">&lt;1m</string>
+    <string name="trayTimeMinutes">%1$dm</string>
+    <string name="trayTimeHours">%1$dh</string>
+    <string name="trayTimeHoursMinutes">%1$dh %2$dm</string>
+    <string name="previewLongCollectionName">A selection of daily remembrances for the morning and evening</string>
+    <string name="previewLongCollectionDescription">A collection of remembrances and short supplications to read after Fajr, at sunset and before sleep. Choose a time and read at your own pace.</string>
+    <string name="previewLongTagName">Remembrances for the morning and evening</string>
+    <string name="previewQuietCollection">Quiet hours</string>
+    <string name="previewMorningPassage">Glory and praise be to Allah.</string>
+    <string name="previewSearchForgiveness">forgiveness</string>
+    <string name="libraryShowMoreResults">Show more results</string>
+    <string name="collectionSaveFailed">Could not save this collection. Your changes are still here. Try again.</string>
+    <string name="libraryClearFilters">Clear filters</string>
+    <string name="collectionRetrySave">Retry save</string>
 </resources>

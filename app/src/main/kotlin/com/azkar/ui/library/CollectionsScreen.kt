@@ -1,18 +1,25 @@
 package com.azkar.ui.library
 
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -21,16 +28,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.azkar.domain.model.RemembranceCollection
 import com.azkar.generated.resources.Res
+import com.azkar.generated.resources.clearSearch
 import com.azkar.generated.resources.collectionsActionAddToReminders
 import com.azkar.generated.resources.collectionsActionNew
 import com.azkar.generated.resources.collectionsActionRemoveFromReminders
@@ -41,28 +51,35 @@ import com.azkar.generated.resources.collectionsSearchEmptyHint
 import com.azkar.generated.resources.collectionsSearchEmptyTitle
 import com.azkar.generated.resources.collectionsToastTitle
 import com.azkar.generated.resources.libraryActionCopy
-import com.azkar.generated.resources.libraryActionCopyCopied
-import com.azkar.generated.resources.libraryActionFavorite
 import com.azkar.generated.resources.libraryActionRead
+import com.azkar.generated.resources.libraryClearFilters
+import com.azkar.generated.resources.libraryLoadFailed
+import com.azkar.generated.resources.libraryRetry
+import com.azkar.generated.resources.libraryRetryHint
+import com.azkar.generated.resources.libraryShowMoreResults
+import com.azkar.generated.resources.previewSearchForgiveness
 import com.azkar.ui.components.ActionIcons
 import com.azkar.ui.components.AzkarCard
 import com.azkar.ui.components.AzkarMenuItem
 import com.azkar.ui.components.ContextMenuHost
+import com.azkar.ui.components.SecondaryButton
 import com.azkar.ui.components.TooltipIconButton
 import com.azkar.ui.components.contextMenuTarget
 import com.azkar.ui.components.pressableClick
 import com.azkar.ui.components.rememberContextMenuState
+import com.azkar.ui.library.data.SearchGroup
+import com.azkar.ui.library.model.CollectionScope
 import com.azkar.ui.library.model.RemembranceTile
 import com.azkar.ui.library.model.TagOption
 import com.azkar.ui.preview.rememberPreviewCatalogue
-import com.azkar.ui.shell.NotificationPriority
 import com.azkar.ui.shell.ShowToast
 import com.azkar.ui.theme.AzkarTheme
 import com.azkar.ui.theme.AzkarVariantsPreview
 import com.azkar.ui.theme.CardSize
+import com.azkar.ui.theme.passageFont
+import com.azkar.ui.theme.readingScript
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -100,15 +117,32 @@ fun CollectionsScreen(
     sortStore: CollectionSortStore? = null,
 ) {
     val scope = rememberCoroutineScope { CoroutineName("CollectionsScreen") }
+
+    fun shelf(query: String = "") =
+        CollectionsState(
+            scope = scope,
+            catalogue = catalogue,
+            reminders = reminders,
+            sortStore = sortStore,
+            initialRemembranceQuery = query,
+        )
+    // A reader pushed above this entry can outlive the composition and its coroutine scope.
     val state =
-        remember(catalogue, reminders, sortStore) {
-            CollectionsState(
-                scope = scope,
-                catalogue = catalogue,
-                reminders = reminders,
-                sortStore = sortStore,
-            )
-        }
+        rememberSaveable(
+            catalogue,
+            reminders,
+            sortStore,
+            saver =
+                listSaver<CollectionsState, Any?>(
+                    save = { listOf(it.collectionQuery, it.scopeFilter.name, it.labelFilter) },
+                    restore = { saved ->
+                        shelf(saved[0] as String).apply {
+                            scopeFilter = CollectionScope.valueOf(saved[1] as String)
+                            labelFilter = saved[2] as Long?
+                        }
+                    },
+                ),
+        ) { shelf() }
     CollectionsScreenContent(
         state = state,
         onOpenCollection = onOpenCollection,
@@ -133,13 +167,10 @@ internal fun CollectionsScreenContent(
     modifier: Modifier = Modifier,
 ) {
     val activeLocale = AzkarTheme.locale
-    val scope = rememberCoroutineScope { CoroutineName("CollectionsScreenContent") }
     var editor by remember { mutableStateOf<CollectionEditorDraft?>(null) }
     var pendingDelete by remember { mutableStateOf<RemembranceCollection?>(null) }
 
     val toastTitle = stringResource(Res.string.collectionsToastTitle)
-    val copiedLabel = stringResource(Res.string.libraryActionCopyCopied)
-    val clipboard = LocalClipboard.current
 
     ShelfEffects(state = state, showToast = showToast, toastTitle = toastTitle)
 
@@ -160,12 +191,7 @@ internal fun CollectionsScreenContent(
                 },
                 onDelete = { collection -> pendingDelete = collection },
                 onRead = onOpenRemembrance,
-                onCopy = { text ->
-                    scope.launch {
-                        clipboard.setPlainText(text)
-                        showToast(toastTitle, copiedLabel, NotificationPriority.LOW)
-                    }
-                },
+                onCopy = passageCopyAction(showToast),
                 onManageTags = onManageTags,
             ),
         modifier = modifier,
@@ -231,32 +257,30 @@ internal fun CollectionsScreenEmptyLibraryPreview() {
 @AzkarVariantsPreview
 @Composable
 internal fun CollectionsScreenNoCollectionMatchesPreview() {
-    CollectionsScreenStatePreview(collectionQuery = stringResource(Res.string.collectionsNoMatchesTitle))
+    CollectionsScreenStatePreview(query = stringResource(Res.string.collectionsNoMatchesTitle))
 }
 
 @AzkarVariantsPreview
 @Composable
 internal fun CollectionsScreenRemembranceSearchResultsPreview() {
-    CollectionsScreenStatePreview(remembranceQuery = "forgiveness")
+    CollectionsScreenStatePreview(query = stringResource(Res.string.previewSearchForgiveness))
 }
 
 @Composable
 private fun CollectionsScreenStatePreview(
     emptyLibrary: Boolean = false,
-    collectionQuery: String = "",
-    remembranceQuery: String = "",
+    query: String = "",
 ) {
     val catalogue = rememberPreviewCatalogue(emptyLibrary = emptyLibrary)
     val scope = rememberCoroutineScope()
     val state =
-        remember(catalogue, scope, remembranceQuery) {
-            CollectionsState(scope, catalogue, initialRemembranceQuery = remembranceQuery)
+        remember(catalogue, scope, query) {
+            CollectionsState(scope, catalogue, initialRemembranceQuery = query)
         }
     LaunchedEffect(state) {
         state.loadLabels()
         state.loadData()
         while (state.loading) delay(10.milliseconds)
-        state.collectionQuery = collectionQuery
     }
     CollectionsScreenContent(
         state = state,
@@ -333,14 +357,26 @@ internal fun ShelfBody(
     Box(modifier = modifier) {
         when {
             state.loading && state.allCollections.isEmpty() -> {
-                CollectionsLoadingState(modifier = Modifier.height(STATE_BOX_HEIGHT))
+                CollectionsLoadingState(modifier = Modifier.heightIn(min = STATE_BOX_HEIGHT))
+            }
+
+            state.loadFailed -> {
+                CollectionsEmptyState(
+                    title = stringResource(Res.string.libraryLoadFailed),
+                    hint = stringResource(Res.string.libraryRetryHint),
+                    icon = Icons.Outlined.ErrorOutline,
+                    modifier = Modifier.heightIn(min = STATE_BOX_HEIGHT),
+                    action = {
+                        EmptyStateAction(ActionIcons.restart, stringResource(Res.string.libraryRetry), state::loadData)
+                    },
+                )
             }
 
             state.allCollections.isEmpty() && state.collectionQuery.isBlank() && !state.isSearchingRemembrances -> {
                 CollectionsEmptyState(
                     title = EmptyShelfTitle,
                     hint = EmptyShelfHint,
-                    modifier = Modifier.height(STATE_BOX_HEIGHT),
+                    modifier = Modifier.heightIn(min = STATE_BOX_HEIGHT),
                     action = {
                         EmptyStateAction(
                             icon = Icons.Filled.Add,
@@ -352,25 +388,59 @@ internal fun ShelfBody(
             }
 
             else -> {
-                Column(verticalArrangement = Arrangement.spacedBy(SEARCH_RESULTS_GAP)) {
-                    // The passage hits sit above the shelf rather than replacing it: the same word
-                    // can name a collection and appear inside a passage, and a search that answered
-                    // one of those and hid the other would be answering a question nobody asked.
-                    if (state.searchGroups.isNotEmpty()) {
-                        SearchResultsPane(state = state, onRead = callbacks.onRead, onCopy = callbacks.onCopy)
-                    }
-
-                    if (state.visibleCollections.isEmpty()) {
-                        CollectionsEmptyState(
-                            title = stringResource(Res.string.collectionsNoMatchesTitle),
-                            hint = stringResource(Res.string.collectionsNoMatchesHint),
-                            modifier = Modifier.height(STATE_BOX_HEIGHT),
-                        )
-                    } else {
-                        CollectionShelf(state = state, callbacks = callbacks)
-                    }
-                }
+                ShelfResults(state, callbacks)
             }
+        }
+    }
+}
+
+@Composable
+private fun ShelfResults(
+    state: CollectionsState,
+    callbacks: ShelfCallbacks,
+) {
+    val collections = state.visibleCollections
+    val groups = state.searchGroups
+    val searching = state.collectionQuery.isNotBlank()
+    Column(verticalArrangement = Arrangement.spacedBy(SEARCH_RESULTS_GAP)) {
+        if (collections.isNotEmpty()) CollectionShelf(state, callbacks)
+        if (groups.isNotEmpty()) {
+            SearchResultsPane(state, groups, callbacks.onRead, callbacks.onCopy)
+        } else if (collections.isEmpty() && !state.searchPending) {
+            CollectionsEmptyState(
+                title =
+                    stringResource(
+                        if (searching) Res.string.collectionsSearchEmptyTitle else Res.string.collectionsNoMatchesTitle,
+                    ),
+                hint =
+                    stringResource(
+                        if (searching) Res.string.collectionsSearchEmptyHint else Res.string.collectionsNoMatchesHint,
+                    ),
+                modifier = Modifier.heightIn(min = STATE_BOX_HEIGHT),
+                icon = Icons.Outlined.Search,
+                action = {
+                    ShelfRecoveryActions(state)
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun ShelfRecoveryActions(state: CollectionsState) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (state.collectionQuery.isNotBlank()) {
+            EmptyStateAction(
+                icon = ActionIcons.dismiss,
+                description = stringResource(Res.string.clearSearch),
+                onClick = { state.onSearchQueryChanged("") },
+            )
+        }
+        if (state.hasFilters) {
+            SecondaryButton(text = stringResource(Res.string.libraryClearFilters), onClick = state::clearFilters)
         }
     }
 }
@@ -449,42 +519,8 @@ private fun CollectionEditorHost(
                 onPickCover = { title -> state.pickCoverImage(title) },
             ),
         onDismiss = onDismiss,
-        onConfirm = { name, description, tagNames, coverImagePath, translations ->
-            onDismiss()
-            when (draft.mode) {
-                CollectionEditorMode.CREATE -> {
-                    state.createCollection(
-                        name = name,
-                        description = description,
-                        tagNames = tagNames,
-                        coverImagePath = coverImagePath,
-                        translations = translations,
-                        nameLocale = draft.nameLocale,
-                        onCreated = {},
-                    )
-                }
-
-                CollectionEditorMode.EDIT -> {
-                    state.editCollection(
-                        id = draft.collectionId,
-                        name = name,
-                        description = description,
-                        tagNames = tagNames,
-                        coverImagePath = coverImagePath,
-                        translations = translations,
-                        nameLocale = draft.nameLocale,
-                        tagLocale = activeLocale,
-                    )
-                }
-
-                CollectionEditorMode.DUPLICATE -> {
-                    state.duplicateCollection(
-                        id = draft.collectionId,
-                        newName = name,
-                        nameLocale = draft.nameLocale,
-                    )
-                }
-            }
+        onConfirm = { submitted ->
+            submitted.save(state.catalogue, activeLocale, onDismiss)
         },
     )
 }
@@ -496,7 +532,7 @@ private fun CollectionDeleteHost(
     onDismiss: () -> Unit,
 ) {
     ConfirmCollectionDeleteDialog(
-        name = collection.name,
+        name = collection.displayName(AzkarTheme.locale),
         onDismiss = onDismiss,
         onConfirm = {
             onDismiss()
@@ -509,42 +545,31 @@ private fun CollectionDeleteHost(
 
 // ---- cross-collection search ------------------------------------------------------------------------
 
-/**
- * What the hub's search box found, grouped by the collection each hit came from.
- *
- * The grouping is not decoration: the same remembrance is legitimately in six collections, and six
- * identical flat rows are indistinguishable from six different results. The header is also the way
- * back into the collection the hit was found in.
- *
- * A plain column rather than a `LazyColumn`, because the shelf column around it is the scroll
- * container now and a second vertical scroll inside one has no bounded height to measure against.
- * The results are bounded by the catalogue anyway, so there was never a list long enough to need
- * recycling.
- */
+/** Each group identifies one collection. Page the hits inside the shelf's existing scroll container. */
 @Composable
 private fun SearchResultsPane(
     state: CollectionsState,
+    groups: List<SearchGroup>,
     onRead: (Long) -> Unit,
     onCopy: (String) -> Unit,
 ) {
-    val groups = state.searchGroups
-    if (groups.isEmpty()) {
-        CollectionsEmptyState(
-            title = stringResource(Res.string.collectionsSearchEmptyTitle),
-            hint = stringResource(Res.string.collectionsSearchEmptyHint),
-            modifier = Modifier.height(STATE_BOX_HEIGHT),
-        )
-        return
-    }
+    var limit by rememberSaveable(state.remembranceQuery) { mutableStateOf(SEARCH_PAGE_SIZE) }
     val colors = AzkarTheme.colors
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(SEARCH_RESULTS_GAP),
     ) {
-        groups.forEach { group ->
+        var remaining = limit
+        for (group in groups) {
+            if (remaining == 0) break
+            val hits = group.results.take(remaining)
+            remaining -= hits.size
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = group.collectionName,
+                    modifier = Modifier.weight(1f, fill = false),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     color = colors.textPrimary,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
@@ -563,7 +588,7 @@ private fun SearchResultsPane(
                 )
             }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                group.results.forEach { hit ->
+                hits.forEach { hit ->
                     val tile = state.presenter.toTile(hit, state.membershipCounts.collectionsIn(hit.id ?: -1L))
                     SearchResultRow(
                         tile = tile,
@@ -571,13 +596,19 @@ private fun SearchResultsPane(
                             SearchHitActions(
                                 onRead = { onRead(tile.id) },
                                 onToggleFavorite = { state.toggleFavorite(tile.id) },
-                                onCopy = { onCopy(tile.primaryPreview) },
+                                onCopy = { onCopy(state.presenter.readingPassage(hit).copyText) },
                                 onToggleReminder = { state.setReminderPick(tile.id, !state.isPicked(tile.id)) },
                                 inReminders = state.isPicked(tile.id),
                             ),
                     )
                 }
             }
+        }
+        if (groups.sumOf { it.results.size } > limit) {
+            SecondaryButton(
+                text = stringResource(Res.string.libraryShowMoreResults),
+                onClick = { limit += SEARCH_PAGE_SIZE },
+            )
         }
     }
 }
@@ -609,63 +640,98 @@ private fun SearchResultRow(
     tile: RemembranceTile,
     actions: SearchHitActions,
 ) {
-    val colors = AzkarTheme.colors
+    val source = remember { MutableInteractionSource() }
+    val focused by source.collectIsFocusedAsState()
+    val shape = RoundedCornerShape(12.dp)
     val menu = rememberContextMenuState()
     AzkarCard(
         modifier =
             Modifier
                 .contextMenuTarget(menu)
                 .fillMaxWidth()
-                .pressableClick(scale = 1f, onClick = actions.onRead),
+                .then(if (focused) Modifier.border(2.dp, AzkarTheme.colors.primaryStrong, shape) else Modifier)
+                .pressableClick(interactionSource = source, scale = 1f, onClick = actions.onRead),
         size = CardSize.SM,
-        shape = RoundedCornerShape(12.dp),
+        shape = shape,
         contentPadding = 12.dp,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = tile.category,
-                    color = colors.primary,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = tile.primaryPreview,
-                    color = colors.textPrimary,
-                    fontSize = 14.sp,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            if (maxWidth < 320.dp * LocalDensity.current.fontScale) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    SearchHitSummary(tile)
+                    SearchHitActionsRow(tile, actions, Modifier.align(Alignment.End))
+                }
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SearchHitSummary(tile, Modifier.weight(1f))
+                    Spacer(Modifier.width(10.dp))
+                    SearchHitActionsRow(tile, actions)
+                }
             }
-            Spacer(Modifier.width(10.dp))
-            TooltipIconButton(
-                icon = ActionIcons.reminder(actions.inReminders),
-                tooltip =
-                    stringResource(
-                        if (actions.inReminders) {
-                            Res.string.collectionsActionRemoveFromReminders
-                        } else {
-                            Res.string.collectionsActionAddToReminders
-                        },
-                    ),
-                onClick = actions.onToggleReminder,
-            )
-            TooltipIconButton(
-                icon = ActionIcons.favorite(tile.isFavorite),
-                tooltip = stringResource(Res.string.libraryActionFavorite),
-                onClick = actions.onToggleFavorite,
-                favorite = tile.isFavorite,
-            )
-            TooltipIconButton(
-                icon = Icons.Filled.ContentCopy,
-                tooltip = stringResource(Res.string.libraryActionCopy),
-                onClick = actions.onCopy,
-            )
             ContextMenuHost(items = searchHitMenuItems(tile = tile, actions = actions), state = menu)
         }
+    }
+}
+
+@Composable
+private fun SearchHitSummary(
+    tile: RemembranceTile,
+    modifier: Modifier = Modifier,
+) {
+    val arabic = tile.primaryPreview.readingScript() == Character.UnicodeScript.ARABIC
+    Column(modifier) {
+        Text(
+            text = tile.category,
+            color = AzkarTheme.colors.primaryStrong,
+            fontSize = 13.sp,
+            lineHeight = 20.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = tile.primaryPreview,
+            fontFamily = passageFont(tile.primaryPreview),
+            lineHeight = if (arabic) 29.sp else 23.sp,
+            color = AzkarTheme.colors.textPrimary,
+            fontSize = if (arabic) 19.sp else 15.sp,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+    }
+}
+
+@Composable
+private fun SearchHitActionsRow(
+    tile: RemembranceTile,
+    actions: SearchHitActions,
+    modifier: Modifier = Modifier,
+) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        TooltipIconButton(
+            icon = ActionIcons.reminder(actions.inReminders),
+            tooltip =
+                stringResource(
+                    if (actions.inReminders) {
+                        Res.string.collectionsActionRemoveFromReminders
+                    } else {
+                        Res.string.collectionsActionAddToReminders
+                    },
+                ),
+            onClick = actions.onToggleReminder,
+        )
+        TooltipIconButton(
+            icon = ActionIcons.favorite(tile.isFavorite),
+            tooltip = favoriteActionLabel(tile.isFavorite),
+            onClick = actions.onToggleFavorite,
+            favorite = tile.isFavorite,
+        )
+        TooltipIconButton(
+            icon = Icons.Filled.ContentCopy,
+            tooltip = stringResource(Res.string.libraryActionCopy),
+            onClick = actions.onCopy,
+        )
     }
 }
 
@@ -688,7 +754,7 @@ private fun searchHitMenuItems(
             icon = ActionIcons.read,
         ),
         AzkarMenuItem(
-            label = stringResource(Res.string.libraryActionFavorite),
+            label = favoriteActionLabel(tile.isFavorite),
             onClick = actions.onToggleFavorite,
             icon = ActionIcons.favorite(tile.isFavorite),
         ),
@@ -727,3 +793,5 @@ private val STATE_BOX_HEIGHT = 300.dp
 
 /** The gap between one group of passage hits and the next, and between the hits and the shelf. */
 private val SEARCH_RESULTS_GAP = 16.dp
+
+private const val SEARCH_PAGE_SIZE = 10

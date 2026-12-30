@@ -7,12 +7,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyGridItemScope
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
@@ -28,8 +25,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.azkar.domain.model.RemembranceCollection
@@ -79,20 +76,14 @@ internal fun DetailLazyPage(
         val usable = maxWidth - DETAIL_PAGE_PADDING * 2
         val columns =
             if (grid) {
-                fittedColumns(available = usable, gap = MEMBER_GAP, minWidth = MEMBER_TILE_MIN_WIDTH)
+                val minWidth = MEMBER_TILE_MIN_WIDTH * LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
+                fittedColumns(available = usable, gap = MEMBER_GAP, minWidth = minWidth)
             } else {
                 1
             }
         val reorder = remember { MemberReorderState() }
         reorder.columns = columns
         val row = MemberRow(detail = detail, actions = members, tiles = detail.visibleMemberTiles(), reorder = reorder)
-        val tileWidth =
-            if (grid) {
-                fittedCellWidth(available = usable, columns = columns, gap = MEMBER_GAP)
-            } else {
-                0.dp
-            }
-
         LazyVerticalGrid(
             columns = GridCells.Fixed(columns),
             contentPadding = PaddingValues(DETAIL_PAGE_PADDING),
@@ -103,7 +94,7 @@ internal fun DetailLazyPage(
             detail.collection?.let { collection ->
                 regionItem(collection, detail, collections, dialogs, navigation)
             }
-            membersOrState(collections, row, grid, tileWidth, footer)
+            membersOrState(collections, row, grid, footer)
             infoLine(collections)
         }
     }
@@ -146,7 +137,6 @@ private fun LazyGridScope.membersOrState(
     collections: CollectionsCatalogue,
     row: MemberRow,
     grid: Boolean,
-    tileWidth: Dp,
     footer: DetailFooterActions,
 ) {
     when (val stage = detailStage(collections, row.detail)) {
@@ -165,7 +155,7 @@ private fun LazyGridScope.membersOrState(
                         tile = tile,
                         index = index,
                         row = row,
-                        modifier = memberTileModifier(grid, tileWidth),
+                        modifier = Modifier.fillMaxWidth().animateItem(),
                         asRow = !grid,
                     )
                 }
@@ -179,28 +169,6 @@ private fun LazyGridScope.membersOrState(
         }
     }
 }
-
-/**
- * The shape one member takes: a fixed cell in the grid, the full width in the list.
- *
- * [animateItem] is the sanctioned settle: when the drop lands and the page reorders, the tiles that
- * gave way glide to their new homes instead of jumping. It needs a key to find the moved tile by,
- * which is why every member above is keyed by its id.
- */
-private fun LazyGridItemScope.memberTileModifier(
-    grid: Boolean,
-    tileWidth: Dp,
-): Modifier =
-    (
-        if (grid) {
-            Modifier
-                .width(
-                    tileWidth,
-                ).height(MEMBER_TILE_HEIGHT)
-        } else {
-            Modifier.fillMaxWidth()
-        }
-    ).animateItem()
 
 /** The "Loading…" / "Couldn't load…" footer, last in the scroll. */
 private fun LazyGridScope.infoLine(collections: CollectionsCatalogue) {
@@ -270,7 +238,7 @@ private fun tileWithReorder(
         RemembranceTileCard(
             tile = tile,
             actions = tileActions,
-            modifier = placed,
+            modifier = placed.testTag("member-tile-${tile.id}"),
             selected = tile.id in detail.selectedToRemove,
             memberCount = detail.memberCount,
             dragGesture = dragGesture,

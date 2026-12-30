@@ -1,12 +1,17 @@
 package com.azkar.ui.shell
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
@@ -117,6 +122,7 @@ internal fun ReminderScheduleCard(
         }
 
         if (config.enabled) ReminderPauseRow(config, schedule)
+        HorizontalDivider(color = AzkarTheme.colors.border, modifier = Modifier.padding(vertical = 6.dp))
 
         SelectRow(
             label = stringResource(Res.string.reminderManagerQueueModeLabel),
@@ -139,6 +145,7 @@ internal fun ReminderScheduleCard(
             )
         }
         CadenceRows(config = config, schedule = schedule, enabled = config.enabled)
+        HorizontalDivider(color = AzkarTheme.colors.border, modifier = Modifier.padding(vertical = 6.dp))
         DaysRow(config = config, schedule = schedule, enabled = config.enabled)
         if (config.cadence == QueueCadence.INTERVAL) {
             WindowRow(config = config, schedule = schedule, enabled = config.enabled)
@@ -232,16 +239,19 @@ private fun DaysRow(
     schedule: ReminderScheduleEditor,
     enabled: Boolean,
 ) {
-    SettingRow(
-        label = stringResource(Res.string.reminderManagerQueueDaysLabel),
-        hint = stringResource(Res.string.reminderManagerQueueDaysHint),
-        enabled = enabled,
-    ) {
+    val colors = AzkarTheme.colors
+    Column(verticalArrangement = Arrangement.spacedBy(AzkarSpacing.xs)) {
+        Text(
+            text = stringResource(Res.string.reminderManagerQueueDaysLabel),
+            color = if (enabled) colors.textPrimary else colors.textSecondary,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+        HintText(stringResource(Res.string.reminderManagerQueueDaysHint))
         AzkarDayPicker(
             activeDays = config.activeDays,
             onDayChange = schedule::setDayActive,
             dayLabel = ::activeDayLabel,
-            modifier = Modifier.width(320.dp),
             enabled = enabled,
         )
     }
@@ -268,21 +278,29 @@ private fun WindowRow(
             fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(AzkarSpacing.md)) {
-            LabelledTimePicker(
-                label = stringResource(Res.string.reminderManagerQueueWindowStart),
-                minuteOfDay = config.windowStartMinute,
-                onMinuteChange = schedule::setWindowStart,
-                modifier = Modifier.weight(1f),
-                enabled = enabled,
-            )
-            LabelledTimePicker(
-                label = stringResource(Res.string.reminderManagerQueueWindowEnd),
-                minuteOfDay = config.windowEndMinute,
-                onMinuteChange = schedule::setWindowEnd,
-                modifier = Modifier.weight(1f),
-                enabled = enabled,
-            )
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val stack = maxWidth < 340.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                maxItemsInEachRow = if (stack) 1 else 2,
+                horizontalArrangement = Arrangement.spacedBy(AzkarSpacing.md),
+                verticalArrangement = Arrangement.spacedBy(AzkarSpacing.sm),
+            ) {
+                LabelledTimePicker(
+                    label = stringResource(Res.string.reminderManagerQueueWindowStart),
+                    minuteOfDay = config.windowStartMinute,
+                    onMinuteChange = schedule::setWindowStart,
+                    modifier = Modifier.weight(1f),
+                    enabled = enabled,
+                )
+                LabelledTimePicker(
+                    label = stringResource(Res.string.reminderManagerQueueWindowEnd),
+                    minuteOfDay = config.windowEndMinute,
+                    onMinuteChange = schedule::setWindowEnd,
+                    modifier = Modifier.weight(1f),
+                    enabled = enabled,
+                )
+            }
         }
         HintText(stringResource(Res.string.reminderManagerQueueWindowHint))
     }
@@ -310,7 +328,12 @@ private fun LabelledTimePicker(
             fontSize = 11.sp,
             fontWeight = FontWeight.SemiBold,
         )
-        AzkarTimePicker(minuteOfDay = minuteOfDay, onMinuteChange = onMinuteChange, enabled = enabled)
+        AzkarTimePicker(
+            minuteOfDay = minuteOfDay,
+            onMinuteChange = onMinuteChange,
+            enabled = enabled,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 

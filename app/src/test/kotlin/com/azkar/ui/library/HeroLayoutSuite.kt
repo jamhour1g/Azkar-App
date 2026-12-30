@@ -10,7 +10,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SkikoComposeUiTest
-import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
@@ -224,8 +225,8 @@ val HeroLayoutSuite by testSuite("the collection band holds its own copy") {
             resetRecompositionCounts()
             mainClock.advanceTimeBy(100)
 
-            onNodeWithContentDescription("Add to Collection").assertExists()
-            onNodeWithContentDescription("Create Remembrance").assertExists()
+            onNodeWithText("Add to Collection").assertIsDisplayed().assertHasClickAction()
+            onNodeWithText("Create Remembrance").assertIsDisplayed().assertHasClickAction()
             onNodeWithTag(BAND).assertTrackedStable(expectedFunction = "CollectionDetailHero")
         }
     }

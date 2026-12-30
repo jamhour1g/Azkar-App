@@ -42,6 +42,7 @@ data class FavoriteState(
     val navigationEnabled: Boolean,
     val position: Int,
     val total: Int,
+    val remembranceId: Long? = null,
 )
 
 /**
@@ -137,6 +138,7 @@ class FavoritesState(
             navigationEnabled = favorites.size > 1,
             position = index + 1,
             total = favorites.size,
+            remembranceId = remembrance.id,
         )
     }
 

@@ -822,6 +822,14 @@ val CollectionFilteringSuite by testSuite("Narrowing, ordering and searching the
         assertThat(groups.map { it.collectionName }).containsExactly("Evening Azkar", "Morning Azkar")
     }
 
+    test("Arabic search ignores vowel marks and elongation in either direction") {
+        val passage = remembrance(id = 4L, text = "سُبْحَـانَ الله")
+        assertThat(CollectionFiltering.matchesRemembrance(passage, "سبحان")).isTrue()
+        assertThat(CollectionFiltering.matchesRemembrance(passage, "سُبْحان")).isTrue()
+        assertThat(CollectionFiltering.matchesRemembrance(passage, "سبحانه")).isFalse()
+        assertThat(CollectionFiltering.matchesQuery(officialCollection(id = 8L, name = "الصباح"), "الصَّـباح")).isTrue()
+    }
+
     test("a query reaches a translation in a locale other than the one on screen") {
         val arabic = remembrance(id = 4L, text = "Morning supplication")
 

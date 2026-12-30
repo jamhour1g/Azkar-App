@@ -16,7 +16,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -66,6 +65,7 @@ import com.azkar.ui.components.AzkarIcons
 import com.azkar.ui.components.AzkarOutlinedField
 import com.azkar.ui.components.HintText
 import com.azkar.ui.components.PrimaryButton
+import com.azkar.ui.components.SearchField
 import com.azkar.ui.components.SecondaryButton
 import com.azkar.ui.library.AzkarDropdown
 import com.azkar.ui.notifications.LocationNotice
@@ -119,11 +119,10 @@ internal fun SettingsPrayerLocationSection(
             CurrentPrayerLocation(location)
             SettingsRowDivider()
             SettingsFieldRow(label = stringResource(Res.string.settingsPrayerSearchLabel)) {
-                AzkarOutlinedField(
+                SearchField(
                     value = settings.prayer.searchQuery,
                     onValueChange = settings.prayer::updateSearchQuery,
                     placeholder = stringResource(Res.string.settingsPrayerSearchPlaceholder),
-                    leadingIcon = Icons.Default.Search,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }

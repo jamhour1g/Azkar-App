@@ -1,7 +1,7 @@
 package com.azkar.ui.library
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -9,17 +9,15 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.unit.dp
 import com.azkar.domain.model.RecitationProgress
 import com.azkar.domain.model.Remembrance
@@ -46,11 +44,10 @@ import com.azkar.generated.resources.collectionsActionUnfavorite
 import com.azkar.generated.resources.collectionsActionUnpin
 import com.azkar.generated.resources.collectionsDuplicateNameSuffix
 import com.azkar.generated.resources.collectionsToastTitle
-import com.azkar.generated.resources.libraryActionCopyCopied
 import com.azkar.generated.resources.remembranceCreateActionOpen
 import com.azkar.ui.components.ActionIcons
 import com.azkar.ui.components.AzkarMenuItem
-import com.azkar.ui.components.AzkarOutlinedField
+import com.azkar.ui.components.SearchField
 import com.azkar.ui.components.SettingRow
 import com.azkar.ui.components.StepperControl
 import com.azkar.ui.library.data.CollectionPresenter.Companion.ARABIC_LOCALE
@@ -61,12 +58,9 @@ import com.azkar.ui.preview.PREVIEW_COLLECTION_ID
 import com.azkar.ui.preview.previewFixtureInstant
 import com.azkar.ui.preview.previewReminders
 import com.azkar.ui.preview.rememberPreviewCatalogue
-import com.azkar.ui.shell.NotificationPriority
 import com.azkar.ui.shell.ShowToast
 import com.azkar.ui.theme.AzkarTheme
 import com.azkar.ui.theme.AzkarVariantsPreview
-import kotlinx.coroutines.CoroutineName
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
@@ -183,6 +177,8 @@ internal fun CollectionRegion(
         Spacer(Modifier.height(DETAIL_REGION_GAP))
     }
 
+    if (detail.memberCount == 0) return
+
     // Progress is printed here rather than in a card of its own between the band and the members: it
     // is a fact about the collection rather than a way of changing it, so it sits with the other
     // facts, and a summary that owns a bordered box is one more thing to read past before the first
@@ -204,16 +200,13 @@ internal fun CollectionRegion(
                 onViewSelected = detail::setMemberView,
             ),
     )
-    if (detail.memberCount > 0) {
-        Spacer(Modifier.height(DETAIL_REGION_GAP))
-        AzkarOutlinedField(
-            value = detail.memberQuery,
-            onValueChange = detail::onMemberQueryChanged,
-            placeholder = stringResource(Res.string.collectionDetailSearchHint),
-            leadingIcon = Icons.Filled.Search,
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
+    Spacer(Modifier.height(DETAIL_REGION_GAP))
+    SearchField(
+        value = detail.memberQuery,
+        onValueChange = detail::onMemberQueryChanged,
+        placeholder = stringResource(Res.string.collectionDetailSearchHint),
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 /**
@@ -376,18 +369,15 @@ internal fun memberActions(
     onOpenRemembrance: (Long) -> Unit,
     showToast: ShowToast,
 ): MemberActions {
-    val clipboard = LocalClipboard.current
-    val scope = rememberCoroutineScope { CoroutineName("memberActions") }
-    val toastTitle = stringResource(Res.string.collectionsToastTitle)
-    val copiedLabel = stringResource(Res.string.libraryActionCopyCopied)
+    val copyPassage = passageCopyAction(showToast)
     return MemberActions(
         onRead = onOpenRemembrance,
         onToggleFavorite = collections::toggleFavorite,
-        onCopy = { text ->
-            scope.launch {
-                clipboard.setPlainText(text)
-                showToast(toastTitle, copiedLabel, NotificationPriority.LOW)
-            }
+        onCopy = { id ->
+            collections.allRemembrances
+                .findById(
+                    id,
+                )?.let { copyPassage(collections.presenter.readingPassage(it).copyText) }
         },
         onRequestEdit = { id ->
             dialogs.editingRemembrance = collections.allRemembrances.findById(id)
@@ -721,7 +711,10 @@ internal fun DetailStatePanel(
                 hint = stringResource(Res.string.collectionDetailEmptyHint),
                 modifier = panel,
                 action = {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         if (!detail.isUncategorized && !detail.isFavoritesCollection) {
                             EmptyStateAction(
                                 icon = ActionIcons.addMembers,
@@ -772,7 +765,7 @@ internal fun memberTileActions(
     RemembranceTileActions(
         onRead = { actions.onRead(tile.id) },
         onToggleFavorite = { actions.onToggleFavorite(tile.id) },
-        onCopy = { actions.onCopy(tile.primaryPreview) },
+        onCopy = { actions.onCopy(tile.id) },
         onEdit = { actions.onRequestEdit(tile.id) },
         onRemoveFromCollection = actions.onRequestRemove?.let { onRemove -> { onRemove(tile.id) } },
         onDelete = { actions.onRequestDelete(tile.id) },
@@ -825,7 +818,7 @@ internal data class DetailNavigation(
 internal data class MemberActions(
     val onRead: (Long) -> Unit,
     val onToggleFavorite: (Long) -> Unit,
-    val onCopy: (String) -> Unit,
+    val onCopy: (Long) -> Unit,
     val onRequestEdit: (Long) -> Unit,
     val onRequestRemove: ((Long) -> Unit)?,
     val onRequestDelete: (Long) -> Unit,
@@ -853,37 +846,8 @@ private fun DetailEditorHost(
                 onPickCover = { title -> collections.pickCoverImage(title) },
             ),
         onDismiss = onDismiss,
-        onConfirm = { name, description, tagNames, coverImagePath, translations ->
-            onDismiss()
-            when (draft.mode) {
-                // A collection is only created from the shelf, so the editor here never opens in this
-                // mode; the branch exists rather than a `create` call that would put a new row on the
-                // shelf while the user is reading someone else's collection.
-                CollectionEditorMode.CREATE -> {}
-
-                CollectionEditorMode.EDIT -> {
-                    collections.editCollection(
-                        id = draft.collectionId,
-                        name = name,
-                        description = description,
-                        tagNames = tagNames,
-                        coverImagePath = coverImagePath,
-                        translations = translations,
-                        nameLocale = draft.nameLocale,
-                        tagLocale = activeLocale,
-                    )
-                }
-
-                // Only the name travels: a duplicate starts clean, and inheriting the cover would
-                // leave two collections pointing at one file that either of them could delete.
-                CollectionEditorMode.DUPLICATE -> {
-                    collections.duplicateCollection(
-                        id = draft.collectionId,
-                        newName = name,
-                        nameLocale = draft.nameLocale,
-                    )
-                }
-            }
+        onConfirm = { submitted ->
+            submitted.save(collections, activeLocale, onDismiss)
         },
     )
 }
@@ -897,14 +861,13 @@ private fun DetailDeleteHost(
     onDismiss: () -> Unit,
 ) {
     ConfirmCollectionDeleteDialog(
-        name = collection.name,
+        name = collection.displayName(AzkarTheme.locale),
         onDismiss = onDismiss,
         onConfirm = {
             onDismiss()
-            collections.deleteCollection(collectionId)
-            // The page is about the row that just went away, so leaving it up would greet a
-            // successful delete with "that collection is gone".
-            onBack()
+            collections.deleteCollection(collectionId) { deleted ->
+                if (deleted) onBack()
+            }
         },
     )
 }
@@ -1100,23 +1063,3 @@ internal val MEMBER_TILE_MIN_WIDTH = 250.dp
  */
 internal const val REGION_KEY = "region"
 internal const val INFO_KEY = "info"
-
-/**
- * Every member card's height, so the grid reads as a grid.
- *
- * Not a guess at the tallest card — it is the card's budget, and the card's own constants add up to
- * it: 86dp of wash, then 14dp of padding, three lines of 17sp passage at the 24sp line box they
- * actually occupy, 6dp, two lines of 12sp translation at 17sp, a weighted gap that takes whatever is
- * left, the reference line, 8dp, the divider, 8dp, the 26dp footer row and 14dp of padding. That comes
- * to 282, and this is 292.
- *
- * Over-provisioned on purpose, and the extra room is the safe direction: the weighted gap inside the
- * card turns the slack into air above the divider, whereas coming up short pushes the footer off the
- * bottom of the card and clips it. A screenshot of this page is what caught the previous version at
- * 256, which was sized from nominal font sizes rather than from the line boxes Compose lays text out
- * in.
- *
- * The agreement is not to be edited on one side alone. The card clips rather than scrolls, so a line
- * added without raising this does not push the footer down — it deletes it.
- */
-internal val MEMBER_TILE_HEIGHT = 292.dp

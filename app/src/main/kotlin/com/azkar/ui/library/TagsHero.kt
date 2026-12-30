@@ -9,16 +9,16 @@ package com.azkar.ui.library
  */
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -37,7 +37,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -53,14 +52,11 @@ import com.azkar.generated.resources.tagsTitle
 import com.azkar.i18n.usesArabicTypeface
 import com.azkar.ui.components.AzkarIcons
 import com.azkar.ui.components.AzkarSurfaceCard
-import com.azkar.ui.components.KhatimPattern
-import com.azkar.ui.components.mirrorHorizontalGradient
+import com.azkar.ui.components.PatternedHeroBackdrop
 import com.azkar.ui.theme.AzkarSpacing
 import com.azkar.ui.theme.AzkarTheme
 import com.azkar.ui.theme.AzkarVariantsPreview
 import com.azkar.ui.theme.AzkarWidePreview
-import com.azkar.ui.theme.isRtlLayout
-import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -68,18 +64,7 @@ import org.jetbrains.compose.resources.stringResource
  * The band across the top: the page's name, a way back, the one control that adds, and what the whole
  * vocabulary adds up to.
  *
- * It is the collection detail band, in every part that carries the app's look: the same three painted
- * layers, the same back link, the same brand-gradient badge, the same pill for the action, the same
- * [HeroFact] strip, and the same radius, inset and gaps to the dp. All of those are borrowed rather
- * than restated, because the two bands sit one navigation apart and a reader who has seen one has seen
- * the other — so a difference between them does not read as a design choice, it reads as this page
- * having been forgotten.
- *
- * The three layers are the reason this band was rebuilt. It used to carry the artwork under a plain
- * vertical wash with a mosque glyph floated in the corner; the collection band carries the artwork
- * under an RTL-aware wash *and* the [KhatimPattern] texture. That texture is what makes the two
- * look like the same object, and the extra mosque was not helping: the illustration already is the
- * app's artwork and already has a mosque in it.
+ * Shares the geometric backdrop, back link, badge and facts strip with [CollectionDetailHero].
  *
  * The height is a sum of the copy alone and the copy is anchored to the top, both of them borrowed
  * from [CollectionDetailHero]. That band is where these two habits came from and they are worth
@@ -105,16 +90,16 @@ internal fun TagsHero(
     // arithmetic that justifies it are two names apart and can only disagree by being edited apart.
     val height = if (AzkarTheme.locale.usesArabicTypeface) HERO_HEIGHT_ARABIC else HERO_HEIGHT_LATIN
     AzkarSurfaceCard(
-        modifier = modifier.fillMaxWidth().height(height),
+        modifier = modifier.fillMaxWidth().heightIn(min = height),
         shape = RoundedCornerShape(HERO_SHAPE),
         background = SolidColor(colors.background),
         elevation = 0.dp,
         border = BorderStroke(1.dp, colors.border),
         contentPadding = 0.dp,
     ) {
-        HeroBackdrop()
+        PatternedHeroBackdrop()
         Column(
-            modifier = Modifier.fillMaxSize().padding(HERO_INSET),
+            modifier = Modifier.fillMaxWidth().padding(HERO_INSET),
             verticalArrangement = Arrangement.spacedBy(HERO_GAP),
         ) {
             HeroNavRow(onBack = onBack, onCreate = onCreate)
@@ -122,37 +107,6 @@ internal fun TagsHero(
             TagHeroStats(stats)
         }
     }
-}
-
-/**
- * The three layers the band is painted on: the artwork, the wash that makes the copy legible over it,
- * and the pattern.
- *
- * This is [CollectionDetailHero]'s `HeroBackdrop` by another name, written out rather than shared
- * only because the original is private to its file. The three have to stay in this order — the
- * pattern sits *over* the artwork, not behind it — and the wash is mirrored rather than fixed because
- * the copy is at the leading edge, which in Arabic is the right-hand one.
- */
-@Composable
-private fun HeroBackdrop() {
-    val colors = AzkarTheme.colors
-    Image(
-        painter = painterResource(heroIllustration()),
-        contentDescription = null,
-        modifier = Modifier.fillMaxSize(),
-        contentScale = ContentScale.Crop,
-        alignment = Alignment.BottomEnd,
-    )
-    Box(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .background(mirrorHorizontalGradient(HeroScrim(colors), isRtlLayout())),
-    )
-    KhatimPattern(
-        tint = colors.artPatternTint,
-        modifier = Modifier.fillMaxSize(),
-    )
 }
 
 /**
@@ -168,16 +122,17 @@ private fun HeroNavRow(
     onCreate: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(
+    FlowRow(
         modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         HeroPill(
             icon = Icons.AutoMirrored.Filled.ArrowBack,
             label = stringResource(Res.string.tagsActionBack),
             onClick = onBack,
         )
-        Spacer(Modifier.weight(1f))
         HeroPill(
             icon = Icons.Filled.Add,
             label = stringResource(Res.string.tagsActionNew),
@@ -258,24 +213,28 @@ private fun TagHeroStats(
     stats: TagStats,
     modifier: Modifier = Modifier,
 ) {
-    Row(
+    FlowRow(
         modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
+        itemVerticalAlignment = Alignment.CenterVertically,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
         horizontalArrangement = Arrangement.spacedBy(HERO_FACT_GAP),
     ) {
         HeroFact(
             icon = Icons.AutoMirrored.Filled.Label,
             text = pluralStringResource(Res.plurals.tagsStatTags, stats.total, stats.total),
         )
-        HeroFactDivider()
         HeroFact(
             icon = AzkarIcons.BookOpen,
             text = stringResource(Res.string.tagsStatCollections, stats.usedInCollections),
         )
-        HeroFactDivider()
         HeroFact(
             icon = Icons.AutoMirrored.Outlined.FormatListBulleted,
-            text = stringResource(Res.string.tagsStatRemembrances, stats.taggedRemembrances),
+            text =
+                pluralStringResource(
+                    Res.plurals.tagsStatRemembrances,
+                    stats.taggedRemembrances,
+                    stats.taggedRemembrances,
+                ),
         )
     }
 }

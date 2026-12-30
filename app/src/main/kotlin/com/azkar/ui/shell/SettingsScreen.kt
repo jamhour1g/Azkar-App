@@ -1,5 +1,6 @@
 package com.azkar.ui.shell
 
+import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,6 +18,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollbarAdapter
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -32,14 +37,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.azkar.generated.resources.Res
+import com.azkar.generated.resources.previewAmman
+import com.azkar.generated.resources.settingsClose
+import com.azkar.generated.resources.settingsDesktopPrayerSubtitle
+import com.azkar.generated.resources.settingsSectionPath
 import com.azkar.generated.resources.settingsSubtitle
 import com.azkar.generated.resources.settingsTitle
-import com.azkar.ui.home.PrayerKey
+import com.azkar.ui.components.ActionIcons
+import com.azkar.ui.components.AzkarMenuItem
+import com.azkar.ui.components.AzkarSelect
+import com.azkar.ui.components.TooltipIconActionButton
 import com.azkar.ui.notifications.AudioPreferences
 import com.azkar.ui.notifications.DesktopAudioPlayer
 import com.azkar.ui.notifications.GeocodingClient
@@ -58,6 +71,7 @@ import com.azkar.ui.preview.rememberPreviewSettingsStore
 import com.azkar.ui.theme.AzkarSpacing
 import com.azkar.ui.theme.AzkarTheme
 import com.azkar.ui.theme.AzkarVariantsPreview
+import com.azkar.ui.theme.AzkarWindowSize
 import com.azkar.ui.theme.LocalUiLocale
 import com.azkar.updates.UpdateManager
 import io.ktor.client.HttpClient
@@ -73,15 +87,6 @@ import java.time.DayOfWeek
 
 /** How much of the page the rail's edge takes, as a hairline rather than a shadow. */
 private val RAIL_RULE_WIDTH = 1.dp
-
-/** The scroll container's own inset. Wider than the dashboard's, because the pane is narrower. */
-private val PAGE_PADDING =
-    PaddingValues(
-        start = 40.dp,
-        end = 40.dp,
-        top = AzkarSpacing.screenPaddingTop,
-        bottom = AzkarSpacing.screenPaddingBottom,
-    )
 
 /**
  * The app-level preferences.
@@ -111,8 +116,9 @@ fun SettingsScreen(
     initialSection: SettingsSection? = null,
     sectionRequest: Int = 0,
 ) {
-    val notificationState = rememberNotificationSettingsState()
-    val notificationValues = rememberNotificationSettingsValues()
+    val preferences = koinInject<NotificationPreferencesRepository>()
+    val notificationState = rememberNotificationSettingsState(preferences)
+    val notificationValues = rememberNotificationSettingsValues(preferences)
     val audioPlayer = koinInject<DesktopAudioPlayer>()
     val windowInfo = LocalWindowInfo.current
     LaunchedEffect(notificationState, windowInfo) {
@@ -130,6 +136,7 @@ fun SettingsScreen(
                 initialSection = initialSection,
                 sectionRequest = sectionRequest,
                 notificationState = notificationState,
+                preferences = preferences,
                 notificationValues = notificationValues,
                 audioPlayer = audioPlayer,
                 updateManager = koinInject(),
@@ -154,50 +161,98 @@ private fun SettingsScreenContent(
     val selectedGroup = selectedSection.group
     val activeSection = activeSettingsSection(listState, selectedSection)
     val colors = AzkarTheme.colors
-    LaunchedEffect(requestedSection, sectionRequest) {
-        requestedSection?.let { listState.scrollToItem(sectionScrollIndexInSection(it)) }
-    }
+    val compact = AzkarWindowSize.isCompactWidth || LocalDensity.current.fontScale > 1.4f
+    val inset = if (compact) 18.dp else 32.dp
 
-    Row(
-        modifier = modifier.fillMaxSize().background(colors.background),
-        verticalAlignment = Alignment.Top,
-    ) {
-        SettingsNavRail(
-            active = activeSection,
-            selectedGroup = selectedGroup,
-            onSelect = { section ->
-                val groupChanged = section.group != selectedGroup
-                selectedSection = section
-                if (groupChanged) {
-                    scope.launch {
-                        listState.scrollToItem(0)
-                        listState.animateScrollToItem(sectionScrollIndexInSection(section))
-                    }
-                } else {
-                    scope.launch { listState.animateScrollToItem(sectionScrollIndexInSection(section)) }
-                }
-            },
-            onSelectGroup = { group ->
-                if (group != selectedGroup) {
-                    selectedSection = group.sections.first()
-                    scope.launch { listState.scrollToItem(0) }
-                }
-            },
-        )
-        // The rail's trailing edge, drawn by the page rather than by the rail: the rail is the thing
-        // being scrolled past, and a rule that belonged to it would scroll with it.
-        Box(modifier = Modifier.width(RAIL_RULE_WIDTH).fillMaxHeight().background(colors.border))
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.weight(1f),
-            contentPadding = PAGE_PADDING,
-            verticalArrangement = Arrangement.spacedBy(SECTION_GAP),
-        ) {
-            item(key = "header") {
-                SettingsPageHeader(onClose = onClose, modifier = Modifier.fillMaxWidth())
-            }
-            settingsSections(inputs, selectedGroup)
+    // A new group has a different item list. Wait for composition to install it before scrolling.
+    LaunchedEffect(selectedGroup, sectionRequest) {
+        listState.scrollToItem(selectedGroup.sections.indexOf(selectedSection).coerceAtLeast(0))
+    }
+    val selectSection: (SettingsSection) -> Unit = { section ->
+        selectedSection = section
+        if (section.group == selectedGroup) {
+            scope.launch { listState.animateScrollToItem(selectedGroup.sections.indexOf(section)) }
         }
+    }
+    Row(modifier = modifier.fillMaxSize().background(colors.background)) {
+        if (!compact) {
+            SettingsNavRail(
+                active = activeSection,
+                selectedGroup = selectedGroup,
+                onSelect = selectSection,
+                onSelectGroup = { selectSection(it.sections.first()) },
+            )
+            Box(modifier = Modifier.width(RAIL_RULE_WIDTH).fillMaxHeight().background(colors.border))
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            if (compact) {
+                CompactSettingsNavigation(activeSection, selectSection, onClose)
+            } else {
+                SettingsPageHeader(
+                    onClose = onClose,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = inset, vertical = 16.dp),
+                )
+            }
+            HorizontalDivider(color = colors.border)
+            Box(modifier = Modifier.weight(1f)) {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = inset, vertical = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(SECTION_GAP),
+                ) {
+                    settingsSections(inputs, selectedGroup)
+                }
+                VerticalScrollbar(
+                    adapter = rememberScrollbarAdapter(listState),
+                    modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
+                )
+            }
+        }
+    }
+}
+
+/** Keep every section one menu away without taking a permanent column from narrow windows. */
+@Composable
+private fun CompactSettingsNavigation(
+    active: SettingsSection,
+    onSelect: (SettingsSection) -> Unit,
+    onClose: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(Res.string.settingsTitle),
+            color = AzkarTheme.colors.textPrimary,
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Bold,
+        )
+        AzkarSelect(
+            modifier = Modifier.weight(1f),
+            label = settingsSectionLabel(active),
+            icon = settingsGroupIcon(active.group),
+            items =
+                SettingsGroup.entries.flatMap { it.sections }.map { section ->
+                    AzkarMenuItem(
+                        label =
+                            stringResource(
+                                Res.string.settingsSectionPath,
+                                settingsGroupLabel(section.group),
+                                settingsSectionLabel(section),
+                            ),
+                        icon = if (section == active) Icons.Filled.Check else settingsGroupIcon(section.group),
+                        onClick = { onSelect(section) },
+                    )
+                },
+        )
+        TooltipIconActionButton(
+            icon = ActionIcons.dismiss,
+            tooltip = stringResource(Res.string.settingsClose),
+            onClick = onClose,
+        )
     }
 }
 
@@ -208,6 +263,7 @@ private data class SettingsScreenInputs(
     val initialSection: SettingsSection?,
     val sectionRequest: Int,
     val notificationState: NotificationSettingsState,
+    val preferences: NotificationPreferencesRepository,
     val notificationValues: NotificationSettingsValues,
     val audioPlayer: DesktopAudioPlayer,
     val updateManager: UpdateManager,
@@ -289,7 +345,7 @@ private fun SettingsSectionContent(
         }
 
         SettingsSection.PRAYER_PANEL -> {
-            DesktopPrayerPanelSetting()
+            DesktopPrayerPreferences(inputs.preferences)
         }
 
         SettingsSection.AUDIO -> {
@@ -298,6 +354,18 @@ private fun SettingsSectionContent(
                 settings = notificationState,
                 player = inputs.audioPlayer,
             )
+        }
+    }
+}
+
+@Composable
+private fun DesktopPrayerPreferences(preferences: NotificationPreferencesRepository) {
+    SettingsSectionBlock(
+        title = settingsSectionLabel(SettingsSection.PRAYER_PANEL),
+        subtitle = stringResource(Res.string.settingsDesktopPrayerSubtitle),
+    ) {
+        SettingsGroupCard(contentPadding = 16.dp) {
+            DesktopPrayerPanelSetting(preferences)
         }
     }
 }
@@ -335,9 +403,6 @@ private fun SettingsColumn(
  * down the reader went: the rail said they were still in the block above. `canScrollForward` is what
  * distinguishes that case, because it is false exactly when there is nothing below left to reach.
  *
- * [OFFSET_FOR_HEADER] is why this is not just `entries[index]`. The first item is the page header, not a
- * block, so the arithmetic would be off by one for the whole list — and off-by-one here does not crash,
- * it just marks the wrong row, which is the failure that would have shipped.
  */
 @Composable
 private fun activeSettingsSection(
@@ -358,8 +423,7 @@ private fun activeSettingsSection(
                         }
 
                         !listState.canScrollBackward -> {
-                            visible.firstOrNull { it.index >= OFFSET_FOR_HEADER }?.index
-                                ?: 0
+                            0
                         }
 
                         listState.canScrollForward -> {
@@ -371,20 +435,13 @@ private fun activeSettingsSection(
                         }
                     }
                 selectedSection.group.sections.getOrElse(
-                    index - OFFSET_FOR_HEADER,
+                    index,
                 ) { selectedSection.group.sections.first() }
             }
         }
     }
     return active
 }
-
-/** The number of items that are not blocks: the page header. */
-private const val OFFSET_FOR_HEADER = 1
-
-/** Where a block sits in the list, header included. */
-private fun sectionScrollIndexInSection(section: SettingsSection): Int =
-    section.group.sections.indexOf(section) + OFFSET_FOR_HEADER
 
 /**
  * The page's identity and its way out.
@@ -431,8 +488,9 @@ private fun SettingsPageHeader(
  * preview host with no network and no login manager still draws every row.
  */
 @Composable
-private fun rememberNotificationSettingsState(): NotificationSettingsState {
-    val preferences = koinInject<NotificationPreferencesRepository>()
+private fun rememberNotificationSettingsState(
+    preferences: NotificationPreferencesRepository,
+): NotificationSettingsState {
     val locationDetector = koinInject<LocationDetector>()
     val startupRegistration = koinInject<StartupRegistration>()
     val geocodingClient = koinInject<GeocodingClient>()
@@ -466,18 +524,17 @@ private data class NotificationSettingsValues(
     val prayerLocation: PrayerLocationSettings,
     val presentation: NotificationPresentationSettings,
     val audio: AudioPreferences,
-    val prayerFlags: Map<PrayerKey, Boolean>,
 )
 
 @Composable
-private fun rememberNotificationSettingsValues(): NotificationSettingsValues {
-    val preferences = koinInject<NotificationPreferencesRepository>()
+private fun rememberNotificationSettingsValues(
+    preferences: NotificationPreferencesRepository,
+): NotificationSettingsValues {
     val queue by preferences.queue.collectAsState()
     val prayerLocation by preferences.prayerLocation.collectAsState()
     val presentation by preferences.presentation.collectAsState()
     val audio by preferences.audio.collectAsState()
-    val prayerFlags by preferences.prayerFlags.collectAsState()
-    return NotificationSettingsValues(queue, prayerLocation, presentation, audio, prayerFlags)
+    return NotificationSettingsValues(queue, prayerLocation, presentation, audio)
 }
 
 @AzkarVariantsPreview
@@ -514,7 +571,6 @@ private fun SettingsScreenPreviewContent(group: SettingsGroup) {
     val queue by preferences.queue.collectAsState()
     val prayerLocation by preferences.prayerLocation.collectAsState()
     val presentation by preferences.presentation.collectAsState()
-    val prayerFlags by preferences.prayerFlags.collectAsState()
     SettingsScreenContent(
         inputs =
             SettingsScreenInputs(
@@ -524,13 +580,13 @@ private fun SettingsScreenPreviewContent(group: SettingsGroup) {
                 initialSection = null,
                 sectionRequest = 0,
                 notificationState = notificationState,
+                preferences = preferences,
                 notificationValues =
                     NotificationSettingsValues(
                         queue,
                         prayerLocation,
                         presentation,
-                        preferences.audio.value,
-                        prayerFlags,
+                        previewAudioPreferences(),
                     ),
                 audioPlayer = remember { DesktopAudioPlayer() },
                 updateManager = updateManager,
@@ -544,7 +600,8 @@ private fun SeedSettingsPreview(
     preferences: NotificationPreferencesRepository,
     scope: CoroutineScope,
 ) {
-    LaunchedEffect(preferences, scope) {
+    val city = stringResource(Res.string.previewAmman)
+    LaunchedEffect(preferences, scope, city) {
         preferences.updateQueue {
             it.copy(
                 enabled = true,
@@ -561,7 +618,7 @@ private fun SeedSettingsPreview(
             PrayerLocationSettings(
                 latitude = 31.95,
                 longitude = 35.91,
-                city = "Amman, Jordan",
+                city = city,
                 zoneId = "Asia/Amman",
                 method = PrayerCalculationMethod.MUSLIM_WORLD_LEAGUE,
                 autoDetect = false,
