@@ -9,6 +9,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import com.azkar.domain.notifications.ReminderPauseDuration
 import com.azkar.generated.resources.Res
 import com.azkar.generated.resources.desktopPrayerCloseSchedule
 import com.azkar.generated.resources.taskbarPositionAutomatic
@@ -16,7 +17,6 @@ import com.azkar.generated.resources.taskbarPositionManual
 import com.azkar.generated.resources.taskbarPositionTip
 import com.azkar.generated.resources.title
 import com.azkar.generated.resources.todayPrayerTimes
-import com.azkar.ui.notifications.ReminderPauseDuration
 import com.azkar.ui.theme.DarkAzkarColors
 import com.azkar.ui.theme.LightAzkarColors
 import com.azkar.util.runCatchingCancellable

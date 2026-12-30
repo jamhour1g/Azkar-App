@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import com.azkar.data.notifications.ScheduleSettingsStore
 import com.azkar.util.backgroundScope
 import com.azkar.util.runCatchingCancellable
 import io.github.oshai.kotlinlogging.KLogger
@@ -50,7 +51,7 @@ class SettingsStore(
     private val dataStore: DataStore<Preferences>,
     private val scope: CoroutineScope,
     private val logger: KLogger = defaultLogger,
-) {
+) : ScheduleSettingsStore {
     /**
      * Applies [block] on the store's own scope, so a caller that only ever writes does not have to
      * own one.
@@ -68,11 +69,11 @@ class SettingsStore(
      * Read failures are answered by [degradingToEmpty], the same policy [read] applies, so the two
      * ways of asking this store a question cannot disagree about what a failure means.
      */
-    val changes: Flow<Preferences> =
+    override val changes: Flow<Preferences> =
         dataStore.data.degradingToEmpty(logger).distinctUntilChanged()
 
     /** The stored value of [key], suspending until the store has been read once. */
-    suspend fun <T> read(key: Preferences.Key<T>): T? = dataStore.data.degradingToEmpty(logger).first()[key]
+    override suspend fun <T> read(key: Preferences.Key<T>): T? = dataStore.data.degradingToEmpty(logger).first()[key]
 
     /**
      * Applies [block] to the stored values as a single transaction.
@@ -95,7 +96,7 @@ class SettingsStore(
      * Swallows the failure deliberately, unlike [degradingToEmpty]: a caller awaiting this has
      * usually already repainted, and there is nothing useful it could do with the exception.
      */
-    suspend fun edit(block: MutablePreferences.() -> Unit) {
+    override suspend fun edit(block: MutablePreferences.() -> Unit) {
         var attempt = 0
         while (true) {
             val failure =

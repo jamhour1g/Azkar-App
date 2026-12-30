@@ -11,9 +11,9 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
+import com.azkar.domain.notifications.ReminderPauseDuration
 import com.azkar.ui.notifications.DesktopPlatform
 import com.azkar.ui.notifications.PrayerMenuLayout
-import com.azkar.ui.notifications.ReminderPauseDuration
 import com.azkar.ui.theme.AppTypography
 import com.azkar.ui.theme.AzkarTheme
 import com.sun.jna.platform.win32.WinDef.HWND

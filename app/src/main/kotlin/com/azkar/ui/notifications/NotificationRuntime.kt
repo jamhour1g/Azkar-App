@@ -1,15 +1,22 @@
 package com.azkar.ui.notifications
 
 import com.azkar.domain.model.Remembrance
+import com.azkar.domain.notifications.DeliveryPolicy
+import com.azkar.domain.notifications.PrayerKey
+import com.azkar.domain.notifications.PrayerLocationSettings
+import com.azkar.domain.notifications.PrayerTimeCalculator
+import com.azkar.domain.notifications.QueueRotation
+import com.azkar.domain.notifications.QueueSources
+import com.azkar.domain.notifications.QueueTurn
+import com.azkar.domain.notifications.ReminderQueueConfig
+import com.azkar.domain.notifications.ReminderQueueProgress
 import com.azkar.generated.resources.Res
 import com.azkar.generated.resources.notificationReminderBodyFallback
 import com.azkar.generated.resources.notificationReminderTitle
 import com.azkar.i18n.RemembranceI18n
 import com.azkar.ui.components.AzkarClock
-import com.azkar.ui.home.PrayerKey
 import com.azkar.ui.home.name
 import com.azkar.ui.library.data.CollectionsGateway
-import com.azkar.ui.library.model.CollectionsSnapshot
 import com.azkar.ui.notifications.presentation.NotificationPublisher
 import com.azkar.util.runCatchingCancellable
 import io.github.oshai.kotlinlogging.KLogger
@@ -24,6 +31,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
@@ -223,42 +231,33 @@ class NotificationRuntime(
         since: LocalDateTime,
     ) {
         val times = PrayerTimeCalculator.calculate(now.toLocalDate(), location)
-        val progress = preferences.prayerProgress.value
-        for ((key, time) in times) {
-            val dateKey = now.toLocalDate().toString()
-            if (
-                preferences.prayerFlags.value[key] == true &&
-                progress.lastDeliveredLocalDates[key.id] != dateKey &&
-                DeliveryPolicy.isPrayerDue(
-                    now = now,
-                    prayerAt = time,
-                    since = since,
-                    graceMinutes = PRAYER_GRACE_MINUTES,
-                )
-            ) {
-                logger.info { "Prayer due prayer=${key.id} date=$dateKey time=$time zone=${location.zoneId}" }
-                val updated =
-                    progress.copy(
-                        lastDeliveredLocalDates = progress.lastDeliveredLocalDates + (key.id to dateKey),
-                    )
-                currentCoroutineContext().ensureActive()
-                preferences.savePrayerProgress(updated)
-                val content = buildPrayerContent(key, time, location)
-                publisher.publish(
-                    NotificationNotice(
-                        title = content.prayer,
-                        message =
-                            buildString {
-                                append(content.time)
-                                append(TIME_CITY_SEPARATOR)
-                                append(content.city)
-                            },
-                        action = NotificationAction.PrayerTimes,
-                        content = content,
-                    ),
-                )
-                logger.info { "Prayer published prayer=${key.id} at=${clock()}" }
-            }
+        val deliveries =
+            DeliveryPolicy.duePrayers(
+                now,
+                since,
+                times,
+                preferences.prayerFlags.value,
+                preferences.prayerProgress.value,
+            )
+        for ((key, time, updated) in deliveries) {
+            logger.info { "Prayer due prayer=${key.id} date=${now.toLocalDate()} time=$time zone=${location.zoneId}" }
+            currentCoroutineContext().ensureActive()
+            preferences.savePrayerProgress(updated)
+            val content = buildPrayerContent(key, now.toLocalDate(), time, location)
+            publisher.publish(
+                NotificationNotice(
+                    title = content.prayer,
+                    message =
+                        buildString {
+                            append(content.time)
+                            append(TIME_CITY_SEPARATOR)
+                            append(content.city)
+                        },
+                    action = NotificationAction.PrayerTimes,
+                    content = content,
+                ),
+            )
+            logger.info { "Prayer published prayer=${key.id} at=${clock()}" }
         }
     }
 
@@ -271,117 +270,60 @@ class NotificationRuntime(
      */
     private suspend fun buildPrayerContent(
         key: PrayerKey,
+        date: LocalDate,
         time: LocalTime,
         location: PrayerLocationSettings,
     ): NotificationContent.Prayer =
         NotificationContent.Prayer(
-            prayer = key.name(),
+            prayer = key.name(date),
             time = AzkarClock.format(time, Locale.getDefault()),
             city = location.city,
             prayerKey = key,
         )
 
-    /**
-     * Delivers the passage this moment's slot is for, if there is one.
-     *
-     * [QueueCadence] is read once — inside [DeliveryPolicy] — and decides whether the daily window
-     * applies, rather than being pushed down into [QueueSchedule] as another argument. A continuous
-     * queue has no window to be outside of, so handing its arithmetic a start and an end would have
-     * meant inventing a window to immediately ignore — and inventing one is how a schedule that never
-     * stops ends up stopping at half past ten, with the preview counting down to tomorrow because
-     * the preview asked the same question.
-     *
-     * [since] is the moment the scheduler started. A slot that came due before it is not announced:
-     * the queue sleeps through the slots it is not running for, and a queue that woke up and
-     * announced the slot it slept through would put a card on screen at the moment the app opened.
-     */
     private suspend fun deliverQueueIfDue(
         now: ZonedDateTime,
         config: ReminderQueueConfig,
         since: Instant,
     ) {
-        val pauseUntil = config.activePauseUntil(now.toInstant())
-        logger.debug { "Reminder queue enabled=${config.enabled} pauseUntil=$pauseUntil" }
-        val slot =
-            DeliveryPolicy.dueQueueSlot(
-                now = now.toLocalDateTime(),
-                config = config,
-                since = LocalDateTime.ofInstant(since, now.zone),
-            ) ?: return
-        // A poll after resuming can still find a slot from before the pause ended.
-        val slotMillis = ZonedDateTime.ofLocal(slot, now.zone, now.offset).toInstant().toEpochMilli()
-        val deadline = config.pausedUntilEpochMillis
-        if (deadline != null && (pauseUntil != null || slotMillis < deadline)) {
-            logger.debug { "Reminder skipped slot=$slot pauseUntil=${Instant.ofEpochMilli(deadline)}" }
-        } else {
-            deliverQueueAtSlot(slot, config)
-        }
-    }
-
-    @Suppress("ReturnCount")
-    private suspend fun deliverQueueAtSlot(
-        slot: LocalDateTime,
-        config: ReminderQueueConfig,
-    ) {
         val progress = preferences.queueProgress.value
-        if (progress.lastDeliveredSlot == slot.toString()) return
-
-        logger.info { "Reminder due slot=$slot" }
+        val slot = DeliveryPolicy.dueQueueSlot(now, config, since, progress) ?: return
         val snapshot = collections.fetchSnapshot()
         currentCoroutineContext().ensureActive()
-        val sources = resolveQueueSources(snapshot, config) ?: return
-        val fingerprint = fingerprint(config, sources.availableIds)
-        val cycle = ensureQueueCycle(progress, config, sources, fingerprint)
-
-        if (cycle.cycleOrder.isEmpty()) {
-            // Consume an all-skipped weighted cycle once for this interval.
-            preferences.commitQueueSlot(config, cycle.copy(lastDeliveredSlot = slot.toString()))
-            return
-        }
-
-        publishNextPassage(snapshot, cycle, slot, config)
+        val selection = QueueSources.select(snapshot.collections, config, snapshot.reminderPicksCollectionId)
+        val passages = snapshot.remembrances.associateBy { it.id }
+        val turn = QueueRotation.next(slot, config, progress, selection, passages.keys) ?: return
+        publishQueueTurn(config, turn, passages)
     }
 
-    /**
-     * Commits the index the passage occupied and then publishes it.
-     *
-     * The progress is written *before* the publish, and that order is the whole of the scheduler's
-     * promise: a crash between the two loses a reminder rather than repeating one, and a repeated
-     * reminder is the failure a reader would actually notice.
-     *
-     * @return whether a passage was published. `false` means the cycle named an index it does not
-     *   have a passage for — the queue was edited between the cycle being built and being read.
-     */
-    private suspend fun publishNextPassage(
-        snapshot: CollectionsSnapshot,
-        cycle: ReminderQueueProgress,
-        slot: LocalDateTime,
+    private suspend fun publishQueueTurn(
         config: ReminderQueueConfig,
-    ): Boolean {
-        val next =
-            cycle.cycleOrder
-                .getOrNull(cycle.nextIndex)
-                ?.let { id -> snapshot.remembrances.firstOrNull { it.id == id }?.let { it to id } }
-        return next?.let { (remembrance, id) ->
-            val locale = reminderLocale()
-            val content = buildRemembranceContent(remembrance, cycle, locale)
-            val notice =
-                NotificationNotice(
-                    title = getString(Res.string.notificationReminderTitle),
-                    message = remembrance.toNoticeText(locale),
-                    action = NotificationAction.Remembrance(id),
-                    content = content,
-                )
-            val nextProgress = cycle.copy(nextIndex = cycle.nextIndex + 1, lastDeliveredSlot = slot.toString())
-            currentCoroutineContext().ensureActive()
-            if (!preferences.commitQueueSlot(config, nextProgress)) {
-                logger.info { "Reminder skipped slot=$slot because queue settings changed" }
-                return@let false
-            }
+        turn: QueueTurn,
+        passages: Map<Long?, Remembrance>,
+    ) {
+        val slot = turn.progress.lastDeliveredSlot
+        val id = turn.passageId
+        if (id == null) {
+            preferences.commitQueueSlot(config, turn.progress)
+            return
+        }
+        val remembrance = passages[id] ?: return
+        val locale = reminderLocale()
+        val notice =
+            NotificationNotice(
+                title = getString(Res.string.notificationReminderTitle),
+                message = remembrance.toNoticeText(locale),
+                action = NotificationAction.Remembrance(id),
+                content = buildRemembranceContent(remembrance, turn.progress, locale),
+            )
+        // Persist first so a crash cannot replay a published reminder.
+        currentCoroutineContext().ensureActive()
+        if (preferences.commitQueueSlot(config, turn.progress)) {
             publisher.publish(notice)
             logger.info { "Reminder published slot=$slot id=$id at=${clock()}" }
-            true
-        } ?: false
+        } else {
+            logger.info { "Reminder skipped slot=$slot because queue settings changed" }
+        }
     }
 
     /**
@@ -413,7 +355,7 @@ class NotificationRuntime(
     ): NotificationContent.Remembrance =
         NotificationContent.Remembrance(
             text = remembrance.passageText(locale),
-            position = cycle.nextIndex + 1,
+            position = cycle.nextIndex,
             total = cycle.cycleOrder.size,
             isFavorite = remembrance.isFavorite,
         )
@@ -440,73 +382,6 @@ class NotificationRuntime(
             .onFailure { failure ->
                 logger.error(failure) { "Unable to persist the favorite flag for remembrance $id" }
             }.isSuccess
-
-    /**
-     * The queue's sources, in the order the library holds them.
-     *
-     * The selection itself is [QueueSources]' work, shared with the library's preview so the two
-     * cannot disagree; this only drops the passages the catalogue has not loaded, which is the one
-     * thing the runtime knows that the selection does not.
-     */
-    private fun resolveQueueSources(
-        snapshot: CollectionsSnapshot,
-        config: ReminderQueueConfig,
-    ): ResolvedQueueSources? {
-        val selection = QueueSources.select(snapshot.collections, config, snapshot.reminderPicksCollectionId)
-        val availableIds = selection.orderedIds.filter { id -> snapshot.remembrances.any { it.id == id } }
-        return if (availableIds.isEmpty()) {
-            null
-        } else {
-            ResolvedQueueSources(selection.owningCollections, availableIds)
-        }
-    }
-
-    private fun ensureQueueCycle(
-        progress: ReminderQueueProgress,
-        config: ReminderQueueConfig,
-        sources: ResolvedQueueSources,
-        fingerprint: String,
-    ): ReminderQueueProgress {
-        if (progress.sourceFingerprint == fingerprint && progress.nextIndex in progress.cycleOrder.indices) {
-            return progress
-        }
-        val order =
-            QueueSchedule.cycleOrder(
-                itemIds = sources.availableIds,
-                mode = config.mode,
-                dropChance = { id ->
-                    sources.memberCollections[id]
-                        ?.mapNotNull { collectionId -> config.collectionDropChances[collectionId.toString()] }
-                        ?.minOrNull()
-                        ?.coerceIn(0, 100)
-                        ?: config.defaultDropChance
-                },
-            )
-        return ReminderQueueProgress(sourceFingerprint = fingerprint, cycleOrder = order)
-    }
-
-    private data class ResolvedQueueSources(
-        val memberCollections: Map<Long, List<Long>>,
-        val availableIds: List<Long>,
-    )
-
-    /**
-     * What the current cycle was built from.
-     *
-     * The ids are joined in order rather than sorted, because the order is part of the source now:
-     * rearranging the library changes the sequence the queue recites, and a sorted fingerprint would
-     * not notice.
-     */
-    private fun fingerprint(
-        config: ReminderQueueConfig,
-        ids: List<Long>,
-    ): String =
-        listOf(
-            ids.joinToString(","),
-            config.mode.name,
-            config.defaultDropChance,
-            config.collectionDropChances.toSortedMap(),
-        ).joinToString("|")
 
     /**
      * The passage in [locale], which is the reminder language the reader chose.
@@ -549,7 +424,6 @@ class NotificationRuntime(
 
         const val TICK_MILLIS = 30_000L
         const val NANOS_PER_MILLI = 1_000_000L
-        const val PRAYER_GRACE_MINUTES = 2L
         const val MAX_NOTICE_LENGTH = 180
 
         const val TIME_CITY_SEPARATOR = " • "

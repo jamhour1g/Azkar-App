@@ -27,6 +27,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.azkar.domain.model.Remembrance
+import com.azkar.domain.notifications.PrayerKey
+import com.azkar.domain.notifications.PrayerLocationSettings
 import com.azkar.generated.resources.*
 import com.azkar.i18n.RemembranceI18n
 import com.azkar.i18n.usesArabicTypeface
@@ -34,7 +36,6 @@ import com.azkar.settings.SettingsStore
 import com.azkar.ui.library.CollectionReminderState
 import com.azkar.ui.notifications.AudioPreferences
 import com.azkar.ui.notifications.NotificationPreferencesRepository
-import com.azkar.ui.notifications.PrayerLocationSettings
 import com.azkar.ui.preview.previewCountdown
 import com.azkar.ui.preview.previewHadithState
 import com.azkar.ui.preview.previewPrayerRows

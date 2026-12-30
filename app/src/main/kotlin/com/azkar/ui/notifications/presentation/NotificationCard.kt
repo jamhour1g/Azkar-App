@@ -43,6 +43,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.azkar.generated.resources.Res
@@ -181,15 +182,17 @@ fun NotificationCard(
             CountdownRule(remaining = remaining)
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                 val compact = fillsSlot && maxHeight < 184.dp * LocalDensity.current.fontScale
+                val verticalPadding = if (compact) 5.dp else CARD_BLOCK_PADDING
+                val blockGap = if (compact) 4.dp else CARD_BLOCK_GAP
                 Column(
                     modifier =
                         Modifier
                             .then(if (fillsSlot) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
                             .padding(
                                 horizontal = CARD_SIDE_PADDING,
-                                vertical = if (compact) 5.dp else CARD_BLOCK_PADDING,
+                                vertical = verticalPadding,
                             ),
-                    verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else CARD_BLOCK_GAP),
+                    verticalArrangement = Arrangement.spacedBy(blockGap),
                 ) {
                     when (val content = item.content) {
                         is NotificationContent.Remembrance -> {
@@ -202,7 +205,8 @@ fun NotificationCard(
                         }
 
                         is NotificationContent.Prayer -> {
-                            PrayerBody(content, onDismiss, fillsSlot, compact)
+                            val bodyHeight = this@BoxWithConstraints.maxHeight - (verticalPadding + blockGap) * 2
+                            PrayerBody(content, onDismiss, fillsSlot, compact, bodyHeight)
                         }
 
                         null -> {
@@ -405,7 +409,16 @@ private fun ColumnScope.PrayerBody(
     onDismiss: () -> Unit,
     fillsSlot: Boolean,
     compact: Boolean,
+    bodyHeight: Dp,
 ) {
+    // Keep the city on its own line unless that would crowd out the time.
+    val inlineCity =
+        compact &&
+            with(LocalDensity.current) {
+                val labelHeight = PRAYER_LABEL_LINE_HEIGHT.toDp()
+                val headerHeight = maxOf(DISMISS_TOUCH_TARGET, labelHeight)
+                bodyHeight < headerHeight + COMPACT_TIME_LINE_HEIGHT.toDp() + labelHeight
+            }
     val colors = AzkarTheme.colors
     CardHeader(onDismiss = onDismiss) {
         Row(
@@ -421,13 +434,13 @@ private fun ColumnScope.PrayerBody(
             Text(
                 text = content.prayer,
                 fontSize = 14.sp,
-                lineHeight = 20.sp,
+                lineHeight = PRAYER_LABEL_LINE_HEIGHT,
                 fontWeight = FontWeight.SemiBold,
                 color = colors.textPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (compact && content.city.isNotBlank()) {
+            if (inlineCity && content.city.isNotBlank()) {
                 PrayerCity(content.city)
             }
         }
@@ -439,14 +452,14 @@ private fun ColumnScope.PrayerBody(
         Text(
             text = content.time,
             fontSize = if (compact) 24.sp else PRAYER_TIME_SP,
-            lineHeight = if (compact) 30.sp else 42.sp,
+            lineHeight = if (compact) COMPACT_TIME_LINE_HEIGHT else 42.sp,
             fontWeight = FontWeight.SemiBold,
             color = colors.primaryStrong,
             textAlign = TextAlign.Center,
             maxLines = 1,
         )
     }
-    if (!compact && content.city.isNotBlank()) {
+    if (!inlineCity && content.city.isNotBlank()) {
         PrayerCity(content.city, modifier = Modifier.fillMaxWidth())
     }
 }
@@ -460,7 +473,7 @@ private fun PrayerCity(
         text = city,
         modifier = modifier,
         fontSize = 13.sp,
-        lineHeight = 20.sp,
+        lineHeight = PRAYER_LABEL_LINE_HEIGHT,
         fontWeight = FontWeight.Medium,
         color = AzkarTheme.colors.textSecondary,
         textAlign = TextAlign.Center,
@@ -796,4 +809,6 @@ private val LABEL_TRACKING = 1.1.sp
 
 private const val PLAIN_BODY_MAX_LINES = 6
 
+private val PRAYER_LABEL_LINE_HEIGHT = 20.sp
+private val COMPACT_TIME_LINE_HEIGHT = 30.sp
 private val PRAYER_TIME_SP = 30.sp

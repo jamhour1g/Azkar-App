@@ -24,17 +24,18 @@ available after channel changes. Binary downgrades do not reverse database migra
 
 After testing, update [release-validation.properties](release-validation.properties):
 
-- `sourceCommit`: full tested source commit SHA; it must be an ancestor of the release.
+- `sourceCommit`: full 40-character SHA of a tested ancestor of the release.
 - `artifactVersion`: version embedded in the tested installers.
-- `evidence`: link to the recorded results or a committed report path with enough detail
-  to identify the machines and tested update paths.
+- `evidence`: link or report path of at least 20 characters identifying the recorded results.
 - Set each platform result to `passed` only after its checklist succeeds.
 
-Commit the record separately after the candidate source commit. Stable validation runs
-`python3 .github/scripts/release/check_release_validation.py`; it rejects missing platform results,
-unknown commits, and distribution-source changes after the tested commit. Ordinary UI
-changes do not invalidate the record. New distribution source files should be added to
-that script's `distributionPaths` list when they live outside its existing directories.
-The initial record deliberately remains pending; no native installation results have
-been invented. Windows/macOS installers may remain unsigned during development; this
-checklist does not claim signing or notarization.
+Commit the record separately after the candidate source commit. Run the same check as the
+Stable workflow from the repository root before tagging the release.
+
+```bash
+python3 -B .github/scripts/release/check_release_validation.py
+```
+
+The [validator](../.github/scripts/release/check_release_validation.py) checks the record,
+commit ancestry and changes under `DISTRIBUTION_PATHS` since the tested commit. Repeat the
+checklist if those files change. Extend the list when distribution code moves outside it.

@@ -9,7 +9,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.azkar.generated.resources.Res
-import com.azkar.generated.resources.maghrib
+import com.azkar.generated.resources.jumuah
 import com.azkar.generated.resources.notificationCardSizeSample
 import com.azkar.generated.resources.previewPrayerLocation
 import com.azkar.ui.components.AzkarClock
@@ -23,9 +23,9 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun NotificationCardsPreview() {
     val sample = stringResource(Res.string.notificationCardSizeSample)
-    val prayer = stringResource(Res.string.maghrib)
+    val prayer = stringResource(Res.string.jumuah)
     val city = stringResource(Res.string.previewPrayerLocation)
-    val time = AzkarClock.format(17, 12, AzkarTheme.locale)
+    val time = AzkarClock.format(11, 50, AzkarTheme.locale)
     Column(
         modifier = Modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally,

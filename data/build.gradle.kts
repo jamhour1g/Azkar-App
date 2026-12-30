@@ -11,8 +11,15 @@ java {
     modularity.inferModulePath = false
 }
 
+repositories {
+    google {
+        content { includeGroupByRegex("androidx\\..*") }
+    }
+}
+
 dependencies {
-    implementation(project(":domain"))
+    api(project(":domain"))
+    api(libs.androidx.datastore.preferences.core)
     implementation(libs.org.jetbrains.kotlinx.kotlinx.serialization.json)
 
     // Database: Exposed owns the schema, the queries and the seed data.
@@ -35,7 +42,7 @@ dependencies {
     // The domain ports are `suspend`, so the adapter that runs them needs a coroutine
     // builder. Exposed happens to drag coroutines-core in transitively; declaring it
     // keeps this module honest if Exposed ever stops depending on it.
-    implementation(libs.org.jetbrains.kotlinx.kotlinx.coroutines.core)
+    api(libs.org.jetbrains.kotlinx.kotlinx.coroutines.core)
 
     // This module owns the data half of the Koin graph (`dataModule`), so it needs the
     // container DSL. The Compose bindings stay in `:app`, which is the only module with a

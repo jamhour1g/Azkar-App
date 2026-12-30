@@ -1,7 +1,7 @@
 package com.azkar.ui.library.data
 
-import com.azkar.ui.notifications.ReminderQueueConfig
-import com.azkar.ui.notifications.ReminderQueueProgress
+import com.azkar.domain.notifications.ReminderQueueConfig
+import com.azkar.domain.notifications.ReminderQueueProgress
 
 /**
  * Which collections the reminder queue draws its passages from, and how the queue is set up.

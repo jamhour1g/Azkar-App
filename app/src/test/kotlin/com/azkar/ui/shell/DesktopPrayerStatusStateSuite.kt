@@ -1,14 +1,15 @@
 package com.azkar.ui.shell
 
+import com.azkar.domain.notifications.PrayerKey
+import com.azkar.domain.notifications.PrayerLocationSettings
+import com.azkar.domain.notifications.PrayerTimeCalculator
 import com.azkar.generated.resources.Res
 import com.azkar.generated.resources.desktopPrayerTomorrowTime
+import com.azkar.generated.resources.jumuah
 import com.azkar.i18n.ARABIC
 import com.azkar.i18n.ENGLISH
 import com.azkar.ui.components.AzkarClock
-import com.azkar.ui.home.PrayerKey
 import com.azkar.ui.home.name
-import com.azkar.ui.notifications.PrayerLocationSettings
-import com.azkar.ui.notifications.PrayerTimeCalculator
 import de.infix.testBalloon.framework.core.testSuite
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.compose.resources.getString
@@ -19,6 +20,24 @@ import java.util.Locale
 
 @Suppress("unused")
 val DesktopPrayerStatusStateSuite by testSuite("The desktop prayer countdown") {
+    test("only Friday uses Al-Jumu’ah for the midday row and countdown across daily ticks") {
+        val location = PrayerLocationSettings()
+        val state = DesktopPrayerStatusState(ENGLISH, location)
+        state.start()
+        val friday = LocalDate.of(2026, 1, 16)
+        for (date in listOf(friday.minusDays(1), friday, friday.plusDays(1))) {
+            val noon = PrayerTimeCalculator.calculate(date, location).getValue(PrayerKey.DHUHR)
+            state.tick(date.atTime(noon).atZone(ZoneId.of(location.zoneId)).minusMinutes(1))
+            val status = requireNotNull(state.status.value)
+            val expected = if (date == friday) getString(Res.string.jumuah) else PrayerKey.DHUHR.name()
+            assertThat(status.today.map { it.key }).containsExactlyElementsOf(PrayerKey.entries)
+            assertThat(status.today.single { it.isNext }.name).isEqualTo(expected)
+            assertThat(status.prayerName).isEqualTo(expected)
+            assertThat(status.countdownLabel).contains(expected)
+            assertThat(status.timeLabel).isEqualTo(AzkarClock.format(noon, ENGLISH))
+        }
+    }
+
     test("remaining time shows whole minutes without seconds") {
         val labels = DesktopPrayerLabels.load(ENGLISH)
         assertThat(labels.formatRemaining(Duration.ofSeconds(83))).isEqualTo("1m")

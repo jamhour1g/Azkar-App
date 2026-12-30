@@ -1,4 +1,4 @@
-package com.azkar.ui.notifications
+package com.azkar.domain.notifications
 
 import com.azkar.domain.model.RemembranceCollection
 

@@ -110,6 +110,7 @@ io-github-sergio-sastre-composable-preview-scanner-android = { module = "io.gith
 io-github-darkxanter-webp-imageio = { module = "io.github.darkxanter:webp-imageio", version.ref = "webp-imageio" }
 junit-junit = { module = "junit:junit", version = "4.13.2" }
 org-junit-vintage-junit-vintage-engine = { module = "org.junit.vintage:junit-vintage-engine", version.ref = "org-junit-junit-platform" }
+org-jetbrains-kotlinx-kotlinx-serialization-core = { module = "org.jetbrains.kotlinx:kotlinx-serialization-core", version.ref = "jetbrains-serialization" }
 org-jetbrains-kotlinx-kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "jetbrains-serialization" }
 io-ktor-ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
 io-ktor-ktor-client-cio = { module = "io.ktor:ktor-client-cio", version.ref = "ktor" }
