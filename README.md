@@ -96,19 +96,17 @@ Screenshots follow your light or dark appearance. The
 ## Contribute
 
 Bug reports and focused improvements are welcome. Include your operating system, app version, and
-steps to reproduce. For UI changes, update the Roborazzi light and dark baselines; their image diffs
-are included in the pull request. CI comparison artifacts are available when verification fails.
+steps to reproduce. For UI changes, [record the previews](docs/development.md#preview-images)
+and commit the updated images for review. Include before-and-after screenshots or a short
+recording in the pull request.
 
-To run from source, install JDK 25, clone the repository, and start the desktop app:
+To run from source, install JDK 25 and, on Linux, Bun and pnpm for the GNOME extension.
 
 ```bash
 git clone https://github.com/jamhour1g/Azkar-App.git
 cd Azkar-App
 ./gradlew :app:run
 ```
-
-The [development guide](docs/development.md) covers local checks, screenshots, and project layout.
-Read [CI documentation](docs/ci.md) before opening a pull request.
 
 ## Project documentation
 
@@ -118,7 +116,6 @@ Read [CI documentation](docs/ci.md) before opening a pull request.
 - [Installed release validation](docs/release-validation.md)
 - [Logging conventions](docs/logging.md)
 - [Notification overlay behavior](docs/notification-overlay.md)
-- [Bundled seed data notice](data/src/main/resources/db/seed/SEED_DATA_NOTICE.md)
 
 > [!NOTE]
 > The bundled remembrance library has separate attribution and licensing. See the

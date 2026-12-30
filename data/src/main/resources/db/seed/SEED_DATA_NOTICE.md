@@ -57,8 +57,8 @@ Run from the repository root:
 The runtime validates keys, languages, enum values and links before inserting any seed rows.
 Bootstrap inserts remembrances and collections in one transaction. Existing populated libraries
 are preserved; this rebuild does not replace user content or migrate older seeded libraries.
-See `docs/seed-data-research.md` for evidence and limits: source-faithful curation is not independent
-scholarly authentication of every entry.
+The pinned source establishes provenance. Individual entries still require independent
+scholarly review to establish authenticity.
 
 ### Reviewed corrections
 
