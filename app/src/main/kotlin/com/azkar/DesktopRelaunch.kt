@@ -8,7 +8,14 @@ import java.nio.file.Path
 
 internal object DesktopRelaunch {
     // A launch can arrive before Compose has created the window.
-    val requests = Channel<Unit>(Channel.CONFLATED)
+    private val requests = Channel<Unit>(Channel.CONFLATED)
+
+    suspend fun listen(showWindow: () -> Unit) {
+        while (true) {
+            requests.receive()
+            showWindow()
+        }
+    }
 
     fun requestWindow() {
         requests.trySend(Unit)

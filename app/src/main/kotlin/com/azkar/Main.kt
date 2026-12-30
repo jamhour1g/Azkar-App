@@ -263,12 +263,7 @@ private fun DesktopApplicationRoot(
     // there. The router runs this half before the navigation half, so a reminder that arrives before
     // the tree has ever composed still brings the window up.
     val showWindow = rememberShowWindow(windowVisibility, windowActivation)
-    LaunchedEffect(showWindow) {
-        while (true) {
-            DesktopRelaunch.requests.receive()
-            showWindow()
-        }
-    }
+    LaunchedEffect(showWindow) { DesktopRelaunch.listen(showWindow) }
     SideEffect {
         actionRouter.setBeforeNavigate { showWindow() }
     }
