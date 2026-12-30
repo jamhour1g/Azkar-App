@@ -17,6 +17,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.azkar.domain.model.Remembrance
+import com.azkar.domain.notifications.QueueCadence
+import com.azkar.domain.notifications.ReminderQueueConfig
+import com.azkar.domain.notifications.ReminderQueueProgress
 import com.azkar.generated.resources.Res
 import com.azkar.generated.resources.libraryReminderQueuePosition
 import com.azkar.generated.resources.libraryReminderQueueSchedule
@@ -32,10 +35,7 @@ import com.azkar.ui.components.AzkarClock
 import com.azkar.ui.components.AzkarDialog
 import com.azkar.ui.components.AzkarIcons
 import com.azkar.ui.components.DialogFrame
-import com.azkar.ui.notifications.QueueCadence
 import com.azkar.ui.notifications.QueueReading
-import com.azkar.ui.notifications.ReminderQueueConfig
-import com.azkar.ui.notifications.ReminderQueueProgress
 import com.azkar.ui.notifications.activeDayLabel
 import com.azkar.ui.notifications.cadenceLabel
 import com.azkar.ui.notifications.intervalLabel

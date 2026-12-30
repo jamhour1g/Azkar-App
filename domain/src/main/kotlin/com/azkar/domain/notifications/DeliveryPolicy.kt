@@ -1,7 +1,16 @@
-package com.azkar.ui.notifications
+package com.azkar.domain.notifications
 
+import java.time.Instant
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.ZoneId
+import java.time.ZonedDateTime
+
+data class PrayerDelivery(
+    val key: PrayerKey,
+    val time: LocalTime,
+    val progress: PrayerNotificationProgress,
+)
 
 /**
  * What the scheduler is allowed to announce, and when.
@@ -27,6 +36,77 @@ import java.time.LocalTime
  * Pure, like [QueueSchedule] and [QueueSources] beside it: it decides, and it does not deliver.
  */
 object DeliveryPolicy {
+    private const val PRAYER_GRACE_MINUTES = 2L
+
+    /** Each write includes earlier prayers due in the same poll. */
+    fun duePrayers(
+        now: LocalDateTime,
+        since: LocalDateTime,
+        times: Map<PrayerKey, LocalTime>,
+        enabled: Map<PrayerKey, Boolean>,
+        progress: PrayerNotificationProgress,
+    ): List<PrayerDelivery> =
+        buildList {
+            val date = now.toLocalDate().toString()
+            var dates = progress.lastDeliveredLocalDates
+            for ((key, time) in times) {
+                if (
+                    enabled[key] == true &&
+                    dates[key.id] != date &&
+                    isPrayerDue(now, time, since, PRAYER_GRACE_MINUTES)
+                ) {
+                    dates = dates + (key.id to date)
+                    add(PrayerDelivery(key, time, PrayerNotificationProgress(dates)))
+                }
+            }
+        }
+
+    /** Preview the first slot after now, including a slot exactly at the pause deadline. */
+    fun nextQueueSlot(
+        instant: Instant,
+        zone: ZoneId,
+        config: ReminderQueueConfig,
+    ): LocalDateTime? {
+        if (!config.enabled) return null
+        val after = config.activePauseUntil(instant)?.minusNanos(1) ?: instant
+        val now = LocalDateTime.ofInstant(after, zone)
+        return when (config.cadence) {
+            QueueCadence.CONTINUOUS -> {
+                ContinuousSchedule.nextSlotOnActiveDays(
+                    now,
+                    config.effectiveIntervalMinutes,
+                    config.activeDays,
+                )
+            }
+
+            QueueCadence.INTERVAL -> {
+                QueueSchedule.nextSlotOnActiveDays(
+                    now,
+                    config.windowStartMinute,
+                    config.windowEndMinute,
+                    config.effectiveIntervalMinutes,
+                    config.activeDays,
+                )
+            }
+        }
+    }
+
+    /** Keep the current offset during a clock overlap. A resumed queue skips any older slot. */
+    fun dueQueueSlot(
+        now: ZonedDateTime,
+        config: ReminderQueueConfig,
+        since: Instant,
+        progress: ReminderQueueProgress,
+    ): LocalDateTime? {
+        val slot = dueQueueSlot(now.toLocalDateTime(), config, LocalDateTime.ofInstant(since, now.zone)) ?: return null
+        val at = ZonedDateTime.ofLocal(slot, now.zone, now.offset).toInstant()
+        val deadline = config.pausedUntilEpochMillis
+        return slot.takeUnless {
+            progress.lastDeliveredSlot == it.toString() ||
+                (deadline != null && (now.toInstant().toEpochMilli() < deadline || at.toEpochMilli() < deadline))
+        }
+    }
+
     /**
      * The queue slot to announce at [now], or null when there is nothing to announce.
      *
@@ -37,7 +117,7 @@ object DeliveryPolicy {
      * [since] and [now] must be in the same zone: they are compared as local times, and a queue's
      * window is a wall-clock window rather than an absolute one.
      */
-    fun dueQueueSlot(
+    internal fun dueQueueSlot(
         now: LocalDateTime,
         config: ReminderQueueConfig,
         since: LocalDateTime,
@@ -87,7 +167,7 @@ object DeliveryPolicy {
      *
      * [now], [since] and [prayerAt] are all local times in the prayer location's own zone.
      */
-    fun isPrayerDue(
+    internal fun isPrayerDue(
         now: LocalDateTime,
         prayerAt: LocalTime,
         since: LocalDateTime,

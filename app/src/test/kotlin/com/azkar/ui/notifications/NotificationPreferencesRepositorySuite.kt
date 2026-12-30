@@ -2,9 +2,14 @@ package com.azkar.ui.notifications
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import com.azkar.domain.notifications.PrayerCalculationMethod
+import com.azkar.domain.notifications.PrayerKey
+import com.azkar.domain.notifications.PrayerLocationSettings
+import com.azkar.domain.notifications.QueueMode
+import com.azkar.domain.notifications.ReminderPauseDuration
+import com.azkar.domain.notifications.ReminderQueueConfig
 import com.azkar.settings.SettingsStore
 import com.azkar.settings.withInMemorySettings
-import com.azkar.ui.home.PrayerKey
 import com.azkar.ui.notifications.presentation.NotificationPresentationSettings
 import com.azkar.ui.notifications.presentation.OverlayPlacement
 import de.infix.testBalloon.framework.core.testSuite

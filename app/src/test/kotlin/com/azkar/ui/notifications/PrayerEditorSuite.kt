@@ -1,5 +1,6 @@
 package com.azkar.ui.notifications
 
+import com.azkar.domain.notifications.PrayerCalculationMethod
 import com.azkar.settings.FakePreferencesDataStore
 import com.azkar.settings.SettingsStore
 import de.infix.testBalloon.framework.core.testSuite

@@ -5,28 +5,17 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.azkar.domain.notifications.PrayerKey
+import com.azkar.domain.notifications.PrayerLocationSettings
+import com.azkar.domain.notifications.PrayerTimeCalculator
 import com.azkar.generated.resources.Res
 import com.azkar.generated.resources.nextPrayerLabel
 import com.azkar.ui.components.AzkarClock
-import com.azkar.ui.notifications.PrayerLocationSettings
-import com.azkar.ui.notifications.PrayerTimeCalculator
 import org.jetbrains.compose.resources.getString
 import java.time.Duration
-import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.util.Locale
-
-/** The five fixed prayers, in the order `PrayerTimesController.bindPrayerRows` inserted them. */
-enum class PrayerKey(
-    val id: String,
-) {
-    FAJR("fajr"),
-    DHUHR("dhuhr"),
-    ASR("asr"),
-    MAGHRIB("maghrib"),
-    ISHA("isha"),
-}
 
 /**
  * One rendered prayer row, replacing the mutable `PrayerEntry` record plus the JavaFX
@@ -131,7 +120,14 @@ class PrayerTimesModel(
     fun snapshot(now: ZonedDateTime): PrayerTimesSnapshot {
         if (prayers.isEmpty()) return EMPTY_SNAPSHOT
         val calculatedTimes = PrayerTimeCalculator.calculate(now.toLocalDate(), location)
-        val next = computeNextPrayer(now, calculatedTimes)
+        val occurrence = PrayerTimeCalculator.nextPrayer(now, location, calculatedTimes)
+        val next =
+            NextPrayer(
+                key = occurrence.key,
+                name = prayers.first { it.key == occurrence.key }.name,
+                at = occurrence.at,
+                remaining = Duration.between(now, occurrence.at),
+            )
         val rows =
             prayers.map { prayer ->
                 val isNext = prayer.key == next.key
@@ -151,32 +147,6 @@ class PrayerTimesModel(
             rows = rows,
             countdown = CountdownState(formatDuration(next.remaining), next.remaining),
             nextPrayer = next,
-        )
-    }
-
-    private fun computeNextPrayer(
-        now: ZonedDateTime,
-        calculatedTimes: Map<PrayerKey, LocalTime>,
-    ): NextPrayer {
-        val today = now.toLocalDate()
-        val nextToday =
-            prayers
-                .map { prayer -> today.atTime(calculatedTimes.getValue(prayer.key)).atZone(now.zone) to prayer }
-                .filter { (at, _) -> !at.isBefore(now) }
-                .minByOrNull { (at, _) -> at }
-        val (at, prayer) =
-            nextToday ?: run {
-                val tomorrow = today.plusDays(1)
-                val tomorrowTimes = PrayerTimeCalculator.calculate(tomorrow, location)
-                prayers
-                    .map { prayer -> tomorrow.atTime(tomorrowTimes.getValue(prayer.key)).atZone(now.zone) to prayer }
-                    .minBy { (at, _) -> at }
-            }
-        return NextPrayer(
-            key = prayer.key,
-            name = prayer.name,
-            at = at,
-            remaining = Duration.between(now, at),
         )
     }
 

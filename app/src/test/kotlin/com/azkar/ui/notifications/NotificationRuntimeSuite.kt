@@ -1,7 +1,13 @@
 package com.azkar.ui.notifications
 
+import com.azkar.domain.notifications.PrayerKey
+import com.azkar.domain.notifications.PrayerLocationSettings
+import com.azkar.domain.notifications.PrayerTimeCalculator
+import com.azkar.domain.notifications.QueueCadence
+import com.azkar.domain.notifications.ReminderPauseDuration
+import com.azkar.domain.notifications.ReminderQueueConfig
+import com.azkar.domain.notifications.ReminderQueueProgress
 import com.azkar.settings.withInMemorySettings
-import com.azkar.ui.home.PrayerKey
 import com.azkar.ui.library.FakeCollectionsGateway
 import com.azkar.ui.library.customCollection
 import com.azkar.ui.library.remembrance

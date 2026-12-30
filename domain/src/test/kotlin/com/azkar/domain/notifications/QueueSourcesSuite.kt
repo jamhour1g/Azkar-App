@@ -1,8 +1,8 @@
-package com.azkar.ui.notifications
+package com.azkar.domain.notifications
 
-import com.azkar.ui.library.customCollection
-import com.azkar.ui.library.officialCollection
-import com.azkar.ui.library.remembrance
+import com.azkar.domain.model.CollectionKind
+import com.azkar.domain.model.impl.RemembranceCollectionImpl
+import com.azkar.domain.model.impl.RemembranceImpl
 import de.infix.testBalloon.framework.core.testSuite
 import org.assertj.core.api.Assertions.assertThat
 
@@ -18,16 +18,26 @@ import org.assertj.core.api.Assertions.assertThat
  */
 @Suppress("unused")
 val QueueSourcesSuite by testSuite("Choosing what the queue recites") {
-    val morning = remembrance(id = 1L, text = "Whoever says good morning")
-    val evening = remembrance(id = 2L, text = "Whoever says good evening")
-    val travel = remembrance(id = 3L, text = "The traveller's supplication")
+    val morning = RemembranceImpl(id = 1L)
+    val evening = RemembranceImpl(id = 2L)
+    val travel = RemembranceImpl(id = 3L)
 
     val morningCollection =
-        officialCollection(id = 10L, name = "Morning Azkar", members = listOf(morning))
+        RemembranceCollectionImpl(
+            kind = CollectionKind.OFFICIAL,
+            id = 10L,
+            name = "Morning Azkar",
+            members = listOf(morning),
+        )
     val eveningCollection =
-        officialCollection(id = 11L, name = "Evening Azkar", members = listOf(evening))
+        RemembranceCollectionImpl(
+            kind = CollectionKind.OFFICIAL,
+            id = 11L,
+            name = "Evening Azkar",
+            members = listOf(evening),
+        )
     val travelCollection =
-        customCollection(id = 20L, name = "For the road", members = listOf(travel))
+        RemembranceCollectionImpl(id = 20L, name = "For the road", members = listOf(travel))
 
     test("a collection that is not a source contributes nothing") {
         val selection =
@@ -52,9 +62,15 @@ val QueueSourcesSuite by testSuite("Choosing what the queue recites") {
     }
 
     test("a passage in two collections appears once, at the first of them") {
-        val shared = officialCollection(id = 10L, name = "Morning Azkar", members = listOf(morning))
+        val shared =
+            RemembranceCollectionImpl(
+                kind = CollectionKind.OFFICIAL,
+                id = 10L,
+                name = "Morning Azkar",
+                members = listOf(morning),
+            )
         val alsoShared =
-            customCollection(id = 20L, name = "For the road", members = listOf(morning, travel))
+            RemembranceCollectionImpl(id = 20L, name = "For the road", members = listOf(morning, travel))
 
         val selection =
             QueueSources.select(
@@ -67,7 +83,7 @@ val QueueSourcesSuite by testSuite("Choosing what the queue recites") {
     }
 
     test("the reserved picks shelf is a source without being listed in the config") {
-        val picks = customCollection(id = 30L, name = "Reminder picks", members = listOf(travel))
+        val picks = RemembranceCollectionImpl(id = 30L, name = "Reminder picks", members = listOf(travel))
 
         val selection =
             QueueSources.select(

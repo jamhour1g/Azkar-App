@@ -5,9 +5,11 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.booleanPreferencesKey
+import com.azkar.data.notifications.prayerFlags
+import com.azkar.data.notifications.setAllPrayerFlags
+import com.azkar.data.notifications.setPrayerFlag
 import com.azkar.domain.model.Remembrance
+import com.azkar.domain.notifications.PrayerKey
 import com.azkar.generated.resources.Res
 import com.azkar.generated.resources.favoriteAzkarArabic
 import com.azkar.generated.resources.favoriteAzkarEnglish
@@ -196,7 +198,7 @@ class NotificationSettingsState(
     /** Collects stored switches from a composition-owned effect, never from construction. */
     suspend fun observe() {
         store.changes.collect { stored ->
-            flags = PrayerKey.entries.associateWith { stored[flagKeyFor(it)] ?: true }
+            flags = stored.prayerFlags()
         }
     }
 
@@ -209,7 +211,7 @@ class NotificationSettingsState(
     fun onGlobalToggleChanged(enabled: Boolean) {
         scope.launch {
             store.edit {
-                PrayerKey.entries.forEach { key -> this[flagKeyFor(key)] = enabled }
+                setAllPrayerFlags(enabled)
             }
         }
     }
@@ -219,8 +221,6 @@ class NotificationSettingsState(
         key: PrayerKey,
         enabled: Boolean,
     ) {
-        scope.launch { store.edit { this[flagKeyFor(key)] = enabled } }
+        scope.launch { store.edit { setPrayerFlag(key, enabled) } }
     }
-
-    private fun flagKeyFor(key: PrayerKey): Preferences.Key<Boolean> = booleanPreferencesKey("prayer.${key.id}.enabled")
 }

@@ -1,15 +1,20 @@
-package com.azkar.ui.notifications
+package com.azkar.domain.notifications
 
-import com.azkar.ui.home.PrayerKey
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import java.time.ZonedDateTime
 import kotlin.math.acos
 import kotlin.math.atan
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.sin
 import kotlin.math.tan
+
+data class PrayerOccurrence(
+    val key: PrayerKey,
+    val at: ZonedDateTime,
+)
 
 /** Offline solar-angle prayer time calculation. Times are returned in the configured local zone. */
 object PrayerTimeCalculator {
@@ -86,5 +91,23 @@ object PrayerTimeCalculator {
             PrayerKey.MAGHRIB to localTime(maghrib),
             PrayerKey.ISHA to localTime(isha),
         )
+    }
+
+    /** Recalculate tomorrow's times after the last prayer, including any zone offset change. */
+    fun nextPrayer(
+        now: ZonedDateTime,
+        location: PrayerLocationSettings,
+        today: Map<PrayerKey, LocalTime> = calculate(now.toLocalDate(), location),
+    ): PrayerOccurrence {
+        fun occurrences(
+            date: LocalDate,
+            times: Map<PrayerKey, LocalTime>,
+        ) = PrayerKey.entries.map { key -> PrayerOccurrence(key, date.atTime(times.getValue(key)).atZone(now.zone)) }
+
+        val date = now.toLocalDate()
+        val next = occurrences(date, today).filterNot { it.at.isBefore(now) }.minByOrNull { it.at }
+        if (next != null) return next
+        val tomorrow = date.plusDays(1)
+        return occurrences(tomorrow, calculate(tomorrow, location)).minBy { it.at }
     }
 }

@@ -1,4 +1,4 @@
-package com.azkar.ui.notifications
+package com.azkar.domain.notifications
 
 import de.infix.testBalloon.framework.core.testSuite
 import org.assertj.core.api.Assertions.assertThat

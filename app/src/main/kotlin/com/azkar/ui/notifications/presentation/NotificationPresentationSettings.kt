@@ -111,7 +111,7 @@ enum class OverlayDurationMode {
 /**
  * How a fired reminder reaches the user, as opposed to *when* it should.
  *
- * Deliberately separate from [com.azkar.ui.notifications.ReminderQueueConfig]: the queue decides
+ * Deliberately separate from [com.azkar.domain.notifications.ReminderQueueConfig]: the queue decides
  * that something is due and this decides only how it is shown. Nothing here can change whether a
  * reminder fires, which is what makes the overlay safe to add without touching the scheduler, and
  * what lets a user turn the overlay's cosmetics around without disturbing which passages they

@@ -42,6 +42,11 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.azkar.domain.notifications.PrayerCalculationMethod
+import com.azkar.domain.notifications.PrayerLocationSettings
+import com.azkar.domain.notifications.QueueCadence
+import com.azkar.domain.notifications.QueueMode
+import com.azkar.domain.notifications.ReminderQueueConfig
 import com.azkar.generated.resources.Res
 import com.azkar.generated.resources.previewAmman
 import com.azkar.generated.resources.settingsClose
@@ -59,11 +64,6 @@ import com.azkar.ui.notifications.GeocodingClient
 import com.azkar.ui.notifications.LocationDetector
 import com.azkar.ui.notifications.NotificationPreferencesRepository
 import com.azkar.ui.notifications.NotificationSettingsState
-import com.azkar.ui.notifications.PrayerCalculationMethod
-import com.azkar.ui.notifications.PrayerLocationSettings
-import com.azkar.ui.notifications.QueueCadence
-import com.azkar.ui.notifications.QueueMode
-import com.azkar.ui.notifications.ReminderQueueConfig
 import com.azkar.ui.notifications.StartupRegistration
 import com.azkar.ui.notifications.presentation.NotificationPresentationSettings
 import com.azkar.ui.preview.previewAzkarAppState
