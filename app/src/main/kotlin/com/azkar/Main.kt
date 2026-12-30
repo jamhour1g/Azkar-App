@@ -121,6 +121,10 @@ suspend fun main(args: Array<String>) {
         verifyPackagedRuntime()
         return
     }
+    val preview = OVERLAY_PROOF_OF_CONSENT_FLAG in args || UPDATE_NOTIFICATION_PREVIEW_FLAG in args
+    if (!preview) {
+        if (!DesktopRelaunch.start(hidden = startedAtLogin(args))) return
+    }
     launchDesktop(args)
 }
 
@@ -196,15 +200,12 @@ private fun runDesktopApplication(
     }
 }
 
-@Composable
-private fun rememberStartedAtLogin(args: Array<String>): Boolean =
-    remember(args) {
-        "--start-hidden" in args ||
-            "--nucleus-autostart" in args ||
-            runCatching { AutoLaunch.wasStartedAtLogin(args) }
-                .onFailure { logger.warn(it) { "Unable to detect a login launch" } }
-                .getOrDefault(false)
-    }
+internal fun startedAtLogin(args: Array<String>): Boolean =
+    "--start-hidden" in args ||
+        "--nucleus-autostart" in args ||
+        runCatching { AutoLaunch.wasStartedAtLogin(args) }
+            .onFailure { logger.warn(it) { "Unable to detect a login launch" } }
+            .getOrDefault(false)
 
 @Composable
 private fun rememberMainWindowVisibility(
@@ -245,7 +246,7 @@ private fun DesktopApplicationRoot(
     exitApplication: () -> Unit,
 ) {
     val trayAvailable = trayAvailable()
-    val startedAtLogin = rememberStartedAtLogin(args)
+    val startedAtLogin = remember(args) { startedAtLogin(args) }
     val proofOfConcept = OVERLAY_PROOF_OF_CONSENT_FLAG in args
     val updateNotificationPreview = UPDATE_NOTIFICATION_PREVIEW_FLAG in args
     val windowVisibility =
@@ -262,6 +263,7 @@ private fun DesktopApplicationRoot(
     // there. The router runs this half before the navigation half, so a reminder that arrives before
     // the tree has ever composed still brings the window up.
     val showWindow = rememberShowWindow(windowVisibility, windowActivation)
+    LaunchedEffect(showWindow) { DesktopRelaunch.listen(showWindow) }
     SideEffect {
         actionRouter.setBeforeNavigate { showWindow() }
     }
