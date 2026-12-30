@@ -79,6 +79,7 @@
     <string name="fajrTime">04:50 AM</string>
     <string name="fajrValue">04:50</string>
     <string name="dhuhr">الظهر</string>
+    <string name="jumuah">الجمعة</string>
     <string name="dhuhrTime">الصلاة القادمة</string>
     <string name="dhuhrValue">01:20 PM</string>
     <string name="asr">العصر</string>

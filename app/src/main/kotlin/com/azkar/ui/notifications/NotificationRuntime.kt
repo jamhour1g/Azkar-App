@@ -31,6 +31,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
@@ -242,7 +243,7 @@ class NotificationRuntime(
             logger.info { "Prayer due prayer=${key.id} date=${now.toLocalDate()} time=$time zone=${location.zoneId}" }
             currentCoroutineContext().ensureActive()
             preferences.savePrayerProgress(updated)
-            val content = buildPrayerContent(key, time, location)
+            val content = buildPrayerContent(key, now.toLocalDate(), time, location)
             publisher.publish(
                 NotificationNotice(
                     title = content.prayer,
@@ -269,11 +270,12 @@ class NotificationRuntime(
      */
     private suspend fun buildPrayerContent(
         key: PrayerKey,
+        date: LocalDate,
         time: LocalTime,
         location: PrayerLocationSettings,
     ): NotificationContent.Prayer =
         NotificationContent.Prayer(
-            prayer = key.name(),
+            prayer = key.name(date),
             time = AzkarClock.format(time, Locale.getDefault()),
             city = location.city,
             prayerKey = key,

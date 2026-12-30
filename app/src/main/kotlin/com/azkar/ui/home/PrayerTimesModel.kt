@@ -9,10 +9,12 @@ import com.azkar.domain.notifications.PrayerKey
 import com.azkar.domain.notifications.PrayerLocationSettings
 import com.azkar.domain.notifications.PrayerTimeCalculator
 import com.azkar.generated.resources.Res
+import com.azkar.generated.resources.jumuah
 import com.azkar.generated.resources.nextPrayerLabel
 import com.azkar.ui.components.AzkarClock
 import org.jetbrains.compose.resources.getString
 import java.time.Duration
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.util.Locale
@@ -96,6 +98,9 @@ class PrayerTimesModel(
      * The localized label shown for the next prayer, resolved by [load].
      */
     private var nextPrayerLabel: String = ""
+    private var jumuahName: String = ""
+
+    private fun ParsedPrayer.nameOn(date: LocalDate): String = if (key.isJumuah(date)) jumuahName else name
 
     /**
      * Resolves localized prayer names. Times are calculated from the current location whenever a
@@ -106,6 +111,7 @@ class PrayerTimesModel(
      */
     suspend fun load() {
         if (prayers.isNotEmpty()) return
+        jumuahName = getString(Res.string.jumuah)
         nextPrayerLabel = getString(Res.string.nextPrayerLabel)
         prayers =
             PrayerKey.entries.map { key ->
@@ -124,7 +130,7 @@ class PrayerTimesModel(
         val next =
             NextPrayer(
                 key = occurrence.key,
-                name = prayers.first { it.key == occurrence.key }.name,
+                name = prayers.first { it.key == occurrence.key }.nameOn(occurrence.at.toLocalDate()),
                 at = occurrence.at,
                 remaining = Duration.between(now, occurrence.at),
             )
@@ -134,7 +140,7 @@ class PrayerTimesModel(
                 val time = calculatedTimes.getValue(prayer.key)
                 PrayerRowState(
                     key = prayer.key,
-                    name = prayer.name,
+                    name = prayer.nameOn(now.toLocalDate()),
                     timeLabel = if (isNext) nextPrayerLabel else "",
                     value = timeFormatter.format(time),
                     isNext = isNext,

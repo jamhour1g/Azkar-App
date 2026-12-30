@@ -7,6 +7,8 @@ import com.azkar.domain.notifications.QueueCadence
 import com.azkar.domain.notifications.ReminderPauseDuration
 import com.azkar.domain.notifications.ReminderQueueConfig
 import com.azkar.domain.notifications.ReminderQueueProgress
+import com.azkar.generated.resources.Res
+import com.azkar.generated.resources.jumuah
 import com.azkar.settings.withInMemorySettings
 import com.azkar.ui.library.FakeCollectionsGateway
 import com.azkar.ui.library.customCollection
@@ -21,6 +23,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.assertj.core.api.Assertions.assertThat
+import org.jetbrains.compose.resources.getString
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -56,6 +59,28 @@ import kotlin.time.Duration.Companion.milliseconds
  * on the same minute cannot turn a statement about the scheduler into a statement about the calendar.
  */
 val NotificationRuntimeSuite by testSuite("The notification scheduler") {
+    test("Friday announces Al-Jumu’ah with the Dhuhr sound and delivery key") {
+        withInMemorySettings { _, store, _ ->
+            val preferences = NotificationPreferencesRepository(store)
+            preferences.savePrayerLocation(TEST_LOCATION)
+            preferences.refresh()
+            val friday = LocalDate.of(2026, 1, 16)
+            val noon = PrayerTimeCalculator.calculate(friday, TEST_LOCATION).getValue(PrayerKey.DHUHR)
+            val due = friday.atTime(noon).atZone(PRAYER_ZONE).toInstant()
+            val world = SchedulerWorld()
+            world.clock.set(due.minusSeconds(60))
+            withScheduler(world, preferences) {
+                settleOnRealClock()
+                world.clock.set(due.plusSeconds(30))
+                val notice = requireNotNull(world.publisher.awaitNotice())
+                assertThat(notice.title).isEqualTo(getString(Res.string.jumuah))
+                assertThat((notice.content as NotificationContent.Prayer).prayerKey).isEqualTo(PrayerKey.DHUHR)
+                assertThat(preferences.prayerProgress.value.lastDeliveredLocalDates[PrayerKey.DHUHR.id])
+                    .isEqualTo(friday.toString())
+            }
+        }
+    }
+
     test("prayer delivery preserves a timed pause across subsequent reminder slots") {
         withInMemorySettings { _, store, _ ->
             val preferences = NotificationPreferencesRepository(store) { "/notification.mp3" to "/prayer.mp3" }

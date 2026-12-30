@@ -25,7 +25,9 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -287,11 +289,13 @@ private fun passageCard(
 
 @Composable
 private fun prayerCard(
+    prayer: String = "Maghrib",
+    city: String = "Ramallah, Palestine",
     onOpen: () -> Unit = {},
     onDismiss: () -> Unit = {},
 ) {
     NotificationCard(
-        item = prayerNotice(),
+        item = prayerNotice(prayer, city),
         onOpen = onOpen,
         onDismiss = onDismiss,
         onPauseChanged = {},
@@ -636,6 +640,29 @@ val NotificationCardSuite by testSuite("The overlay notification card") {
         }
     }
 
+    test("the smallest Friday card shows the full prayer and city names") {
+        for (locale in listOf(ENGLISH, ARABIC)) {
+            val prayer = if (locale == ARABIC) "الجمعة" else "Al-Jumu’ah"
+            val city = if (locale == ARABIC) "رام الله، فلسطين" else "Ramallah, Palestine"
+            cardTest(
+                cardWidth = 300.dp,
+                cardHeight = 120.dp,
+                locale = locale,
+                darkTheme = locale == ARABIC,
+                content = { prayerCard(prayer, city) },
+            ) {
+                val layouts = mutableListOf<TextLayoutResult>()
+                onNodeWithText(city, useUnmergedTree = true)
+                    .assertIsDisplayed()
+                    .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { assertThat(it(layouts)).isTrue() }
+                assertThat(layouts.single().isLineEllipsized(0)).isFalse()
+                assertThat(layouts.single().hasVisualOverflow).isFalse()
+                onNodeWithText(prayer, useUnmergedTree = true).assertIsDisplayed()
+                onNodeWithText("5:12 PM", useUnmergedTree = true).assertIsDisplayed()
+            }
+        }
+    }
+
     test("the minimum fixed height leaves enough room for a full prayer time") {
         cardTest(
             cardWidth = 300.dp,
@@ -769,16 +796,18 @@ private fun passageNotice(
         ),
 )
 
-private fun prayerNotice() =
-    PresentedNotice(
-        id = 2L,
-        title = "Maghrib",
-        message = "5:12 PM • Ramallah, Palestine",
-        action = NotificationAction.PrayerTimes,
-        content =
-            NotificationContent.Prayer(
-                prayer = "Maghrib",
-                time = "5:12 PM",
-                city = "Ramallah, Palestine",
-            ),
-    )
+private fun prayerNotice(
+    prayer: String,
+    city: String,
+) = PresentedNotice(
+    id = 2L,
+    title = prayer,
+    message = "5:12 PM • $city",
+    action = NotificationAction.PrayerTimes,
+    content =
+        NotificationContent.Prayer(
+            prayer = prayer,
+            time = "5:12 PM",
+            city = city,
+        ),
+)
