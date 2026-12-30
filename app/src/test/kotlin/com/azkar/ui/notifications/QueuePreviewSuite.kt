@@ -1,5 +1,6 @@
 package com.azkar.ui.notifications
 
+import com.azkar.domain.notifications.ReminderQueueProgress
 import com.azkar.ui.library.remembrance
 import de.infix.testBalloon.framework.core.testSuite
 import org.assertj.core.api.Assertions.assertThat

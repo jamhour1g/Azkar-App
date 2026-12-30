@@ -1,14 +1,14 @@
 package com.azkar.ui.shell
 
+import com.azkar.domain.notifications.PrayerKey
+import com.azkar.domain.notifications.PrayerLocationSettings
+import com.azkar.domain.notifications.PrayerTimeCalculator
 import com.azkar.generated.resources.Res
 import com.azkar.generated.resources.desktopPrayerTomorrowTime
 import com.azkar.i18n.ARABIC
 import com.azkar.i18n.ENGLISH
 import com.azkar.ui.components.AzkarClock
-import com.azkar.ui.home.PrayerKey
 import com.azkar.ui.home.name
-import com.azkar.ui.notifications.PrayerLocationSettings
-import com.azkar.ui.notifications.PrayerTimeCalculator
 import de.infix.testBalloon.framework.core.testSuite
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.compose.resources.getString

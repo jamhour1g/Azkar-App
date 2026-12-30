@@ -25,6 +25,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.azkar.domain.notifications.QueueSources
+import com.azkar.domain.notifications.ReminderQueueConfig
 import com.azkar.generated.resources.Res
 import com.azkar.generated.resources.libraryReminderStripCount
 import com.azkar.generated.resources.libraryReminderStripEmpty
@@ -36,8 +38,6 @@ import com.azkar.ui.components.AzkarIcons
 import com.azkar.ui.components.pressableClick
 import com.azkar.ui.notifications.QueuePreview
 import com.azkar.ui.notifications.QueueReading
-import com.azkar.ui.notifications.QueueSources
-import com.azkar.ui.notifications.ReminderQueueConfig
 import com.azkar.ui.notifications.notificationLabel
 import com.azkar.ui.notifications.queuePreview
 import com.azkar.ui.notifications.rememberQueuePauseUntil

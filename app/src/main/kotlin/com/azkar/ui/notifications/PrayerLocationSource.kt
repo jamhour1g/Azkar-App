@@ -1,5 +1,7 @@
 package com.azkar.ui.notifications
 
+import com.azkar.domain.notifications.PrayerLocationSettings
+
 /**
  * Where prayer-time coordinates come from.
  *

@@ -1,6 +1,7 @@
 package com.azkar.ui.notifications
 
 import androidx.compose.runtime.Immutable
+import com.azkar.domain.notifications.PrayerLocationSettings
 
 /**
  * The two failures a settings editor can report, as separate sealed hierarchies rather than one.

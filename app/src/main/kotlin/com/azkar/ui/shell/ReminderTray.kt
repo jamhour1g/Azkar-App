@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import com.azkar.domain.notifications.ReminderPauseDuration
 import com.azkar.generated.resources.Res
 import com.azkar.generated.resources.asr
 import com.azkar.generated.resources.nextPrayerLabel
@@ -63,7 +64,6 @@ import com.azkar.ui.notifications.NotificationActionRouter
 import com.azkar.ui.notifications.NotificationNotice
 import com.azkar.ui.notifications.NotificationPreferencesRepository
 import com.azkar.ui.notifications.PrayerMenuLayout
-import com.azkar.ui.notifications.ReminderPauseDuration
 import com.azkar.ui.notifications.presentation.NotificationPublisher
 import com.azkar.ui.notifications.rememberQueuePauseUntil
 import com.azkar.ui.notifications.reminderPauseDurationLabel

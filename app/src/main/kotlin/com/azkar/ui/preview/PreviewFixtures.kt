@@ -30,6 +30,9 @@ import com.azkar.domain.model.RemembranceCollection
 import com.azkar.domain.model.Tag
 import com.azkar.domain.model.impl.RemembranceCollectionImpl
 import com.azkar.domain.model.impl.RemembranceImpl
+import com.azkar.domain.notifications.PrayerKey
+import com.azkar.domain.notifications.ReminderQueueConfig
+import com.azkar.domain.notifications.ReminderQueueProgress
 import com.azkar.generated.resources.Res
 import com.azkar.generated.resources.previewAfterPrayerCollection
 import com.azkar.generated.resources.previewEmptyCollection
@@ -45,7 +48,6 @@ import com.azkar.ui.home.CountdownState
 import com.azkar.ui.home.FavoriteState
 import com.azkar.ui.home.HadithState
 import com.azkar.ui.home.HomeGateway
-import com.azkar.ui.home.PrayerKey
 import com.azkar.ui.home.PrayerRowState
 import com.azkar.ui.library.CollectionCoverCache
 import com.azkar.ui.library.CollectionHeroActions
@@ -62,8 +64,6 @@ import com.azkar.ui.library.model.CollectionScope
 import com.azkar.ui.library.model.CollectionSort
 import com.azkar.ui.library.model.CollectionTile
 import com.azkar.ui.library.model.RemembranceTile
-import com.azkar.ui.notifications.ReminderQueueConfig
-import com.azkar.ui.notifications.ReminderQueueProgress
 import com.azkar.ui.shell.AzkarAppState
 import com.azkar.ui.shell.ThemePreference
 import com.azkar.ui.theme.AppTypography

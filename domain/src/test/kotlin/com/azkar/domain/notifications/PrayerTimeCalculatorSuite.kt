@@ -1,6 +1,5 @@
-package com.azkar.ui.notifications
+package com.azkar.domain.notifications
 
-import com.azkar.ui.home.PrayerKey
 import de.infix.testBalloon.framework.core.testSuite
 import org.assertj.core.api.Assertions.assertThat
 import java.time.Duration

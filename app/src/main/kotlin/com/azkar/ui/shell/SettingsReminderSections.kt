@@ -7,11 +7,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.azkar.domain.notifications.ReminderQueueConfig
 import com.azkar.generated.resources.Res
 import com.azkar.generated.resources.settingsNotificationsScheduleHint
 import com.azkar.generated.resources.settingsNotificationsScheduleTitle
 import com.azkar.ui.notifications.NotificationSettingsState
-import com.azkar.ui.notifications.ReminderQueueConfig
 import com.azkar.ui.preview.rememberPreviewNotificationSettingsState
 import com.azkar.ui.theme.AzkarSpacing
 import com.azkar.ui.theme.AzkarVariantsPreview

@@ -2,6 +2,10 @@ package com.azkar.ui.notifications
 
 import androidx.compose.runtime.Immutable
 import com.azkar.domain.model.Remembrance
+import com.azkar.domain.notifications.DeliveryPolicy
+import com.azkar.domain.notifications.QueueSchedule
+import com.azkar.domain.notifications.ReminderQueueConfig
+import com.azkar.domain.notifications.ReminderQueueProgress
 import com.azkar.i18n.RemembranceI18n
 import java.time.Instant
 import java.time.LocalDateTime
@@ -12,7 +16,7 @@ import java.util.Locale
  * The queue's next delivery, resolved for the summary the library shows.
  *
  * [passage] is the passage the *next* slot would show, not the one after it: the runtime advances
- * [ReminderQueueProgress.nextIndex] only after publishing, so the progress it wrote is still
+ * [ReminderQueueProgress.nextIndex] before publishing, so the progress it wrote is still
  * pointing at the passage that has not been shown yet.
  *
  * [slot] is null when the queue is off, has no sources, or the window has closed for the day. All
@@ -47,12 +51,7 @@ data class QueueReading(
  * the same reading, rather than each part of the summary deciding for itself. It is on the desktop's
  * zone and nothing else, so there is one clock to agree about.
  *
- * The schedule is asked about through the same two questions the runtime asks, in the same order, so
- * the preview cannot disagree with what fires. [QueueCadence.CONTINUOUS] in particular must be
- * routed to [ContinuousSchedule.nextSlotOnActiveDays] rather than to the windowed question: routing
- * both through the windowed one is what made a queue that never stops report its next passage
- * nineteen hours away, because the answer it was getting was tomorrow's window rather than the slot
- * a minute or two from now.
+ * [DeliveryPolicy.nextQueueSlot] accounts for cadence, active days and pauses.
  *
  * A pure function rather than a state holder, because everything it needs is handed to it: the
  * library's catalogue, the queue's config and the runtime's progress.
@@ -63,35 +62,13 @@ fun queuePreview(
     config: ReminderQueueConfig,
     progress: ReminderQueueProgress,
     reading: QueueReading,
-): QueuePreview {
-    val after = config.activePauseUntil(instant)?.minusNanos(1) ?: instant
-    val now = LocalDateTime.ofInstant(after, zone)
-    return QueuePreview(
+): QueuePreview =
+    QueuePreview(
         enabled = config.enabled,
         hasSources = reading.orderedIds.isNotEmpty(),
-        slot =
-            if (config.enabled && reading.orderedIds.isNotEmpty()) {
-                if (config.cadence == QueueCadence.CONTINUOUS) {
-                    ContinuousSchedule.nextSlotOnActiveDays(
-                        now = now,
-                        intervalMinutes = config.effectiveIntervalMinutes,
-                        activeDays = config.activeDays,
-                    )
-                } else {
-                    QueueSchedule.nextSlotOnActiveDays(
-                        now = now,
-                        startMinute = config.windowStartMinute,
-                        endMinute = config.windowEndMinute,
-                        intervalMinutes = config.effectiveIntervalMinutes,
-                        activeDays = config.activeDays,
-                    )
-                }
-            } else {
-                null
-            },
+        slot = if (reading.orderedIds.isEmpty()) null else DeliveryPolicy.nextQueueSlot(instant, zone, config),
         passage = nextPassage(reading, progress),
     )
-}
 
 /**
  * The passage the next slot would show.

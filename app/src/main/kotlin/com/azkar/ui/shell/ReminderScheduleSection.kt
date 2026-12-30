@@ -17,6 +17,10 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.azkar.domain.notifications.QueueCadence
+import com.azkar.domain.notifications.QueueMode
+import com.azkar.domain.notifications.ReminderPauseDuration
+import com.azkar.domain.notifications.ReminderQueueConfig
 import com.azkar.generated.resources.Res
 import com.azkar.generated.resources.reminderManagerQueueCadenceContinuousHint
 import com.azkar.generated.resources.reminderManagerQueueCadenceHint
@@ -49,10 +53,6 @@ import com.azkar.ui.components.SelectRow
 import com.azkar.ui.components.SettingRow
 import com.azkar.ui.components.StepperRow
 import com.azkar.ui.library.AzkarDropdown
-import com.azkar.ui.notifications.QueueCadence
-import com.azkar.ui.notifications.QueueMode
-import com.azkar.ui.notifications.ReminderPauseDuration
-import com.azkar.ui.notifications.ReminderQueueConfig
 import com.azkar.ui.notifications.ReminderScheduleEditor
 import com.azkar.ui.notifications.activeDayLabel
 import com.azkar.ui.notifications.cadenceLabel

@@ -10,6 +10,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.azkar.domain.notifications.PrayerKey
+import com.azkar.domain.notifications.PrayerLocationSettings
 import com.azkar.generated.resources.Res
 import com.azkar.generated.resources.desktopPrayerTomorrowTime
 import com.azkar.generated.resources.trayNextPrayerCountdown
@@ -19,11 +21,9 @@ import com.azkar.generated.resources.trayTimeMinutes
 import com.azkar.generated.resources.trayTimeUnderMinute
 import com.azkar.ui.components.AzkarClock
 import com.azkar.ui.components.AzkarIcons
-import com.azkar.ui.home.PrayerKey
 import com.azkar.ui.home.PrayerRowState
 import com.azkar.ui.home.PrayerTimesModel
 import com.azkar.ui.notifications.NotificationPreferencesRepository
-import com.azkar.ui.notifications.PrayerLocationSettings
 import com.azkar.util.runCatchingCancellable
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.delay

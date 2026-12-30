@@ -29,6 +29,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.azkar.domain.notifications.PrayerCalculationMethod
+import com.azkar.domain.notifications.PrayerLocationSettings
 import com.azkar.generated.resources.Res
 import com.azkar.generated.resources.settingsPrayerCalculationHint
 import com.azkar.generated.resources.settingsPrayerCalculationTitle
@@ -70,8 +72,6 @@ import com.azkar.ui.components.SecondaryButton
 import com.azkar.ui.library.AzkarDropdown
 import com.azkar.ui.notifications.LocationNotice
 import com.azkar.ui.notifications.NotificationSettingsState
-import com.azkar.ui.notifications.PrayerCalculationMethod
-import com.azkar.ui.notifications.PrayerLocationSettings
 import com.azkar.ui.notifications.PrayerPlace
 import com.azkar.ui.preview.rememberPreviewNotificationSettingsState
 import com.azkar.ui.theme.AzkarSpacing

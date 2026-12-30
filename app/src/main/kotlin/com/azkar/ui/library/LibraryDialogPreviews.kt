@@ -3,9 +3,9 @@ package com.azkar.ui.library
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import com.azkar.domain.notifications.ReminderQueueConfig
+import com.azkar.domain.notifications.ReminderQueueProgress
 import com.azkar.ui.notifications.QueueReading
-import com.azkar.ui.notifications.ReminderQueueConfig
-import com.azkar.ui.notifications.ReminderQueueProgress
 import com.azkar.ui.preview.previewLibraryRemembrances
 import com.azkar.ui.preview.previewRemembrance
 import com.azkar.ui.preview.previewReminders

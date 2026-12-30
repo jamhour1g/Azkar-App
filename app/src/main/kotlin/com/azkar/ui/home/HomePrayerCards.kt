@@ -40,6 +40,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.azkar.domain.notifications.PrayerKey
 import com.azkar.generated.resources.Res
 import com.azkar.generated.resources.nextPrayerIn
 import com.azkar.generated.resources.nextPrayerLabel

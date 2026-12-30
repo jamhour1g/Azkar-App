@@ -1,9 +1,9 @@
 package com.azkar.ui.library
 
 import androidx.compose.runtime.Stable
+import com.azkar.domain.notifications.ReminderQueueConfig
+import com.azkar.domain.notifications.ReminderQueueProgress
 import com.azkar.ui.library.data.ReminderSources
-import com.azkar.ui.notifications.ReminderQueueConfig
-import com.azkar.ui.notifications.ReminderQueueProgress
 
 /**
  * Which collections are in the reminder queue, as the library sees it.

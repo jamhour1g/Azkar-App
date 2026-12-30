@@ -3,6 +3,7 @@ package com.azkar.ui.shell
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.runtime.Composable
+import com.azkar.domain.notifications.PrayerKey
 import com.azkar.generated.resources.Res
 import com.azkar.generated.resources.trayMenuHidePanel
 import com.azkar.generated.resources.trayMenuOpen
@@ -13,7 +14,6 @@ import com.azkar.generated.resources.trayTimeHoursMinutes
 import com.azkar.ui.components.ActionIcons
 import com.azkar.ui.components.AzkarClock
 import com.azkar.ui.components.AzkarIcons
-import com.azkar.ui.home.PrayerKey
 import com.azkar.ui.home.PrayerRowState
 import com.azkar.ui.home.nameResource
 import com.azkar.ui.notifications.DesktopPlatform
