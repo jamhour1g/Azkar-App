@@ -2,13 +2,18 @@ package com.azkar.ui.library
 
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
 import com.azkar.data.storage.CoverStorage
 import com.azkar.testing.assertTrackedRecompositions
 import com.azkar.testing.assertTrackedStable
@@ -18,6 +23,7 @@ import dejavu.resetRecompositionCounts
 import dejavu.runRecompositionTrackingUiTest
 import dejavu.setTrackedContent
 import org.assertj.core.api.Assertions.assertThat
+import java.awt.Color
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.nio.file.Files
@@ -86,6 +92,33 @@ val CollectionCoverArtSuite by testSuite("Collection cover art") {
         }
     }
 
+    test("a large photo is cached at the resolution needed to crop it to the card") {
+        withCovers { storage, covers ->
+            val source = BufferedImage(1920, 1080, BufferedImage.TYPE_INT_RGB)
+            // A centered crop removes the black bars above and below the white band.
+            val graphics = source.createGraphics()
+            graphics.color = Color.WHITE
+            graphics.fillRect(0, 180, 1920, 720)
+            graphics.dispose()
+            val stored = storage.store(picture(source))
+
+            renderArt(covers = covers, coverImagePath = stored, modifier = Modifier.size(320.dp, 116.dp)) {
+                awaitPhoto()
+                val cache = checkNotNull(SingletonImageLoader.get(PlatformContext.INSTANCE).memoryCache)
+                val key = cache.keys.single { it.key.contains(stored) }
+                val image = checkNotNull(cache[key]).image
+                // Crop must fill the width without stretching or upscaling a fit-sized bitmap.
+                assertThat(image.width).isEqualTo(320)
+                assertThat(image.height).isEqualTo(180)
+                assertThat(image.size).isEqualTo(320L * 180 * 4)
+
+                val pixels = onNodeWithTag(COVER_TAG).captureToImage().toPixelMap()
+                assertThat(pixels[0, 0].toArgb()).isEqualTo(Color.WHITE.rgb)
+                assertThat(pixels[pixels.width - 1, pixels.height - 1].toArgb()).isEqualTo(Color.WHITE.rgb)
+            }
+        }
+    }
+
     test("a collection with no cover draws the wash and no photo") {
         withCovers { _, covers ->
             renderArt(covers = covers, coverImagePath = null) {
@@ -138,8 +171,7 @@ private fun withCovers(content: (storage: CoverStorage, covers: CollectionCoverC
  * decodes what it is handed: a hand-written header would exercise the storage copy and nothing
  * past it, and the decode is the half that was missing.
  */
-private fun picture(): Path {
-    val image = BufferedImage(2, 2, BufferedImage.TYPE_INT_ARGB)
+private fun picture(image: BufferedImage = BufferedImage(2, 2, BufferedImage.TYPE_INT_ARGB)): Path {
     val bytes = ByteArrayOutputStream().also { ImageIO.write(image, "png", it) }.toByteArray()
     val file = Files.createTempDirectory("azkar-cover-art-source").resolve("sunset.png")
     Files.write(file, bytes)
@@ -149,6 +181,7 @@ private fun picture(): Path {
 private fun renderArt(
     covers: CollectionCoverCache,
     coverImagePath: String?,
+    modifier: Modifier = Modifier.size(120.dp),
     check: ComposeUiTest.() -> Unit,
 ) {
     runRecompositionTrackingUiTest {
@@ -156,7 +189,7 @@ private fun renderArt(
             AzkarTheme(darkTheme = false, uiLocale = Locale.ENGLISH) {
                 CollectionCoverArt(
                     iconKey = ICON_KEY,
-                    modifier = Modifier.size(120.dp).testTag(COVER_TAG),
+                    modifier = modifier.testTag(COVER_TAG),
                     coverImagePath = coverImagePath,
                     covers = covers,
                 )

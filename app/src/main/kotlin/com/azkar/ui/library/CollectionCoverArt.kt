@@ -11,6 +11,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -28,7 +29,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImagePainter
+import coil3.compose.LocalPlatformContext
 import coil3.compose.rememberAsyncImagePainter
+import coil3.compose.rememberConstraintsSizeResolver
+import coil3.request.ImageRequest
 import com.azkar.generated.resources.Res
 import com.azkar.generated.resources.collectionsCoverPhoto
 import com.azkar.ui.theme.AzkarColors
@@ -45,9 +49,21 @@ fun CollectionCoverArt(
     coverImagePath: String? = null,
     covers: CollectionCoverCache? = null,
 ) {
-    Box(modifier = modifier, contentAlignment = Alignment.Center) {
-        if (coverImagePath != null && covers != null) {
-            val photo = rememberAsyncImagePainter(model = covers.file(coverImagePath))
+    val file = coverImagePath?.let { covers?.file(it) }
+    // Measure the box while the fallback is visible. The photo only enters composition after loading.
+    val sizeResolver = if (file != null) rememberConstraintsSizeResolver() else null
+    Box(modifier = modifier.then(sizeResolver ?: Modifier), contentAlignment = Alignment.Center) {
+        if (sizeResolver != null) {
+            val context = LocalPlatformContext.current
+            val request =
+                remember(context, file, sizeResolver) {
+                    ImageRequest
+                        .Builder(context)
+                        .data(file)
+                        .size(sizeResolver)
+                        .build()
+                }
+            val photo = rememberAsyncImagePainter(model = request, contentScale = ContentScale.Crop)
             val state by photo.state.collectAsState()
             if (state is AsyncImagePainter.State.Success) {
                 Image(
