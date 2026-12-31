@@ -4,12 +4,14 @@ import com.azkar.data.config.LibraryBootstrapper
 import com.azkar.data.repo.exposed.ExposedCollectionRepository
 import com.azkar.data.repo.exposed.ExposedRecitationRepository
 import com.azkar.data.repo.exposed.ExposedRemembranceRepository
+import com.azkar.data.repo.exposed.ExposedReminderRepository
 import com.azkar.data.repo.exposed.ExposedTagRepository
 import com.azkar.data.storage.CoverStorage
 import com.azkar.domain.repo.CollectionRepository
 import com.azkar.domain.repo.LibrarySeedState
 import com.azkar.domain.repo.RecitationRepository
 import com.azkar.domain.repo.RemembranceRepository
+import com.azkar.domain.repo.ReminderRepository
 import com.azkar.domain.repo.TagRepository
 import com.azkar.domain.service.CollectionOrderService
 import com.azkar.domain.service.CollectionService
@@ -298,6 +300,7 @@ private val storagePortModule =
         single<TransactionRunner> { PassThroughTransactionRunner }
 
         single<CollectionRepository> { ExposedCollectionRepository(get(), get()) }
+        single<ReminderRepository> { ExposedReminderRepository(get()) }
         single<RecitationRepository> { ExposedRecitationRepository(get()) }
         single { ExposedTagRepository(get()) } bind TagRepository::class
         single<RemembranceRepository> { ExposedRemembranceRepository(get(), get()) }

@@ -30,6 +30,21 @@ val ExposedRemembranceRepositorySuite by testSuite(
                 .containsExactly(1L, 2L, 3L)
         }
 
+        test("daily rotation uses existing rows in id order and wraps in either direction") { repositories ->
+            val repository = repositories.remembrances
+            repository.deleteById(2L)
+            val first = repository.findById(1L)
+            val last = repository.findById(3L)
+            assertThat(repository.findForDay(-1L)).isEqualTo(last)
+            assertThat(repository.findForDay(0L)).isEqualTo(first)
+            assertThat(repository.findForDay(1L)).isEqualTo(last)
+            assertThat(repository.findForDay(2L)).isEqualTo(first)
+            repository.deleteById(1L)
+            assertThat(repository.findForDay(2L)).isEqualTo(last)
+            repository.deleteById(3L)
+            assertThat(repository.findForDay(2L)).isNull()
+        }
+
         test("findFirst(): returns the lowest ID, and null when the library is empty") { repositories ->
             assertThat(repositories.remembrances.findFirst()?.id)
                 .describedAs("findFirst should read one row and take the lowest ID, as findAll().firstOrNull() did")

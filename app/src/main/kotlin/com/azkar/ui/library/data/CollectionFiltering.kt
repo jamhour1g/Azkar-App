@@ -94,7 +94,7 @@ object CollectionFiltering {
         reminderCollectionIds: Set<Long> = emptySet(),
         uiLocale: Locale = Locale.getDefault(),
     ): List<RemembranceCollection> {
-        val normalized = query.trim().lowercase(Locale.ROOT)
+        val normalized = query.trim().searchKey()
         val inScope =
             when (scope) {
                 // Pinning is answered from the collection's own timestamp rather than from its kind,
@@ -134,7 +134,14 @@ object CollectionFiltering {
             } else {
                 categorised.filter { collection -> collection.tags.any { it.id in tagIds } }
             }
-        val narrowed = labelled.filter { matchesQuery(it, normalized) }
+        val narrowed =
+            if (normalized.isEmpty()) {
+                labelled
+            } else {
+                labelled.filter {
+                    searchableCollectionText(it).contains(normalized)
+                }
+            }
         val comparator = comparatorFor(sort, pinnedFirst = false, recitedCounts = recitedCounts, uiLocale = uiLocale)
         val ordered =
             when {
@@ -191,25 +198,10 @@ object CollectionFiltering {
      * Matching the description too is deliberate: a user who cannot remember whether they wrote
      * "for the car" in a name or a description should not have to know which.
      *
-     * Searching every locale rather than the UI's is the same rule [matchesRemembrance] follows and
+     * Searching every locale rather than the UI's is the same rule [RemembranceSearchIndex] follows and
      * for the same reason: a collection whose Arabic name is on screen has an English name too, and
      * a reader who knows it by either should be able to type it. The stored name is always searched
      * as well, so a collection with no translations behaves exactly as it did before.
-     */
-    fun matchesQuery(
-        collection: RemembranceCollection,
-        normalizedQuery: String,
-    ): Boolean {
-        if (normalizedQuery.isEmpty()) return true
-        return searchableCollectionText(collection).contains(normalizedQuery.searchKey())
-    }
-
-    /**
-     * Everything a collection can be found by, folded to one string.
-     *
-     * The stored name and description come first and every translation follows, so a collection with
-     * no translations produces exactly the two strings it always did. Joins are single spaces so a
-     * query cannot match by straddling a boundary between two fields.
      */
     private fun searchableCollectionText(collection: RemembranceCollection): String {
         val parts = ArrayList<String>(2 + collection.translations.size * 2)
@@ -321,63 +313,20 @@ object CollectionFiltering {
             ?: collection.updatedAt?.toEpochMilli()
             ?: Long.MIN_VALUE
 
-    /**
-     * Groups every cross-collection search hit under the collection it was found in.
-     *
-     * A remembrance in five collections is five hits, one in each — which is the honest answer, since
-     * the result opens that collection's page. Duplicates within a single collection are impossible
-     * because membership is a primary key.
-     *
-     * Collections are visited in the order given so the hub's own ordering survives into the results
-     * instead of the search quietly re-sorting the shelf.
-     */
+    /** Results follow shelf and member order, with one hit for each collection containing the passage. */
     fun groupSearchResults(
         collections: List<RemembranceCollection>,
-        remembrances: List<Remembrance>,
+        index: RemembranceSearchIndex,
         query: String,
         uiLocale: Locale = Locale.getDefault(),
     ): List<SearchGroup> {
-        val normalized = query.trim().lowercase(Locale.ROOT)
-        if (normalized.isEmpty()) return emptyList()
-        val byId = remembrances.associateBy { it.id }
-        val groups =
-            collections.mapNotNull { collection ->
-                val id = collection.id ?: return@mapNotNull null
-                val hits = collection.members.mapNotNull { byId[it.id] }.filter { matchesRemembrance(it, normalized) }
-                // The heading names the collection the reader will land in, so it is the name that
-                // collection will be known by when they get there.
-                if (hits.isEmpty()) null else SearchGroup(id, collection.displayName(uiLocale), hits)
-            }
-        return groups
-    }
-
-    /**
-     * Matches a remembrance by its source or by any of its translations.
-     *
-     * Every locale is searched, not just the UI's: a user typing "forgiveness" in an Arabic window
-     * still expects to find the remembrance they saw labelled in English last week, and the
-     * translation text is the only thing the tile would have shown them. A remembrance's labels are
-     * searched the same way, and for the same reason — the tag it is filed under is on screen in the
-     * reader's language even though it is filed under the one that was seeded.
-     */
-    fun matchesRemembrance(
-        remembrance: Remembrance,
-        normalizedQuery: String,
-    ): Boolean {
-        val key = normalizedQuery.searchKey()
-        return key.isEmpty() ||
-            remembrance.source?.searchKey()?.contains(key) == true ||
-            remembrance.tags.any { tag ->
-                tag.translations.values.any { it.searchKey().contains(key) } || tag.name.searchKey().contains(key)
-            } ||
-            remembrance.translations.values.any { translations ->
-                translations.translationPair.text
-                    .searchKey()
-                    .contains(key) ||
-                    translations.explanationPair.text
-                        .searchKey()
-                        .contains(key)
-            }
+        if (query.isBlank()) return emptyList()
+        val matches = index.matching(query)
+        return collections.mapNotNull { collection ->
+            val id = collection.id ?: return@mapNotNull null
+            val hits = collection.members.mapNotNull { matches[it.id] }
+            if (hits.isEmpty()) null else SearchGroup(id, collection.displayName(uiLocale), hits)
+        }
     }
 
     /**
@@ -423,10 +372,16 @@ object CollectionFiltering {
 }
 
 // Ignore elongation and recitation marks for matching only. Keep letters including hamza distinct.
-private val arabicSearchMarks =
-    Regex("[\u0610-\u061A\u0640\u064B-\u0652\u0670\u06D6-\u06DC\u06DF-\u06E4\u06E7\u06E8\u06EA-\u06ED]")
+private fun Char.isSearchMark(): Boolean =
+    when (this) {
+        in '\u0610'..'\u061A', '\u0640', in '\u064B'..'\u0652', '\u0670',
+        in '\u06D6'..'\u06DC', in '\u06DF'..'\u06E4', '\u06E7', '\u06E8', in '\u06EA'..'\u06ED',
+        -> true
 
-private fun String.searchKey(): String {
+        else -> false
+    }
+
+internal fun String.searchKey(): String {
     val folded = lowercase(Locale.ROOT)
-    return if (folded.any { it in '\u0600'..'\u06ff' }) arabicSearchMarks.replace(folded, "") else folded
+    return if (folded.any { it.isSearchMark() }) folded.filterNot { it.isSearchMark() } else folded
 }

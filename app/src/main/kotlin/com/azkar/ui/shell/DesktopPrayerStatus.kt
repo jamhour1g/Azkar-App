@@ -68,6 +68,7 @@ internal class DesktopPrayerStatusState(
     private val currentStatus = mutableStateOf<DesktopPrayerStatus?>(null)
     private var labels: DesktopPrayerLabels? = null
     private var lastKey: PrayerKey? = null
+    private var displayWindow: ClosedRange<ZonedDateTime>? = null
 
     val status: State<DesktopPrayerStatus?> = currentStatus
 
@@ -78,9 +79,18 @@ internal class DesktopPrayerStatusState(
         tick()
     }
 
+    // Keep polling for clock changes. Midnight invalidates the rows even when the next
+    // prayer and its remaining minute are unchanged.
+    private fun displayIsCurrent(now: ZonedDateTime): Boolean {
+        val window = displayWindow ?: return false
+        val start = window.start
+        return now.zone == start.zone && now.toLocalDate() == start.toLocalDate() && now in window
+    }
+
     /** Read the wall clock on each tick so the display catches up after sleep or a clock change. */
     fun tick(now: ZonedDateTime = ZonedDateTime.now(ZoneId.of(location.zoneId))) {
-        val display = labels ?: return
+        val display = labels
+        if (display == null || displayIsCurrent(now)) return
         val schedule = model.snapshot(now)
         val next = schedule.nextPrayer ?: return
         if (next.key != lastKey) {
@@ -99,6 +109,9 @@ internal class DesktopPrayerStatusState(
                 today = schedule.rows,
                 nextIsTomorrow = nextIsTomorrow,
             )
+        // At exactly one minute remaining the label is still "1m". At the prayer
+        // instant it is still the current prayer. Both endpoints are inclusive.
+        displayWindow = now..next.at.minusMinutes(next.remaining.toMinutes())
         if (updatedStatus != currentStatus.value) {
             currentStatus.value = updatedStatus
             logger.debug { "Desktop prayer countdown changed: ${updatedStatus.countdownLabel}" }

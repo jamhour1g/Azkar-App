@@ -724,6 +724,33 @@ val CollectionsStateSuite by testSuite("The collections shelf state") {
 
     // ---- the remembrance search ----------------------------------------------------------------
 
+    test("editing a passage invalidates an active search without retyping the query") {
+        runTest {
+            val gateway =
+                FakeCollectionsGateway(
+                    collections = listOf(morningCollection(members = listOf(morning))),
+                    remembrances = listOf(morning),
+                )
+            val (state, _) = loaded(gateway, this)
+            state.onRemembranceQueryChanged("morning")
+            advanceUntilIdle()
+            assertThat(state.searchGroups).hasSize(1)
+
+            state.catalogue.saveRemembranceTexts(id = 1L, arabic = "أصلح", english = "Corrected")
+            advanceUntilIdle()
+            assertThat(state.searchGroups).isEmpty()
+            state.onRemembranceQueryChanged("corrected")
+            advanceUntilIdle()
+            assertThat(
+                state.searchGroups
+                    .single()
+                    .results
+                    .single()
+                    .id,
+            ).isEqualTo(1L)
+        }
+    }
+
     test("the remembrance search answers only once the user stops typing") {
         runTest {
             val gateway =

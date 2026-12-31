@@ -57,7 +57,10 @@ internal object CollectionAggregates {
      * looked up here: the mapping the members go through loses data, and a loss has to be
      * reported somewhere a program can read it, not only somewhere a person can.
      */
-    fun List<CollectionEntity>.load(onDropped: (Long, List<String>) -> Unit): List<RemembranceCollection> {
+    fun List<CollectionEntity>.load(
+        onDropped: (Long, List<String>) -> Unit,
+        catalogue: Map<Long, Remembrance>? = null,
+    ): List<RemembranceCollection> {
         if (this.isEmpty()) {
             return emptyList()
         }
@@ -65,7 +68,7 @@ internal object CollectionAggregates {
         val translations = translationsByCollection(ids)
         val rows = this.map { it.toCollectionRow(translations = translations[it.id.value].orEmpty()) }
         val memberIds = rows.membersByCollection()
-        val aggregates = loadAggregates(memberIds.values.flatten().distinct(), onDropped)
+        val aggregates = catalogue ?: loadAggregates(memberIds.values.flatten().distinct(), onDropped)
         val tags = tagsByCollection(ids)
 
         return rows.map { parent ->

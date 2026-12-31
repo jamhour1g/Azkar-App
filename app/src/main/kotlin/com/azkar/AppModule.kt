@@ -148,7 +148,7 @@ val appModule =
 
         single<CollectionsGateway> {
             DomainCollectionsGateway(
-                CollectionsGatewayDependencies(get(), get(), get(), get(), get(), get(), get()),
+                CollectionsGatewayDependencies(get(), get(), get(), get(), get(), get(), get(), get()),
             )
         } bind CollectionHomeGateway::class
 

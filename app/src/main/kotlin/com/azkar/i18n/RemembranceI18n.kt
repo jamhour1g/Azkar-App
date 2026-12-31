@@ -17,8 +17,12 @@ object RemembranceI18n {
     fun resolveTranslations(
         remembrance: Remembrance,
         preferredLocale: Locale?,
-    ): Remembrance.Translations? {
-        val translations = remembrance.translations
+    ): Remembrance.Translations? = resolve(remembrance.translations, preferredLocale)
+
+    internal fun <T : Any> resolve(
+        translations: Map<Locale, T>,
+        preferredLocale: Locale?,
+    ): T? {
         val normalizedPreferred = preferredLocale ?: Locale.getDefault()
         val oppositeFallback =
             if (normalizedPreferred.isSameLanguageAs(ARABIC)) {
@@ -26,12 +30,10 @@ object RemembranceI18n {
             } else {
                 ARABIC
             }
-        return listOfNotNull(
-            translations[normalizedPreferred],
-            byLanguage(translations, normalizedPreferred),
-            byLanguage(translations, oppositeFallback),
-            translations.values.firstOrNull(),
-        ).firstOrNull()
+        return translations[normalizedPreferred]
+            ?: byLanguage(translations, normalizedPreferred)
+            ?: byLanguage(translations, oppositeFallback)
+            ?: translations.values.firstOrNull()
     }
 
     fun resolveTexts(
@@ -47,10 +49,10 @@ object RemembranceI18n {
         )
     }
 
-    private fun byLanguage(
-        translations: Map<Locale, Remembrance.Translations>,
+    private fun <T : Any> byLanguage(
+        translations: Map<Locale, T>,
         targetLocale: Locale?,
-    ): Remembrance.Translations? {
+    ): T? {
         val language = targetLocale?.language
         if (language.isNullOrBlank()) return null
         return translations.entries

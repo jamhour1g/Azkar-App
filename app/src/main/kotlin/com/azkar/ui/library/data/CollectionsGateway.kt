@@ -9,11 +9,16 @@ import com.azkar.domain.model.RecitationSummary
 import com.azkar.domain.model.Remembrance
 import com.azkar.domain.model.Remembrance.Translations
 import com.azkar.domain.model.RemembranceCollection
+import com.azkar.domain.model.ReminderPassage
 import com.azkar.domain.model.Tag
 import com.azkar.domain.model.impl.RemembranceImpl
 import com.azkar.domain.model.impl.TagImpl
 import com.azkar.domain.model.withMembers
+import com.azkar.domain.notifications.QueueSelection
+import com.azkar.domain.notifications.QueueSources
+import com.azkar.domain.notifications.ReminderQueueConfig
 import com.azkar.domain.repo.LibrarySeedState
+import com.azkar.domain.repo.ReminderRepository
 import com.azkar.domain.service.CollectionOrderService
 import com.azkar.domain.service.CollectionService
 import com.azkar.domain.service.RecitationService
@@ -373,15 +378,8 @@ interface ReminderPicksGateway {
  * That is what lets the state layer tell "added three" from "added nothing because they were already
  * members" and say so, instead of reloading the shelf to find out.
  *
- * Extends the four concern interfaces above it — [CollectionWriteGateway],
- * [CollectionProgressGateway], [CollectionHomeGateway] and [CollectionMembershipGateway]: creating
- * and editing a collection, how many times a passage has been said, which collection the Home screen
- * leads with and how its contents are edited are all part of what the library needs from the database,
- * and having the state classes take one dependency rather than five is worth more than a longer list of
- * method names on one interface.
- *
- * What is left here is the catalogue itself: read the shelf, mark a passage, write a passage's texts,
- * take a passage away. Those four have no narrower caller to be split out for, so they stay.
+ * In-memory gateways can select reminders from their existing snapshot. The production
+ * gateway queries the ordered membership and the selected passage separately.
  */
 interface CollectionsGateway :
     CollectionWriteGateway,
@@ -391,6 +389,24 @@ interface CollectionsGateway :
     ReminderPicksGateway {
     /** Reads the whole shelf plus the catalogue behind it. */
     suspend fun fetchSnapshot(): CollectionsSnapshot
+
+    /** The initial reminder sources, including the shelf that mirrors favorites. */
+    suspend fun defaultReminderIds(names: Set<String>): List<Long> {
+        val snapshot = fetchSnapshot()
+        return snapshot.collections.filter { it.name in names }.mapNotNull { it.id } +
+            listOfNotNull(snapshot.favoritesCollectionId)
+    }
+
+    /** Select sources before loading the one passage that will be displayed. */
+    suspend fun fetchQueueSelection(config: ReminderQueueConfig): QueueSelection {
+        val snapshot = fetchSnapshot()
+        return QueueSources.select(snapshot.collections, config, snapshot.reminderPicksCollectionId)
+    }
+
+    suspend fun fetchQueuePassage(id: Long): ReminderPassage? {
+        val passage = fetchSnapshot().remembrances.find { it.id == id } ?: return null
+        return ReminderPassage(passage.translations.mapValues { it.value.translationPair.text }, passage.isFavorite)
+    }
 
     /** Marks or unmarks a single remembrance. Must not require a reload to be observed. */
     suspend fun setFavorite(
@@ -419,7 +435,7 @@ interface CollectionsGateway :
 /**
  * What [DomainCollectionsGateway] needs to be the answer to.
  *
- * A bag of dependencies rather than a seven-line constructor parameter list: the constructor is the
+ * A bag of dependencies rather than a long constructor parameter list: the constructor is the
  * DI seam, and the seam must not become a place where adding a concern quietly becomes a change to
  * every composition root that assembles it.
  */
@@ -431,6 +447,7 @@ data class CollectionsGatewayDependencies(
     val bootstrapper: LibraryBootstrapper,
     val covers: CoverStorage,
     val seedState: LibrarySeedState,
+    val reminders: ReminderRepository,
 )
 
 /**
@@ -459,18 +476,40 @@ class DomainCollectionsGateway(
     private val bootstrapper = dependencies.bootstrapper
     private val covers = dependencies.covers
     private val seedState = dependencies.seedState
+    private val reminders = dependencies.reminders
+
+    override suspend fun defaultReminderIds(names: Set<String>): List<Long> {
+        bootstrapper.bootstrap()
+        return reminders.findCollectionIds(names) + listOfNotNull(seedState.favoritesCollectionId())
+    }
+
+    override suspend fun fetchQueueSelection(config: ReminderQueueConfig): QueueSelection {
+        bootstrapper.bootstrap()
+        // Uncategorized is computed from the entire catalogue. Reconcile it before using it.
+        if (seedState.uncategorizedCollectionId() in config.collectionIds) return super.fetchQueueSelection(config)
+        val picksId = seedState.reminderPicksCollectionId()
+        val ids = config.collectionIds.toMutableSet()
+        if (picksId != null) ids.add(picksId)
+        val memberships = reminders.findMemberIds(ids)
+        // Let the normal shelf reconciliation remove an empty or deleted picks shelf.
+        return if (picksId != null && picksId !in memberships) {
+            super.fetchQueueSelection(config)
+        } else {
+            QueueSources.fromMemberships(memberships)
+        }
+    }
+
+    override suspend fun fetchQueuePassage(id: Long): ReminderPassage? = reminders.findPassage(id)
 
     override suspend fun fetchSnapshot(): CollectionsSnapshot {
         bootstrapper.bootstrap()
-        val remembrances =
-            remembranceService
-                .findAll()
-                .sortedByDescending { it.id ?: Long.MIN_VALUE }
+        val library = collectionService.findLibrary()
+        val remembrances = library.remembrances
         val uncategorizedId =
             checkNotNull(seedState.uncategorizedCollectionId()) {
                 "Bootstrap completed without recording the Uncategorized shelf"
             }
-        var collections = collectionService.findAll()
+        var collections = library.collections
         val uncategorized =
             checkNotNull(collections.firstOrNull { it.id == uncategorizedId }) {
                 "The recorded Uncategorized shelf $uncategorizedId is missing"
@@ -487,11 +526,13 @@ class DomainCollectionsGateway(
         if (removals.isNotEmpty()) collectionService.removeMembers(uncategorizedId, removals.toList())
         if (additions.isNotEmpty()) collectionService.addMembers(uncategorizedId, additions.toList())
         if (removals.isNotEmpty() || additions.isNotEmpty()) {
-            collections = collectionService.findAll()
+            val updated = checkNotNull(collectionService.findById(uncategorizedId))
+            collections = collections.map { if (it.id == uncategorizedId) updated else it }
         }
-        val picksId = reconcilePicksShelf(collections)
-        if (picksId != null) {
-            collections = collectionService.findAll()
+        val recordedPicks = seedState.reminderPicksCollectionId()
+        val picksId = recordedPicks?.let { reconcilePicksShelf(it, collections) }
+        if (recordedPicks != null && picksId == null) {
+            collections = collections.filterNot { it.id == recordedPicks }
         }
         // One grouped read of the progress table for every collection on the shelf, because
         // every card now draws how far through its collection the user is. Reading it one
@@ -522,8 +563,10 @@ class DomainCollectionsGateway(
      * installation was replaced under the app — and the id is dropped rather than the row recreated,
      * because recreating it would be a guess about what the user had picked.
      */
-    private suspend fun reconcilePicksShelf(collections: List<RemembranceCollection>): Long? {
-        val recorded = seedState.reminderPicksCollectionId() ?: return null
+    private suspend fun reconcilePicksShelf(
+        recorded: Long,
+        collections: List<RemembranceCollection>,
+    ): Long? {
         val shelf = collections.firstOrNull { it.id == recorded }
         val survives =
             when {

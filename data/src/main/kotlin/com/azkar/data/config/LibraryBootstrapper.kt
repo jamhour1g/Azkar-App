@@ -62,6 +62,7 @@ class LibraryBootstrapper(
      * write the dataset.
      */
     private val gate = Mutex()
+    private var ready = false
 
     /**
      * Brings the installation up to date, then returns; cheap and safe to call on every read.
@@ -71,9 +72,17 @@ class LibraryBootstrapper(
      * did not wait would come back empty on a fresh install and cache that emptiness for the session.
      * The library gateway awaits this before reading its snapshot.
      */
-    suspend fun bootstrap() = gate.withLock { runOnce() }
+    suspend fun bootstrap() {
+        gate.withLock {
+            if (!ready) {
+                runOnce()
+                // A failed or cancelled launch must leave the next caller free to retry.
+                ready = true
+            }
+        }
+    }
 
-    /** The body, called at most once per call to [bootstrap] and always under [gate]. */
+    /** Check the database and sweep orphan covers once per app launch, under [gate]. */
     private suspend fun runOnce() {
         val seeded = seedState.isSeeded()
         val datasetIsPresent = isDatasetPresent()

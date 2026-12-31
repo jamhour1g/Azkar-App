@@ -2,12 +2,14 @@ package com.azkar.data.repo.exposed
 
 import com.azkar.data.seed.OfficialCollectionCatalogue
 import com.azkar.data.table.CollectionMemberTable
+import com.azkar.data.transaction.ExposedTransactionRunner
 import com.azkar.domain.exception.CollectionNotFoundException
 import com.azkar.domain.model.CollectionKind
 import com.azkar.domain.model.RemembranceCollection
 import com.azkar.domain.model.impl.RemembranceCollectionImpl
 import com.azkar.domain.model.impl.TagImpl
 import com.azkar.domain.model.renamed
+import com.azkar.domain.service.RecitationService
 import com.azkar.testUtils.ExposedRepositories
 import com.azkar.testUtils.seededCollections
 import de.infix.testBalloon.framework.core.testSuite
@@ -34,6 +36,48 @@ import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 @Suppress("unused")
 val ExposedCollectionRepositorySuite by testSuite("ExposedCollectionRepository") {
     seededCollections {
+        test("library reads share member objects and retain unfiled passages") { repositories ->
+            val collections = repositories.collections
+            val morning = collectionNamed(repositories, "Morning Azkar")
+            collections.removeMembers(morning.requireId(), listOf(1L))
+            val library = collections.findLibrary()
+
+            assertThat(library.remembrances).isEqualTo(repositories.remembrances.findAll().reversed())
+            assertThat(library.collections).isEqualTo(collections.findAll())
+            val byId = library.remembrances.associateBy { it.id }
+            for (member in library.collections.flatMap { it.members }) {
+                assertThat(member).isSameAs(byId[member.id])
+            }
+        }
+
+        test("reorder skips duplicates and deleted ids before numbering the remaining rows") { repositories ->
+            val collections = repositories.collections
+            val first = collectionNamed(repositories, "Morning Azkar").requireId()
+            val second = collectionNamed(repositories, "Evening Azkar").requireId()
+            val deleted = newCollection(repositories)
+            collections.deleteById(deleted)
+            collections.reorder(listOf(deleted, second, second, first))
+
+            assertThat(collections.findById(second)?.position).isEqualTo(0)
+            assertThat(collections.findById(first)?.position).isEqualTo(1)
+            assertThat(collections.findAll().take(2).map { it.id }).containsExactly(second, first)
+        }
+
+        test("recitation writes still reject a missing collection") { repositories ->
+            val service =
+                RecitationService(
+                    repositories.recitations,
+                    repositories.collections,
+                    ExposedTransactionRunner(repositories.database),
+                )
+            val id = newCollection(repositories)
+            repositories.collections.deleteById(id)
+            assertThat(failureOf { service.record(id, mapOf(1L to 1)) })
+                .isInstanceOf(CollectionNotFoundException::class.java)
+            assertThat(failureOf { service.reset(id) })
+                .isInstanceOf(CollectionNotFoundException::class.java)
+        }
+
         testSuite("seeded membership") {
             test("a shipped collection's members are the rows the seed wrote for it") { repositories ->
                 // Remembrances 1 and 3 carry the `Morning` tag in the reference fixture.

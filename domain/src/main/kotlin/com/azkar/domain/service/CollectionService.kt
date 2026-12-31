@@ -9,6 +9,7 @@ import com.azkar.domain.model.Tag
 import com.azkar.domain.model.impl.RemembranceCollectionImpl
 import com.azkar.domain.model.renamed
 import com.azkar.domain.repo.CollectionRepository
+import com.azkar.domain.repo.LibraryContents
 import java.util.Locale
 
 /**
@@ -29,6 +30,8 @@ class CollectionService(
     private val repository: CollectionRepository,
     private val transactions: TransactionRunner,
 ) {
+    suspend fun findLibrary(): LibraryContents = repository.findLibrary()
+
     /** Returns every known collection, each with its members and tags loaded. */
     suspend fun findAll(): List<RemembranceCollection> = repository.findAll()
 
@@ -155,7 +158,7 @@ class CollectionService(
         }
 
     /** Deletes the collection identified by [id] along with its membership and labels. */
-    suspend fun deleteById(id: Long) = transactions.run { repository.deleteById(require(id).id) }
+    suspend fun deleteById(id: Long) = transactions.run { repository.deleteById(id) }
 
     /** Appends [remembranceIds] to the collection, returning how many were not already members. */
     suspend fun addMembers(
@@ -163,7 +166,6 @@ class CollectionService(
         remembranceIds: List<Long>,
     ): Int =
         transactions.run {
-            require(id)
             repository.addMembers(id, remembranceIds)
         }
 
@@ -173,7 +175,6 @@ class CollectionService(
         remembranceIds: List<Long>,
     ): Int =
         transactions.run {
-            require(id)
             repository.removeMembers(id, remembranceIds)
         }
 
@@ -183,7 +184,6 @@ class CollectionService(
         fromIndex: Int,
         toIndex: Int,
     ) = transactions.run {
-        require(id)
         repository.moveMember(id, fromIndex, toIndex)
     }
 

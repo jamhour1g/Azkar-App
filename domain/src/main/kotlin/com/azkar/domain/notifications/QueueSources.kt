@@ -47,20 +47,29 @@ object QueueSources {
         config: ReminderQueueConfig,
         picksCollectionId: Long? = null,
     ): QueueSelection {
-        val owners = mutableMapOf<Long, MutableList<Long>>()
-        val ordered = mutableListOf<Long>()
-        collections
-            .filter { it.id in config.collectionIds || it.id == picksCollectionId }
-            .forEach { collection ->
-                val collectionId = collection.id ?: return@forEach
-                collection.members.mapNotNull { it.id }.forEach { passageId ->
-                    val holders = owners.getOrPut(passageId) { mutableListOf() }
-                    if (collectionId !in holders) holders.add(collectionId)
-                    if (passageId !in ordered) ordered.add(passageId)
+        val selected = config.collectionIds.toSet()
+        val memberships =
+            buildMap {
+                for (collection in collections) {
+                    val id = collection.id ?: continue
+                    if (id in selected || id == picksCollectionId) {
+                        put(id, collection.members.mapNotNull { it.id })
+                    }
                 }
             }
+        return fromMemberships(memberships)
+    }
+
+    /** Both the library and the database supply shelves and their members in display order. */
+    fun fromMemberships(memberships: Map<Long, List<Long>>): QueueSelection {
+        val owners = linkedMapOf<Long, MutableSet<Long>>()
+        for ((collectionId, passageIds) in memberships) {
+            for (passageId in passageIds) {
+                owners.getOrPut(passageId) { linkedSetOf() }.add(collectionId)
+            }
+        }
         return QueueSelection(
-            orderedIds = ordered,
+            orderedIds = owners.keys.toList(),
             owningCollections = owners.mapValues { (_, value) -> value.toList() },
         )
     }

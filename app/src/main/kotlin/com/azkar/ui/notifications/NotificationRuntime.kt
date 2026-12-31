@@ -1,15 +1,12 @@
 package com.azkar.ui.notifications
 
-import com.azkar.domain.model.Remembrance
 import com.azkar.domain.notifications.DeliveryPolicy
 import com.azkar.domain.notifications.PrayerKey
 import com.azkar.domain.notifications.PrayerLocationSettings
 import com.azkar.domain.notifications.PrayerTimeCalculator
 import com.azkar.domain.notifications.QueueRotation
-import com.azkar.domain.notifications.QueueSources
 import com.azkar.domain.notifications.QueueTurn
 import com.azkar.domain.notifications.ReminderQueueConfig
-import com.azkar.domain.notifications.ReminderQueueProgress
 import com.azkar.generated.resources.Res
 import com.azkar.generated.resources.notificationReminderBodyFallback
 import com.azkar.generated.resources.notificationReminderTitle
@@ -161,10 +158,7 @@ class NotificationRuntime(
                         .onFailure { logger.error(it) { "Unable to load notification preferences" } }
                     runCatchingCancellable {
                         preferences.initializeQueueDefaults {
-                            val snapshot = collections.fetchSnapshot()
-                            snapshot.collections
-                                .filter { it.name in DEFAULT_REMINDER_COLLECTIONS }
-                                .mapNotNull { it.id } + listOfNotNull(snapshot.favoritesCollectionId)
+                            collections.defaultReminderIds(DEFAULT_REMINDER_COLLECTIONS)
                         }
                     }.onFailure { logger.error(it) { "Unable to initialize default reminder collections" } }
                     refreshDetectedLocation()
@@ -288,18 +282,15 @@ class NotificationRuntime(
     ) {
         val progress = preferences.queueProgress.value
         val slot = DeliveryPolicy.dueQueueSlot(now, config, since, progress) ?: return
-        val snapshot = collections.fetchSnapshot()
+        val selection = collections.fetchQueueSelection(config)
         currentCoroutineContext().ensureActive()
-        val selection = QueueSources.select(snapshot.collections, config, snapshot.reminderPicksCollectionId)
-        val passages = snapshot.remembrances.associateBy { it.id }
-        val turn = QueueRotation.next(slot, config, progress, selection, passages.keys) ?: return
-        publishQueueTurn(config, turn, passages)
+        val turn = QueueRotation.next(slot, config, progress, selection) ?: return
+        publishQueueTurn(config, turn)
     }
 
     private suspend fun publishQueueTurn(
         config: ReminderQueueConfig,
         turn: QueueTurn,
-        passages: Map<Long?, Remembrance>,
     ) {
         val slot = turn.progress.lastDeliveredSlot
         val id = turn.passageId
@@ -307,14 +298,25 @@ class NotificationRuntime(
             preferences.commitQueueSlot(config, turn.progress)
             return
         }
-        val remembrance = passages[id] ?: return
-        val locale = reminderLocale()
+        // A deletion between the membership read and this lookup must not consume the slot.
+        val remembrance = collections.fetchQueuePassage(id) ?: return
+        val text =
+            RemembranceI18n
+                .resolve(remembrance.texts, reminderLocale())
+                ?.takeIf { it.isNotBlank() }
+                ?: getString(Res.string.notificationReminderBodyFallback)
         val notice =
             NotificationNotice(
                 title = getString(Res.string.notificationReminderTitle),
-                message = remembrance.toNoticeText(locale),
+                message = text.replace('\n', ' ').take(MAX_NOTICE_LENGTH),
                 action = NotificationAction.Remembrance(id),
-                content = buildRemembranceContent(remembrance, turn.progress, locale),
+                content =
+                    NotificationContent.Remembrance(
+                        text = text,
+                        position = turn.progress.nextIndex,
+                        total = turn.progress.cycleOrder.size,
+                        isFavorite = remembrance.isFavorite,
+                    ),
             )
         // Persist first so a crash cannot replay a published reminder.
         currentCoroutineContext().ensureActive()
@@ -338,29 +340,6 @@ class NotificationRuntime(
     private fun reminderLocale(): Locale = preferences.presentation.value.notificationLocale ?: Locale.getDefault()
 
     /**
-     * Resolves the passage into the two things the card draws: the passage, and how far through it
-     * the reader is.
-     *
-     * Which collection a passage belongs to is deliberately not resolved. It used to be, and the card
-     * printed it in a pill at the top of the header, which made a reminder into a card *about* a
-     * passage: the reader had to read a queue's provenance before the reminder could become the thing
-     * the queue was reminding them of. Everything that pill said — which collection, which grade,
-     * which source, which tags, whether it is kept — is answered by the screen the click opens, and
-     * answering it here meant the passage had to share a card with it.
-     */
-    private suspend fun buildRemembranceContent(
-        remembrance: Remembrance,
-        cycle: ReminderQueueProgress,
-        locale: Locale,
-    ): NotificationContent.Remembrance =
-        NotificationContent.Remembrance(
-            text = remembrance.passageText(locale),
-            position = cycle.nextIndex,
-            total = cycle.cycleOrder.size,
-            isFavorite = remembrance.isFavorite,
-        )
-
-    /**
      * Keeps or unkeeps a passage, on behalf of the card that is showing it.
      *
      * The overlay's card is the one place in the app where a star can be pressed without the library
@@ -382,42 +361,6 @@ class NotificationRuntime(
             .onFailure { failure ->
                 logger.error(failure) { "Unable to persist the favorite flag for remembrance $id" }
             }.isSuccess
-
-    /**
-     * The passage in [locale], which is the reminder language the reader chose.
-     *
-     * Resolved the same way every other string on screen is, through [RemembranceI18n]: the requested
-     * language if the passage has it, the same language under a different regional tag if not, and only
-     * then the other one it does have. Pinning this to Arabic — which an earlier revision did, because a
-     * dhikr *is* Arabic — would answer an English reader with a passage they had just told the app they
-     * did not want to read. What language somebody wants their adhkar in is a setting they have already
-     * made, and a reminder that ignores it is nagging in a language they chose not to speak.
-     *
-     * The fallback is a sentence rather than an empty card because the card is the one place with no
-     * room to explain itself: a blank box in the corner is read as a fault, and the sentence is what
-     * the app says everywhere else it has nothing to show. It is drawn from resources, and so follows
-     * the interface language rather than [locale]: it is the app speaking, not the passage, and it only
-     * appears when a passage has no text in any language it was stored with.
-     */
-    private suspend fun Remembrance.passageText(locale: Locale): String =
-        RemembranceI18n
-            .resolveTexts(
-                remembrance = this,
-                preferredLocale = locale,
-                translationFallback = "",
-                explanationFallback = "",
-            ).translation
-            .ifBlank { getString(Res.string.notificationReminderBodyFallback) }
-
-    /**
-     * A passage clipped to the one line a notice's `message` is allowed to be.
-     *
-     * Newlines go before the clip rather than after it, because collapsing them is what makes the
-     * remaining characters contiguous: a passage stored as a wrapped block would otherwise lose its
-     * tail to [MAX_NOTICE_LENGTH] mid-sentence.
-     */
-    private suspend fun Remembrance.toNoticeText(locale: Locale): String =
-        passageText(locale).replace('\n', ' ').take(MAX_NOTICE_LENGTH)
 
     private companion object {
         val DEFAULT_REMINDER_COLLECTIONS = setOf("Praising Allah", "Home & Family")

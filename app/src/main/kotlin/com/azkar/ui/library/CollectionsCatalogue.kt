@@ -1,6 +1,7 @@
 package com.azkar.ui.library
 
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -21,6 +22,7 @@ import com.azkar.generated.resources.libraryLoading
 import com.azkar.ui.library.data.CollectionPresenter
 import com.azkar.ui.library.data.CollectionsGateway
 import com.azkar.ui.library.data.MembershipCounts
+import com.azkar.ui.library.data.RemembranceSearchIndex
 import com.azkar.ui.library.data.findById
 import com.azkar.ui.library.data.membershipCountsOf
 import com.azkar.ui.library.data.withFavorite
@@ -212,6 +214,8 @@ class CollectionsCatalogue(
 
     var allRemembrances: List<Remembrance> by mutableStateOf(emptyList())
         private set
+
+    internal val searchIndex by derivedStateOf { RemembranceSearchIndex(allRemembrances) }
 
     /**
      * Every tag in use anywhere in the library, alphabetically and with no duplicates.

@@ -773,7 +773,7 @@ val CollectionFilteringSuite by testSuite("Narrowing, ordering and searching the
         val groups =
             CollectionFiltering.groupSearchResults(
                 collections = listOf(morningCollection),
-                remembrances = listOf(morning),
+                index = RemembranceSearchIndex(listOf(morning)),
                 query = "   ",
             )
 
@@ -784,7 +784,7 @@ val CollectionFilteringSuite by testSuite("Narrowing, ordering and searching the
         val groups =
             CollectionFiltering.groupSearchResults(
                 collections = listOf(morningCollection, carCollection),
-                remembrances = listOf(morning, evening, travel),
+                index = RemembranceSearchIndex(listOf(morning, evening, travel)),
                 query = "morning",
             )
 
@@ -802,7 +802,7 @@ val CollectionFilteringSuite by testSuite("Narrowing, ordering and searching the
                         morningCollection,
                         customCollection(id = 20L, name = "For the car", members = listOf(morning)),
                     ),
-                remembrances = listOf(morning),
+                index = RemembranceSearchIndex(listOf(morning)),
                 query = "good morning",
             )
 
@@ -815,7 +815,7 @@ val CollectionFilteringSuite by testSuite("Narrowing, ordering and searching the
         val groups =
             CollectionFiltering.groupSearchResults(
                 collections = listOf(eveningCollection, morningCollection),
-                remembrances = listOf(morning, evening),
+                index = RemembranceSearchIndex(listOf(morning, evening)),
                 query = "good",
             )
 
@@ -824,32 +824,43 @@ val CollectionFilteringSuite by testSuite("Narrowing, ordering and searching the
 
     test("Arabic search ignores vowel marks and elongation in either direction") {
         val passage = remembrance(id = 4L, text = "سُبْحَـانَ الله")
-        assertThat(CollectionFiltering.matchesRemembrance(passage, "سبحان")).isTrue()
-        assertThat(CollectionFiltering.matchesRemembrance(passage, "سُبْحان")).isTrue()
-        assertThat(CollectionFiltering.matchesRemembrance(passage, "سبحانه")).isFalse()
-        assertThat(CollectionFiltering.matchesQuery(officialCollection(id = 8L, name = "الصباح"), "الصَّـباح")).isTrue()
+        val index = RemembranceSearchIndex(listOf(passage))
+        assertThat(index.matching("سبحان")).isNotEmpty()
+        assertThat(index.matching("سُبْحان")).isNotEmpty()
+        assertThat(index.matching("سبحانه")).isEmpty()
+        val collection = officialCollection(id = 8L, name = "الصباح")
+        assertThat(
+            CollectionFiltering.shelf(
+                collections = listOf(collection),
+                scope = CollectionScope.ALL,
+                query = "الصَّـباح",
+                sort = CollectionSort.MOST_ITEMS,
+            ),
+        ).containsExactly(collection)
     }
 
     test("a query reaches a translation in a locale other than the one on screen") {
         val arabic = remembrance(id = 4L, text = "Morning supplication")
 
-        assertThat(CollectionFiltering.matchesRemembrance(arabic, "ذكر")).isTrue()
+        assertThat(RemembranceSearchIndex(listOf(arabic)).matching("ذكر")).isNotEmpty()
     }
 
     test("a query reaches the source reference") {
-        assertThat(CollectionFiltering.matchesRemembrance(travel, "sunan")).isTrue()
-        assertThat(CollectionFiltering.matchesRemembrance(travel, "bukhari")).isFalse()
+        val index = RemembranceSearchIndex(listOf(travel))
+        assertThat(index.matching("sunan")).isNotEmpty()
+        assertThat(index.matching("bukhari")).isEmpty()
     }
 
     test("a query reaches the tags") {
         val tagged = remembrance(id = 5L, tags = setOf(tag(1L, "Nature")))
 
-        assertThat(CollectionFiltering.matchesRemembrance(tagged, "nature")).isTrue()
-        assertThat(CollectionFiltering.matchesRemembrance(tagged, "travel")).isFalse()
+        val index = RemembranceSearchIndex(listOf(tagged))
+        assertThat(index.matching("nature")).isNotEmpty()
+        assertThat(index.matching("travel")).isEmpty()
     }
 
     test("an empty query matches every remembrance, so a blank field is not a filter of nothing") {
-        assertThat(CollectionFiltering.matchesRemembrance(travel, "")).isTrue()
+        assertThat(RemembranceSearchIndex(listOf(travel)).matching("")).isNotEmpty()
     }
 
     test("Uncategorized holds only untagged remembrances with no other collection membership") {
@@ -877,7 +888,7 @@ val CollectionFilteringSuite by testSuite("Narrowing, ordering and searching the
             CollectionFiltering.groupSearchResults(
                 collections = listOf(morningCollection),
                 // The morning collection's member is absent, so there is no text to match against.
-                remembrances = listOf(evening),
+                index = RemembranceSearchIndex(listOf(evening)),
                 query = "morning",
             )
 
@@ -1048,7 +1059,7 @@ val TranslatedShelfSuite by testSuite("Searching and sorting a shelf that has be
         val groups =
             CollectionFiltering.groupSearchResults(
                 collections = listOf(morning),
-                remembrances = listOf(morningReminder),
+                index = RemembranceSearchIndex(listOf(morningReminder)),
                 query = "ذكر",
                 uiLocale = arabic,
             )

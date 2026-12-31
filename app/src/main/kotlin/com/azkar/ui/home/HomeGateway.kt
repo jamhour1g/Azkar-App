@@ -4,6 +4,7 @@ import com.azkar.domain.model.Remembrance
 import com.azkar.domain.service.RemembranceService
 import com.azkar.ui.library.data.CollectionHomeGateway
 import com.azkar.ui.library.data.HomeCollection
+import java.time.LocalDate
 
 /**
  * The database reads the home dashboard needs, behind one injectable interface.
@@ -37,23 +38,8 @@ class DomainHomeGateway(
 ) : HomeGateway {
     override suspend fun findFavorites(): List<Remembrance> = remembranceService.findFavorites()
 
-    /**
-     * A read of one row, not a whole table with the ends trimmed off.
-     *
-     * This used to be `findAll().firstOrNull()`, which assembled every remembrance in the library —
-     * both locales of the translation and the explanation, plus tags, for all of them — to keep the
-     * one that came first. It is the hadith on the first screen the user sees, so it was the read
-     * that made the app feel slow to open, and the cost grew every time a remembrance was added.
-     */
-    override suspend fun findDailyRemembrance(): Remembrance? {
-        val remembrances = remembranceService.findAll().sortedBy { it.id }
-        if (remembrances.isEmpty()) return null
-        val day =
-            java.time.LocalDate
-                .now()
-                .toEpochDay()
-        return remembrances[Math.floorMod(day, remembrances.size.toLong()).toInt()]
-    }
+    override suspend fun findDailyRemembrance(): Remembrance? =
+        remembranceService.findForDay(LocalDate.now().toEpochDay())
 
     /**
      * Delegates rather than reimplementing.

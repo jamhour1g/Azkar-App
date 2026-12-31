@@ -62,12 +62,12 @@ class RecitationService(
         }
 
     /**
-     * Loads [id] or fails loudly.
+     * Checks the parent without loading its members.
      *
      * The same reasoning as [CollectionService]'s: treating a missing collection as "do nothing"
      * would turn a stale id into a control that appears to work and changes nothing.
      */
     private suspend fun require(id: Long) {
-        if (collections.findById(id) == null) throw CollectionNotFoundException(id)
+        if (!collections.exists(id)) throw CollectionNotFoundException(id)
     }
 }

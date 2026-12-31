@@ -10,7 +10,7 @@ import com.azkar.domain.repo.CollectionRepository
  * fields of the aggregate, and [CollectionService] had grown past the point where every method in it
  * was about a collection's own contents.
  *
- * A write like every other: one transaction, one statement, and nothing else touched.
+ * A write like every other: one transaction, and nothing else touched.
  */
 class CollectionOrderService(
     private val repository: CollectionRepository,
@@ -22,17 +22,9 @@ class CollectionOrderService(
      * [orderedIds] is the whole order, first to last. Ids that are not in it keep the place they
      * had, and ids in it that name no collection are ignored: a drag that ended over a card which
      * has since been deleted should not fail the whole reorder.
-     *
-     * The ids are checked against the rows before anything is written, so a list holding a stale id
-     * writes the order of the collections that do exist rather than failing.
      */
     suspend fun reorderCollections(orderedIds: List<Long>) {
-        transactions.run {
-            val known = repository.findAll().mapNotNull { it.id }.toSet()
-            val order = orderedIds.distinct().filter { it in known }
-            if (order.isNotEmpty()) {
-                repository.reorder(order)
-            }
-        }
+        if (orderedIds.isEmpty()) return
+        transactions.run { repository.reorder(orderedIds) }
     }
 }
