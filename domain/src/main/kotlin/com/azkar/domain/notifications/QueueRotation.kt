@@ -15,10 +15,11 @@ object QueueRotation {
         config: ReminderQueueConfig,
         progress: ReminderQueueProgress,
         selection: QueueSelection,
-        loadedIds: Set<Long?>,
+        // Only callers working from a separate, partially loaded catalogue need to restrict the selection.
+        loadedIds: Set<Long?>? = null,
         random: Random = Random.Default,
     ): QueueTurn? {
-        val ids = selection.orderedIds.filter { it in loadedIds }
+        val ids = if (loadedIds == null) selection.orderedIds else selection.orderedIds.filter { it in loadedIds }
         if (ids.isEmpty()) return null
         val fingerprint = fingerprint(config, ids)
         val cycle =

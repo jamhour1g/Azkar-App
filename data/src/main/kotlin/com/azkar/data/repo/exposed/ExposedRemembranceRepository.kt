@@ -116,7 +116,13 @@ class ExposedRemembranceRepository(
         }
 
     override suspend fun findFirst(): Remembrance? =
-        transactions.tx(logger, "Failed to find the first remembrance") { loadFirst() }
+        transactions.tx(logger, "Failed to find the first remembrance") { loadAt(0L) }
+
+    override suspend fun findForDay(epochDay: Long): Remembrance? =
+        transactions.tx(logger, "Failed to find the daily remembrance") {
+            val count = RemembranceEntity.count()
+            if (count == 0L) null else loadAt(Math.floorMod(epochDay, count))
+        }
 
     override suspend fun findByTagNameIgnoreCase(tagName: String): List<Remembrance> =
         transactions.tx(logger, "Failed to find remembrances by tag '$tagName'") {
@@ -197,21 +203,14 @@ class ExposedRemembranceRepository(
     private fun loadOne(id: Long): Remembrance? =
         load(RemembranceEntity.findById(id)?.let(::listOf).orEmpty()).firstOrNull()
 
-    /**
-     * The full aggregate for whichever row comes first, or `null` when there are none.
-     *
-     * The read that wants "one of them" used to be written at the call site as
-     * `findAll().firstOrNull()`, which is a full scan plus the aggregate fan-out of the whole table
-     * to hand back a single row. Pushing the limit down here means the database stops after one
-     * parent row and only that row's translations, explanations and tags are ever loaded, so the
-     * cost stops depending on how many remembrances the library happens to hold.
-     */
-    private fun loadFirst(): Remembrance? =
+    // Offset counts existing rows, so deletions never leave gaps in the rotation.
+    private fun loadAt(offset: Long): Remembrance? =
         load(
             RemembranceEntity
                 .all()
                 .orderBy(RemembranceTable.id to SortOrder.ASC)
                 .limit(1)
+                .offset(offset)
                 .toList(),
         ).firstOrNull()
 

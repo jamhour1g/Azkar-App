@@ -121,6 +121,28 @@ val DesktopPrayerStatusStateSuite by testSuite("The desktop prayer countdown") {
         ).isEqualTo(AzkarClock.format(times.getValue(PrayerKey.MAGHRIB), ENGLISH))
     }
 
+    test("the countdown reacts immediately at minute and prayer boundaries and after a clock rollback") {
+        val location = PrayerLocationSettings()
+        val date = LocalDate.of(2026, 1, 19)
+        val noon = PrayerTimeCalculator.calculate(date, location).getValue(PrayerKey.DHUHR)
+        val prayer = date.atTime(noon).atZone(ZoneId.of(location.zoneId))
+        val state = DesktopPrayerStatusState(ENGLISH, location)
+        state.start()
+
+        state.tick(prayer.minusSeconds(61))
+        state.tick(prayer.minusMinutes(1))
+        assertThat(state.status.value?.remainingLabel).isEqualTo("1m")
+        state.tick(prayer.minusMinutes(1).plusNanos(1))
+        assertThat(state.status.value?.remainingLabel).isEqualTo("<1m")
+        state.tick(prayer)
+        assertThat(state.status.value?.prayerName).isEqualTo(PrayerKey.DHUHR.name())
+        state.tick(prayer.plusNanos(1))
+        assertThat(state.status.value?.prayerName).isEqualTo(PrayerKey.ASR.name())
+        state.tick(prayer.minusSeconds(5))
+        assertThat(state.status.value?.prayerName).isEqualTo(PrayerKey.DHUHR.name())
+        assertThat(state.status.value?.remainingLabel).isEqualTo("<1m")
+    }
+
     test("after Isha the time and countdown account for tomorrow's clock change") {
         val location = PrayerLocationSettings(latitude = 40.7128, longitude = -74.0060, zoneId = "America/New_York")
         val date = LocalDate.of(2026, 3, 7)

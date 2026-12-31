@@ -33,6 +33,8 @@ class RemembranceService(
     /** Returns whichever remembrance comes first, or `null` when there are none. */
     suspend fun findFirst(): Remembrance? = repository.findFirst()
 
+    suspend fun findForDay(epochDay: Long): Remembrance? = repository.findForDay(epochDay)
+
     /** Returns the remembrances marked as favorites. */
     suspend fun findFavorites(): List<Remembrance> = repository.findFavorites()
 

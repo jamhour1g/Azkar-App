@@ -50,7 +50,8 @@ class CollectionDetailAddPicker(
             val pool = CollectionFiltering.addableRemembrances(current, collections.allRemembrances)
             val trimmed = query.trim()
             if (trimmed.isEmpty()) return pool
-            return pool.filter { CollectionFiltering.matchesRemembrance(it, trimmed.lowercase()) }
+            val matches = collections.searchIndex.matching(trimmed)
+            return pool.filter { it.id in matches }
         }
 
     val tiles: List<RemembranceTile>

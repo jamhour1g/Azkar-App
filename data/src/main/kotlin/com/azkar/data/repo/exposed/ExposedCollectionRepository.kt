@@ -3,23 +3,28 @@ package com.azkar.data.repo.exposed
 import com.azkar.data.mapping.RemembranceMapper
 import com.azkar.data.repo.exposed.CollectionAggregates.load
 import com.azkar.data.repo.exposed.CollectionAggregates.summaries
+import com.azkar.data.repo.exposed.RemembranceAggregates.load
 import com.azkar.data.table.CollectionMemberTable
 import com.azkar.data.table.CollectionTable
 import com.azkar.data.table.CollectionTagTable
 import com.azkar.data.table.CollectionTranslationTable
+import com.azkar.data.table.RemembranceTable
 import com.azkar.data.table.entity.CollectionEntity
 import com.azkar.data.table.entity.CollectionMemberEntity
 import com.azkar.data.table.entity.CollectionTagEntity
 import com.azkar.data.table.entity.CollectionTranslationEntity
+import com.azkar.data.table.entity.RemembranceEntity
 import com.azkar.data.table.entity.collectionMemberId
 import com.azkar.data.table.entity.collectionTagId
 import com.azkar.data.table.entity.updateAndFlush
 import com.azkar.domain.exception.CollectionNotFoundException
 import com.azkar.domain.model.CollectionSummary
 import com.azkar.domain.model.LocalizedPair
+import com.azkar.domain.model.Remembrance
 import com.azkar.domain.model.RemembranceCollection
 import com.azkar.domain.model.Tag
 import com.azkar.domain.repo.CollectionRepository
+import com.azkar.domain.repo.LibraryContents
 import com.azkar.domain.service.TransactionRunner
 import io.github.oshai.kotlinlogging.KLogger
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -75,9 +80,26 @@ class ExposedCollectionRepository(
     private val onDroppedExplanation: (Long, List<String>) -> Unit =
         RemembranceMapper.droppedExplanationsReported(),
 ) : CollectionRepository {
+    override suspend fun findLibrary(): LibraryContents =
+        transactions.tx(logger, "Failed to load the library") {
+            val remembrances =
+                RemembranceEntity
+                    .all()
+                    .orderBy(RemembranceTable.id to SortOrder.DESC)
+                    .toList()
+                    .load(onDroppedExplanation)
+            val catalogue = remembrances.associateBy { checkNotNull(it.id) }
+            LibraryContents(loadAll(catalogue), remembrances)
+        }
+
     override suspend fun findAll(): List<RemembranceCollection> =
         transactions.tx(logger, "Failed to find all collections") {
             loadAll()
+        }
+
+    override suspend fun exists(id: Long): Boolean =
+        transactions.tx(logger, "Failed to check collection id=$id") {
+            CollectionEntity.findById(id) != null
         }
 
     /** A collection that was never persisted carries no id, and there is nothing to look up. */
@@ -263,16 +285,14 @@ class ExposedCollectionRepository(
      * keeps the position it had, or none. A collection the user has never placed therefore stays out
      * of the order rather than being pushed to the end of it by a number it did not earn.
      *
-     * One update per id rather than one statement over the whole table, because the positions are
-     * not consecutive and a single `CASE` expression would have to spell the whole mapping out in
-     * SQL. The ids that are not in the list are left alone rather than pushed to the end: a drag
-     * that ended over a card that has since been deleted should not fail the whole reorder.
+     * Resolve the requested parents in one read. Drop stale ids before numbering the survivors.
      */
     override suspend fun reorder(orderedIds: List<Long>) {
         transactions.tx(logger, "Failed to reorder the collections") {
-            val positions = orderedIds.distinct().mapIndexed { index, id -> id to index }
-            positions.forEach { (id, position) ->
-                CollectionEntity.findById(id)?.updateAndFlush { this.position = position }
+            val ids = orderedIds.distinct()
+            val byId = CollectionEntity.forIds(ids).associateBy { it.id.value }
+            ids.mapNotNull(byId::get).forEachIndexed { index, collection ->
+                if (collection.position != index) collection.updateAndFlush { position = index }
             }
         }
     }
@@ -318,13 +338,13 @@ class ExposedCollectionRepository(
      * the members and tags that go with them — is [CollectionAggregates]' job; what is left here is
      * the decision about *which* collections, which is the one this method actually makes.
      */
-    private fun loadAll(): List<RemembranceCollection> =
+    private fun loadAll(catalogue: Map<Long, Remembrance>? = null): List<RemembranceCollection> =
         CollectionEntity
             .all()
             .orderBy(CollectionTable.position to SortOrder.ASC_NULLS_LAST)
             .orderBy(CollectionTable.id to SortOrder.ASC)
             .toList()
-            .load(onDroppedExplanation)
+            .load(onDroppedExplanation, catalogue)
 
     /** The collection with [id], with its members and tags loaded, or `null` when no such collection exists. */
     private fun loadOne(id: Long): RemembranceCollection? =

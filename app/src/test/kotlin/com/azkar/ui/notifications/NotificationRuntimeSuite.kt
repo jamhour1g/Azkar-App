@@ -200,6 +200,27 @@ val NotificationRuntimeSuite by testSuite("The notification scheduler") {
         }
     }
 
+    test("a reminder reads the latest favorite flag and the requested language for both card and notice") {
+        withInMemorySettings { _, store, _ ->
+            val preferences = NotificationPreferencesRepository(store)
+            preferences.savePrayerLocation(TEST_LOCATION)
+            preferences.silencePrayerBells()
+            preferences.updateQueue { TEST_QUEUE_CONFIG }
+            preferences.updatePresentation { it.copy(notificationLanguageTag = "ar") }
+            val world = SchedulerWorld()
+            world.gateway.setFavorite(PASSAGE_ID, true)
+
+            withScheduler(world, preferences) {
+                world.clock.set(localInstantAt(QUEUE_NEXT_SLOT))
+                val notice = requireNotNull(world.publisher.awaitNotice())
+                val text = "ذكر $PASSAGE_ID"
+                assertThat(notice.message).isEqualTo(text)
+                assertThat(notice.content)
+                    .isEqualTo(NotificationContent.Remembrance(text, position = 1, total = 1, isFavorite = true))
+            }
+        }
+    }
+
     test("a prayer that came due before the scheduler started is not announced") {
         withInMemorySettings { _, store, _ ->
             val preferences = NotificationPreferencesRepository(store)

@@ -12,6 +12,8 @@ import com.azkar.domain.service.CollectionService
 import com.azkar.testUtils.TestDatabase
 import de.infix.testBalloon.framework.core.testSuite
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.exposed.v1.core.eq
@@ -160,6 +162,39 @@ val LibraryBootstrapperSuite by testSuite("Library bootstrapper") {
         }
     }
 
+    test("concurrent readers share a successful bootstrap and a new launch checks again") {
+        withContext(Dispatchers.IO) {
+            val database = TestDatabase.bootstrapWithH2()
+            val seedState = InMemorySeedState()
+            val transactions = ExposedTransactionRunner(database)
+            val collections = ExposedCollectionRepository(transactions, ExposedTagRepository(transactions))
+            val coversDir = Files.createTempDirectory("azkar-bootstrap-covers")
+
+            fun newLaunch() =
+                LibraryBootstrapper(
+                    transactions,
+                    seedState,
+                    CollectionService(collections, transactions),
+                    collections,
+                    CoverStorage(coversDir),
+                )
+
+            val bootstrapper = newLaunch()
+            coroutineScope {
+                repeat(4) { launch { bootstrapper.bootstrap() } }
+            }
+            assertThat(seedState.seedChecks).isEqualTo(1)
+
+            // A newly stored cover may still be waiting for its collection to be saved.
+            val pending = Files.write(coversDir.resolve("pending.jpg"), byteArrayOf(1))
+            bootstrapper.bootstrap()
+            assertThat(Files.exists(pending)).isTrue()
+            newLaunch().bootstrap()
+            assertThat(Files.exists(pending)).isFalse()
+            assertThat(seedState.seedChecks).isEqualTo(2)
+        }
+    }
+
     test("a second run does not rewrite the dataset") {
         withContext(Dispatchers.IO) {
             val database = TestDatabase.bootstrapWithH2()
@@ -272,7 +307,13 @@ private class InMemorySeedState : LibrarySeedState {
     private var uncategorizedId: Long? = null
     private var picksId: Long? = null
 
-    override suspend fun isSeeded(): Boolean = seeded
+    var seedChecks = 0
+        private set
+
+    override suspend fun isSeeded(): Boolean {
+        seedChecks++
+        return seeded
+    }
 
     override suspend fun markSeeded() {
         seeded = true

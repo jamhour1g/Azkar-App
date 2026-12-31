@@ -237,7 +237,7 @@ private fun HomeScreenEffects(
     // and be called from the suspending block below.
     val hadithArabicFallback = stringResource(Res.string.hadithExample)
     val hadithEnglishFallback = stringResource(Res.string.explanationExample)
-    // One background read of favourites and one of a single random remembrance, both through the
+    // One background read of favourites and one of the daily remembrance, both through the
     // injected gateway. `LaunchedEffect` is already a coroutine scope and the domain ports are
     // `suspend`, so neither read needs an explicit dispatcher here.
     LaunchedEffect(uiLocale) {

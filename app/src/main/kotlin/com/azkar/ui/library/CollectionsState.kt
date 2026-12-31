@@ -352,7 +352,7 @@ class CollectionsState(
             } else {
                 CollectionFiltering.groupSearchResults(
                     collections = filteredCollections(""),
-                    remembrances = allRemembrances,
+                    index = catalogue.searchIndex,
                     query = settledRemembranceQuery,
                     uiLocale = uiLocale,
                 )

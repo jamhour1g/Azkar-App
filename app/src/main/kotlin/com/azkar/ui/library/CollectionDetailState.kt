@@ -1,12 +1,13 @@
 package com.azkar.ui.library
 
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.azkar.domain.model.RecitationProgress
-import com.azkar.ui.library.data.CollectionFiltering
 import com.azkar.ui.library.data.CollectionStats
+import com.azkar.ui.library.data.RemembranceSearchIndex
 import com.azkar.ui.library.data.findById
 import com.azkar.ui.library.data.statsOf
 import com.azkar.ui.library.model.CollectionMemberSort
@@ -40,6 +41,8 @@ class CollectionDetailState(
 ) {
     /** The collection being viewed, or `null` when its id is no longer on the shelf. */
     val collection get() = collections.allCollections.findById(collectionId)
+
+    private val memberIndex by derivedStateOf { RemembranceSearchIndex(collection?.members.orEmpty()) }
 
     val isUncategorized: Boolean get() = collections.uncategorizedCollectionId == collectionId
 
@@ -239,10 +242,10 @@ class CollectionDetailState(
      */
     fun visibleMemberTiles(): List<RemembranceTile> {
         val current = collection ?: return emptyList()
-        val query = memberQuery.trim().lowercase(Locale.ROOT)
+        val matches = if (memberQuery.isBlank()) null else memberIndex.matching(memberQuery)
         val tiles =
             current.members.mapIndexedNotNull { index, member ->
-                if (query.isNotEmpty() && !CollectionFiltering.matchesRemembrance(member, query)) {
+                if (matches != null && member.id !in matches) {
                     return@mapIndexedNotNull null
                 }
                 collections.presenter.toTile(

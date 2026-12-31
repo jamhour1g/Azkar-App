@@ -13,7 +13,7 @@ import java.util.Locale
  * Implementations report absence as `null` and failure as a
  * [com.azkar.domain.exception.DataAccessException]; neither is expressed by throwing.
  */
-interface RemembranceRepository {
+interface RemembranceRepository : RemembranceFavoritesRepository {
     /** Inserts [remembrance] when it has no [Remembrance.id], otherwise updates it. */
     suspend fun save(remembrance: Remembrance): Remembrance
 
@@ -39,17 +39,23 @@ interface RemembranceRepository {
      */
     suspend fun findFirst(): Remembrance?
 
+    /** Rotates through existing rows by ascending id, wrapping at either end. Empty libraries return null. */
+    suspend fun findForDay(epochDay: Long): Remembrance?
+
     /** Returns the remembrances carrying a tag named [tagName], compared case-insensitively. */
     suspend fun findByTagNameIgnoreCase(tagName: String): List<Remembrance>
-
-    /** Returns the remembrances marked as favorites. */
-    suspend fun findFavorites(): List<Remembrance>
 
     /** Returns the remembrances matching [query] in the [locale]'s translations. */
     suspend fun search(
         locale: Locale,
         query: String,
     ): List<Remembrance>
+}
+
+/** The favorite flag and the passages shown on the favorites shelf. */
+interface RemembranceFavoritesRepository {
+    /** Returns the remembrances marked as favorites. */
+    suspend fun findFavorites(): List<Remembrance>
 
     /**
      * Marks the remembrance identified by [id] as a favorite.

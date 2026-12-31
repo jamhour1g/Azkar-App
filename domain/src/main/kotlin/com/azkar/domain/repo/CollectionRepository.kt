@@ -1,8 +1,15 @@
 package com.azkar.domain.repo
 
 import com.azkar.domain.model.CollectionSummary
+import com.azkar.domain.model.Remembrance
 import com.azkar.domain.model.RemembranceCollection
 import com.azkar.domain.model.Tag
+
+/** A shelf and its complete catalogue, including passages with no collection. */
+data class LibraryContents(
+    val collections: List<RemembranceCollection>,
+    val remembrances: List<Remembrance>,
+)
 
 /**
  * The port through which collections are stored and retrieved.
@@ -21,22 +28,14 @@ interface CollectionRepository :
     CollectionHomeRepository,
     CollectionMembershipRepository,
     CollectionOrderRepository {
+    /** Reads both views together so shared passages can be assembled once. */
+    suspend fun findLibrary(): LibraryContents
+
     /** Returns every known collection, each with its members and tags loaded. */
     suspend fun findAll(): List<RemembranceCollection>
 
     /** Returns the collection identified by [id], or `null` when [id] is `null` or unknown. */
     suspend fun findById(id: Long?): RemembranceCollection?
-
-    /**
-     * Returns the collection identified by [id] as a [CollectionSummary], or `null` when there is
-     * none.
-     *
-     * A label, a cover and a count, without the members. Everything that puts a collection beside a
-     * reminder wants exactly those things — "Evening Azkar, 12 passages" — and answering it through
-     * [findById] meant loading every passage of the collection, in both locales with its explanation
-     * and tags, to read a single integer off the end of it.
-     */
-    suspend fun findSummary(id: Long): CollectionSummary?
 
     /** Inserts [collection] when it has no id, otherwise updates it. */
     suspend fun save(collection: RemembranceCollection): RemembranceCollection
@@ -116,6 +115,16 @@ interface CollectionRepository :
  */
 interface CollectionHomeRepository {
     /**
+     * Returns the collection identified by [id] as a [CollectionSummary], or `null` when there is
+     * none.
+     *
+     * A label, a cover and a count, without the members. Everything that puts a collection beside a
+     * reminder wants exactly those things — "Evening Azkar, 12 passages" — and answering it through
+     * [CollectionRepository.findById] would load every passage just to count the members.
+     */
+    suspend fun findSummary(id: Long): CollectionSummary?
+
+    /**
      * Puts [id] on the Home screen or takes it off again.
      *
      * A statement of its own rather than a field of [CollectionRepository.save], because being on Home is a per-device
@@ -161,6 +170,9 @@ interface CollectionHomeRepository {
  * over a selection, so a one-item batch is what it already has.
  */
 interface CollectionMembershipRepository {
+    /** Checks the parent for a membership or progress write without reading its members. */
+    suspend fun exists(id: Long): Boolean
+
     /** Appends each of [remembranceIds], returning how many were not already members. */
     suspend fun addMembers(
         collectionId: Long,
