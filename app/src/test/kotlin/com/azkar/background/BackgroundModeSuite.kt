@@ -20,6 +20,15 @@ val BackgroundModeSuite by testSuite("Desktop background mode") {
     val zone = ZoneId.of(location.zoneId)
     val before = Instant.parse("2026-12-31T07:59:30Z")
 
+    test("the portable tray resumes at the exact boundary and recovers after clock rollback") {
+        val plan = BackgroundPlan(100, 200, "Fajr", "Open", "Quit", emptyList())
+        assertThat(wakeDue(plan, 100)).isFalse()
+        assertThat(wakeDue(plan, 199)).isFalse()
+        assertThat(wakeDue(plan, 200)).isTrue()
+        assertThat(wakeDue(plan, 99)).isTrue()
+        assertThat(TrayWake::class.java.getResource("/background-tray.png")).isNotNull()
+    }
+
     test("existing profiles keep fast reopening and either choice survives restart") {
         withInMemorySettings { scope, store, data ->
             val choice = BackgroundPreference(store)

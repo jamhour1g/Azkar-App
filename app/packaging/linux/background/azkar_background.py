@@ -20,7 +20,7 @@ ITEM = "org.kde.StatusNotifierItem"
 WATCHER = "org.kde.StatusNotifierWatcher"
 MENU = "com.canonical.dbusmenu"
 NOTIFICATIONS = "org.freedesktop.Notifications"
-ICON = str(Path(__file__).parent / "gnome/azkar-prayers@azkar.app/azkar.png")
+ICON = "azkar" if os.getenv("APPIMAGE") else str(Path(__file__).parent / "gnome/azkar-prayers@azkar.app/azkar.png")
 
 
 class Tray(dbus.service.Object):

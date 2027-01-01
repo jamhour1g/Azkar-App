@@ -186,7 +186,7 @@ val SettingsGroup.sections: List<SettingsSection>
         SettingsSection.entries.filter {
             it.group == this &&
                 (it != SettingsSection.PRAYER_PANEL || prayerTrayLayoutAvailable) &&
-                (it != SettingsSection.BACKGROUND || DesktopPlatform.current == DesktopPlatform.LINUX)
+                (it != SettingsSection.BACKGROUND || DesktopPlatform.current != DesktopPlatform.UNKNOWN)
         }
 
 /**

@@ -315,6 +315,8 @@
     <string name="settingsBackgroundSaver">Memory saver</string>
     <string name="settingsBackgroundHint">Fast reopening keeps Azkar in memory. Memory saver uses system notifications and a simpler tray while the window is closed. Reopening takes longer.</string>
     <string name="settingsBackgroundUnavailable">Memory saver needs the installed Linux app, a tray, desktop notifications, Python D-Bus and GObject bindings, and gst-play.</string>
+    <string name="settingsBackgroundPortable">Fast reopening keeps Azkar ready. Memory saver keeps a small tray menu and loads the desktop for reminders or when you reopen Azkar. This takes longer.</string>
+    <string name="settingsBackgroundTrayRequired">Memory saver needs the installed app and a system tray.</string>
     <string name="settingsBackgroundError">Could not save the background mode. Try again.</string>
     <string name="settingsStartupTitle">Startup</string>
     <string name="settingsStartupHint">Open Azkar when you sign in.</string>

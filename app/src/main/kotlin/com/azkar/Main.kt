@@ -25,7 +25,9 @@ import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.azkar.background.BackgroundLifecycle
+import com.azkar.background.TRAY_FLAG
 import com.azkar.background.runBackgroundPoll
+import com.azkar.background.runPortableTray
 import com.azkar.data.config.dataModule
 import com.azkar.generated.resources.Res
 import com.azkar.generated.resources.title
@@ -125,6 +127,10 @@ suspend fun main(args: Array<String>) {
     when (args.singleOrNull()) {
         "--packaging-smoke-test" -> {
             verifyPackagedRuntime()
+        }
+
+        TRAY_FLAG -> {
+            runPortableTray()
         }
 
         "--background-poll" -> {

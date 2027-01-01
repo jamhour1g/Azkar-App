@@ -104,11 +104,17 @@ else:
 """)
         self.app.chmod(0o700)
 
-    def start(self, due=False, commit=True, worker="normal"):
+    def start(self, due=False, commit=True, worker="normal", appimage=False):
+        helper = HELPER
+        env = {**os.environ, "_JPACKAGE_LAUNCHER": "0", "WORKER_MODE": worker}
+        if appimage:
+            env["APPIMAGE"] = str(self.app)
+            helper = self.app.with_name("mounted-helper.py")
+            helper.write_bytes(HELPER.read_bytes())
         self.child = subprocess.Popen(
-            [sys.executable, "-I", HELPER, self.app, self.directory.parents[1]],
+            [sys.executable, "-I", helper, self.app, self.directory.parents[1]],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
-            env={**os.environ, "_JPACKAGE_LAUNCHER": "0", "WORKER_MODE": worker},
+            env=env,
         )
         self.addCleanup(self.child.wait, timeout=5)
         self.addCleanup(self.child.kill)
@@ -136,6 +142,16 @@ else:
         self.start()
         with socket.socket(socket.AF_UNIX) as connection:
             connection.connect(str(self.directory / "show.sock"))
+        until(lambda: self.result.exists() and self.result.stat().st_size > 0)
+        self.assertEqual(json.loads(self.result.read_text()), [[], "100"])
+
+    def test_appimage_reopens_after_mount_disappears(self):
+        self.start(appimage=True)
+        self.app.with_name("mounted-helper.py").unlink()
+        item = self.bus.get_object(self.tray.target, "/StatusNotifierItem")
+        props = dbus.Interface(item, "org.freedesktop.DBus.Properties")
+        self.assertEqual(props.Get("org.kde.StatusNotifierItem", "IconName"), "azkar")
+        dbus.Interface(item, "org.kde.StatusNotifierItem").Activate(0, 0)
         until(lambda: self.result.exists() and self.result.stat().st_size > 0)
         self.assertEqual(json.loads(self.result.read_text()), [[], "100"])
 

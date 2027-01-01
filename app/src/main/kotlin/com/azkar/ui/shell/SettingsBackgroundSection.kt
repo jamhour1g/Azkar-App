@@ -14,16 +14,20 @@ import com.azkar.generated.resources.Res
 import com.azkar.generated.resources.settingsBackgroundError
 import com.azkar.generated.resources.settingsBackgroundFast
 import com.azkar.generated.resources.settingsBackgroundHint
+import com.azkar.generated.resources.settingsBackgroundPortable
 import com.azkar.generated.resources.settingsBackgroundSaver
 import com.azkar.generated.resources.settingsBackgroundTitle
+import com.azkar.generated.resources.settingsBackgroundTrayRequired
 import com.azkar.generated.resources.settingsBackgroundUnavailable
 import com.azkar.ui.library.AzkarDropdown
+import com.azkar.ui.notifications.DesktopPlatform
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun SettingsBackgroundSection(preference: BackgroundPreference) {
+    val linux = DesktopPlatform.current == DesktopPlatform.LINUX
     val enabled by preference.enabled.collectAsState(initial = false)
     var available by remember { mutableStateOf<Boolean?>(null) }
     var failed by remember { mutableStateOf(false) }
@@ -35,6 +39,8 @@ internal fun SettingsBackgroundSection(preference: BackgroundPreference) {
             stringResource(
                 when {
                     failed -> Res.string.settingsBackgroundError
+                    !linux && available == false -> Res.string.settingsBackgroundTrayRequired
+                    !linux -> Res.string.settingsBackgroundPortable
                     available == false -> Res.string.settingsBackgroundUnavailable
                     else -> Res.string.settingsBackgroundHint
                 },

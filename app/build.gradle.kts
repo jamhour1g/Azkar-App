@@ -440,6 +440,10 @@ val collectProguardRules =
 
 val iconAssets = layout.projectDirectory.dir("assets/icons")
 
+tasks.processResources {
+    from(iconAssets.file("azkar.png")) { rename { "background-tray.png" } }
+}
+
 if (isLinuxHost) {
     val backgroundHelper = layout.projectDirectory.file("packaging/linux/background/azkar_background.py")
     val extensionSource = layout.projectDirectory.dir("packaging/linux/gnomeExtension")

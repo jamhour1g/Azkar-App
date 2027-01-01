@@ -317,6 +317,8 @@
     <string name="settingsBackgroundSaver">توفير الذاكرة</string>
     <string name="settingsBackgroundHint">يُبقي الفتح السريع أذكار في الذاكرة. عند إغلاق النافذة، يستخدم وضع توفير الذاكرة إشعارات النظام وأيقونة مبسّطة في شريط النظام. يستغرق فتح التطبيق مجددًا وقتًا أطول.</string>
     <string name="settingsBackgroundUnavailable">يتطلب توفير الذاكرة تطبيق لينكس المثبّت وشريط النظام وإشعارات سطح المكتب ومكتبات D-Bus وGObject لبايثون وبرنامج gst-play.</string>
+    <string name="settingsBackgroundPortable">يُبقي الفتح السريع أذكار جاهزًا. يحتفظ وضع توفير الذاكرة بقائمة مبسّطة ويحمّل التطبيق عند التذكير أو إعادة فتحه، مما يستغرق وقتًا أطول.</string>
+    <string name="settingsBackgroundTrayRequired">يتطلب توفير الذاكرة تثبيت التطبيق وتوفّر شريط النظام.</string>
     <string name="settingsBackgroundError">تعذّر حفظ وضع الخلفية. حاول مرة أخرى.</string>
     <string name="settingsStartupTitle">بدء التشغيل</string>
     <string name="settingsStartupHint">افتح أذكار عند تسجيل الدخول.</string>

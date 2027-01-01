@@ -9,6 +9,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
+import java.awt.SystemTray
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.TimeUnit
@@ -16,9 +17,11 @@ import java.util.concurrent.TimeUnit
 internal object BackgroundHelper {
     private const val TIMEOUT_MS = 5_000L
 
+    private val portable get() = DesktopPlatform.current in setOf(DesktopPlatform.MACOS, DesktopPlatform.WINDOWS)
+
     private fun command(): ProcessBuilder? {
-        if (DesktopPlatform.current != DesktopPlatform.LINUX || System.getenv("APPIMAGE") != null) return null
-        val launcher = System.getProperty("jpackage.app-path")
+        if (DesktopPlatform.current != DesktopPlatform.LINUX) return null
+        val launcher = System.getenv("APPIMAGE") ?: System.getProperty("jpackage.app-path")
         val script = System.getProperty("compose.application.resources.dir")?.let { Path.of(it, "azkar_background.py") }
         return if (launcher != null && script != null && Files.isRegularFile(script)) {
             ProcessBuilder("/usr/bin/python3", "-I", script.toString(), launcher, System.getProperty("user.home"))
@@ -31,6 +34,10 @@ internal object BackgroundHelper {
     suspend fun available(io: CoroutineDispatcher = Dispatchers.IO): Boolean =
         withContext(io) {
             runCatchingCancellable {
+                if (portable) {
+                    return@runCatchingCancellable System.getProperty("jpackage.app-path") != null &&
+                        SystemTray.isSupported()
+                }
                 val builder = command() ?: return@runCatchingCancellable false
                 builder.command().add("--check")
                 val probe = builder.start()
@@ -48,6 +55,7 @@ internal object BackgroundHelper {
         io: CoroutineDispatcher = Dispatchers.IO,
         stillIdle: () -> Boolean,
     ): Boolean {
+        if (portable) return transferToTray(plan, io, stillIdle)
         var process: Process? = null
         var committed = false
         try {
