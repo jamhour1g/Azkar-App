@@ -653,6 +653,9 @@ nucleus.application {
             afterRemove.set(project.file("packaging/linux/gnomeExtension/scripts/gnome-extension-after-remove.sh"))
         }
         windows {
+            // NSIS installs beside the running JVM under versions/<version>. Only jpackage
+            // needs a numeric version. Dropping the beta suffix here overwrites live jars.
+            exePackageVersion = fullVersion
             iconFile.set(iconAssets.file("azkar.ico").asFile)
             packageName = "azkar"
             nsis {

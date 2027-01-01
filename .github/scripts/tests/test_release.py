@@ -153,7 +153,7 @@ class InstallerTests(Fixture):
     def test_merges_native_versions_and_checksums(self):
         version = "1.2.3-beta.4.1"
         inputs = self.fixture(version)
-        for path, native in (("windows-x64/exe/beta.yml", "1.2.3"), ("macos-x64/dmg/beta-mac.yml", "2.2.3")):
+        for path, native in (("macos-x64/dmg/beta-mac.yml", "2.2.3"), ("macos-arm64/dmg/beta-mac.yml", "1.2.3")):
             manifest = inputs / path
             manifest.write_text(manifest.read_text().replace(f"version: {version}", f"version: {native}"))
         output = self.root / "output"
@@ -164,6 +164,14 @@ class InstallerTests(Fixture):
         self.assertEqual(date, "2026-10-25T00:00:00.000Z")
         self.assertTrue(all(file.block_map_size == 1 for file in files))
         subprocess.run(["sha256sum", "--check", "--status", "SHA256SUMS"], cwd=output, check=True)
+
+    def test_rejects_windows_betas_that_share_the_same_install_directory(self):
+        version = "1.2.3-beta.4.1"
+        inputs = self.fixture(version)
+        manifest = inputs / "windows-x64/exe/beta.yml"
+        manifest.write_text(manifest.read_text().replace(f"version: {version}", "version: 1.2.3"))
+        with self.assertRaisesRegex(ValueError, "Unexpected version"):
+            merger.merge_release(inputs, self.root / "output", version)
 
     def test_stable_manifest(self):
         output = self.root / "output"

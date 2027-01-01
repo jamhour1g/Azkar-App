@@ -139,10 +139,8 @@ def merge_release(source, output, version):
     for path, platform in metadata:
         manifest = path.name
         versions = {version}
-        if platform != "linux-x64":
-            versions.add(native_version)
         if platform.startswith("macos-"):
-            versions.add(mac_version)
+            versions.update((native_version, mac_version))
         manifest_version, files, release_date = read_manifest(path)
         require(manifest_version in versions, f"Unexpected version {manifest_version} in {path}")
         for file in files:
