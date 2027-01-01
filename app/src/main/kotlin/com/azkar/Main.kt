@@ -24,6 +24,10 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import com.azkar.background.BackgroundLifecycle
+import com.azkar.background.TRAY_FLAG
+import com.azkar.background.runBackgroundPoll
+import com.azkar.background.runPortableTray
 import com.azkar.data.config.dataModule
 import com.azkar.generated.resources.Res
 import com.azkar.generated.resources.title
@@ -83,6 +87,7 @@ import org.koin.core.module.Module
 import org.koin.core.qualifier.named
 import org.koin.mp.KoinPlatform
 import java.awt.Toolkit
+import java.time.Instant
 import java.util.Locale
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -119,15 +124,25 @@ private const val UPDATE_NOTIFICATION_PREVIEW_FLAG = "--update-notification-prev
  */
 suspend fun main(args: Array<String>) {
     Thread.setDefaultUncaughtExceptionHandler(UncaughtExceptionLogger(Thread.getDefaultUncaughtExceptionHandler()))
-    if (args.contentEquals(arrayOf("--packaging-smoke-test"))) {
-        verifyPackagedRuntime()
-        return
+    when (args.singleOrNull()) {
+        "--packaging-smoke-test" -> {
+            verifyPackagedRuntime()
+        }
+
+        TRAY_FLAG -> {
+            runPortableTray()
+        }
+
+        "--background-poll" -> {
+            val since = requireNotNull(System.getenv("AZKAR_POLL_SINCE")).toLong()
+            runBackgroundPoll(Instant.ofEpochMilli(since))
+        }
+
+        else -> {
+            val preview = OVERLAY_PROOF_OF_CONSENT_FLAG in args || UPDATE_NOTIFICATION_PREVIEW_FLAG in args
+            if (preview || DesktopRelaunch.start(hidden = startedAtLogin(args))) launchDesktop(args)
+        }
     }
-    val preview = OVERLAY_PROOF_OF_CONSENT_FLAG in args || UPDATE_NOTIFICATION_PREVIEW_FLAG in args
-    if (!preview) {
-        if (!DesktopRelaunch.start(hidden = startedAtLogin(args))) return
-    }
-    launchDesktop(args)
 }
 
 internal suspend fun launchDesktop(
@@ -139,6 +154,9 @@ internal suspend fun launchDesktop(
     startKoin { modules(listOf(dataModule, appModule) + overrides) }
     val koin = KoinPlatform.getKoin()
     val startup = prepareDesktopStartup(koin)
+    args.singleOrNull()?.substringAfter("--open-remembrance=", "")?.toLongOrNull()?.takeIf { it > 0 }?.let {
+        koin.get<NotificationActionRouter>().initialPassage = it
+    }
     runDesktopApplication(args, koin, startup)
 }
 
@@ -252,12 +270,7 @@ private fun DesktopApplicationRoot(
     val proofOfConcept = OVERLAY_PROOF_OF_CONSENT_FLAG in args
     val updateNotificationPreview = UPDATE_NOTIFICATION_PREVIEW_FLAG in args
     val windowVisibility =
-        rememberMainWindowVisibility(
-            trayAvailable,
-            startedAtLogin,
-            proofOfConcept,
-            updateNotificationPreview,
-        )
+        rememberMainWindowVisibility(trayAvailable, startedAtLogin, proofOfConcept, updateNotificationPreview)
     val actionRouter = remember { koin.get<NotificationActionRouter>() }
     val windowActivation = remember { mutableIntStateOf(0) }
     // A notification activation, a tray click and an overlay card all arrive on somebody else's
@@ -284,7 +297,8 @@ private fun DesktopApplicationRoot(
     val dispatcher = koin.get<NotificationPublisher>()
     val overlay = koin.get<OverlayNotificationPresenter>()
     val notificationScope = koin.get<CoroutineScope>(named("notificationScope"))
-    NotificationRuntimeLifecycle(runtime, notificationScope, proofOfConcept || updateNotificationPreview)
+    val preview = proofOfConcept || updateNotificationPreview
+    NotificationRuntimeLifecycle(runtime, notificationScope, preview)
     val quitAction = rememberQuitAction(koin, startup, notificationScope, dispatcher, exitApplication)
     UpdateFeature(koin, appState, actionRouter, updateNotificationPreview)
 
@@ -293,10 +307,13 @@ private fun DesktopApplicationRoot(
     // app has no visible surface at all — which is the state the tray leaves it in.
     NotificationOverlayHost(appState, preferences, overlay, actionRouter, runtime)
 
-    if (proofOfConcept) {
-        OverlayProofOfConcept(dispatcher)
-    }
+    if (proofOfConcept) OverlayProofOfConcept(dispatcher)
     if (trayAvailable) {
+        // After a failed poll, retry only after an explicit open and close.
+        val recovering = "--resident" in args && windowActivation.intValue == 0
+        if (!preview && !recovering) {
+            BackgroundLifecycle(windowVisibility, preferences, runtime, overlay, quitAction)
+        }
         DesktopPrayerSurfaces(
             appState = appState,
             dispatcher = dispatcher,
@@ -371,7 +388,10 @@ private fun NotificationRuntimeLifecycle(
 ) {
     LaunchedEffect(runtime, proofOfConcept) {
         // Keep the harness deterministic: it fires its own cards and never starts the scheduler.
-        if (!proofOfConcept) runtime.start(scope)
+        if (!proofOfConcept) {
+            val lastPoll = System.getenv("AZKAR_RESUME_SINCE")?.toLongOrNull()?.let(Instant::ofEpochMilli)
+            runtime.start(scope, lastPoll)
+        }
     }
 }
 

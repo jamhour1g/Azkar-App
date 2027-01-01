@@ -4,6 +4,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.azkar.background.BackgroundPreference
 import com.azkar.data.notifications.SchedulePreferences
 import com.azkar.domain.notifications.PrayerKey
 import com.azkar.domain.notifications.PrayerLocationSettings
@@ -50,6 +51,7 @@ class NotificationPreferencesRepository(
         BundledAudioDefaults.install(ioDispatcher = AudioIoDispatcher.default).let { it.notification to it.prayer }
     },
 ) {
+    internal val background = BackgroundPreference(settings)
     private val schedule = SchedulePreferences(settings)
     val queue = schedule.queue
     val queueProgress = schedule.queueProgress

@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.azkar.generated.resources.Res
 import com.azkar.generated.resources.settingsAudioTitle
+import com.azkar.generated.resources.settingsBackgroundTitle
 import com.azkar.generated.resources.settingsClose
 import com.azkar.generated.resources.settingsCloseKey
 import com.azkar.generated.resources.settingsDesktopPrayerTitle
@@ -48,6 +49,7 @@ import com.azkar.ui.components.ActionIcons
 import com.azkar.ui.components.AzkarCard
 import com.azkar.ui.components.SettingsRowLayout
 import com.azkar.ui.components.pressableClick
+import com.azkar.ui.notifications.DesktopPlatform
 import com.azkar.ui.theme.AzkarSpacing
 import com.azkar.ui.theme.AzkarTheme
 import com.azkar.ui.theme.CardSize
@@ -139,6 +141,7 @@ enum class SettingsSection(
 ) {
     LANGUAGE(SettingsGroup.GENERAL),
     STARTUP(SettingsGroup.GENERAL),
+    BACKGROUND(SettingsGroup.GENERAL),
     THEME(SettingsGroup.GENERAL),
     TEXT(SettingsGroup.GENERAL),
     UPDATES(SettingsGroup.GENERAL),
@@ -155,6 +158,7 @@ enum class SettingsSection(
 fun settingsSectionLabel(section: SettingsSection): String =
     when (section) {
         SettingsSection.LANGUAGE -> stringResource(Res.string.settingsLanguageHeader)
+        SettingsSection.BACKGROUND -> stringResource(Res.string.settingsBackgroundTitle)
         SettingsSection.STARTUP -> stringResource(Res.string.settingsStartupTitle)
         SettingsSection.UPDATES -> stringResource(Res.string.settingsUpdatesTitle)
         SettingsSection.THEME -> stringResource(Res.string.settingsThemeHeader)
@@ -180,7 +184,9 @@ fun settingsGroupLabel(group: SettingsGroup): String =
 val SettingsGroup.sections: List<SettingsSection>
     get() =
         SettingsSection.entries.filter {
-            it.group == this && (it != SettingsSection.PRAYER_PANEL || prayerTrayLayoutAvailable)
+            it.group == this &&
+                (it != SettingsSection.PRAYER_PANEL || prayerTrayLayoutAvailable) &&
+                (it != SettingsSection.BACKGROUND || DesktopPlatform.current != DesktopPlatform.UNKNOWN)
         }
 
 /**

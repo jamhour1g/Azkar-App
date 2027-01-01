@@ -1,7 +1,53 @@
 # Notification overlay
 
 Azkar displays reminders in one transparent, non-focusable Compose window. The window
-hides when the stack is empty and stays available while the main window is in the tray.
+hides when the stack is empty. With **Fast reopening** (the default), Azkar keeps the
+desktop and its overlay ready when you close the main window.
+
+## Background mode
+
+In the packaged Windows, macOS or Linux app, open **Settings → General → Background mode** to choose
+**Memory saver**. After you close the window, Azkar waits for visible cards, audio
+and pending update work to finish. It then exits the desktop JVM and leaves a
+small tray helper running. Opening the app again starts the desktop and takes
+longer. Choose **Fast reopening** to keep it ready on subsequent closes.
+
+![The Background mode menu in the installed Linux app](images/background-mode.png)
+
+The helper displays the next prayer time, Open and Quit. Quit ends reminders in either mode.
+If the helper cannot start, the desktop scheduler stays running.
+
+**Windows and macOS** use a tray icon from the bundled Java runtime. The helper
+waits without loading the Compose desktop, database or scheduler. Opening Azkar
+or reaching a scheduled wake starts the desktop in that process. For a scheduled
+wake the main window stays hidden, the usual reminder cards and audio run, and
+the app returns to the small tray after active work finishes. This requires a
+system tray and does not require Python.
+
+**Linux, including AppImage**, uses a Python tray helper. At a scheduled wake it
+runs a short-lived headless JVM using the same queue, prayer rules, preferences
+and progress as the desktop. The system notification server controls appearance,
+truncation, actions and expiry. On servers supporting actions, clicking a reminder
+opens the passage. The full prayer panel, pause controls and favorite button
+return with the desktop. Keep the AppImage at its original location while the helper is running.
+
+On Linux, Memory saver needs a StatusNotifier tray, desktop notifications supporting body
+text, Python 3.9+ with D-Bus and GObject bindings, and `gst-play-1.0`. On Debian
+and Ubuntu the optional packages are `python3-dbus`, `python3-gi` and
+`gstreamer1.0-plugins-base-apps`. Source runs do not provide the packaged launcher.
+
+For a local check, run the following on Linux. The Python tests use a private
+D-Bus session and temporary settings. The packaged app uses your normal profile
+when launched directly.
+
+```bash
+/usr/bin/python3 app/packaging/linux/background/test_background.py
+./gradlew :app:smokeTestPackagedRuntime
+```
+
+Test the installed app by switching modes, closing to the tray, opening a reminder,
+and reopening from the launcher. Verify that Quit stops the tray helper and that
+a second launch in Fast reopening restores the existing window.
 
 ## Check the overlay locally
 

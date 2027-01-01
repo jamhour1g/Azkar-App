@@ -24,6 +24,8 @@ class DesktopAudioPlayer internal constructor(
     private val notification = AtomicReference<AudioSession>()
     private val prayer = AtomicReference<AudioSession>()
 
+    internal val isPlaying: Boolean get() = notification.get() != null || prayer.get() != null
+
     suspend fun playNotification(
         path: String,
         volume: Float,
