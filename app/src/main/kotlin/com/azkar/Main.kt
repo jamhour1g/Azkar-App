@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalDensity
@@ -64,6 +65,7 @@ import com.azkar.updates.UpdateToastGate
 import com.azkar.updates.runUpdateCheckSchedule
 import com.azkar.util.runCatchingCancellable
 import dev.nucleusframework.autolaunch.AutoLaunch
+import dev.nucleusframework.core.runtime.UpdateHandoff
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineName
@@ -605,6 +607,12 @@ private fun MainWindow(
             }
         }
         AzkarApp(state = appState, actionRouter = actionRouter)
+        // Compose AWT windows don't send Nucleus's first-frame acknowledgement.
+        if (visible && UpdateHandoff.isHandoffLaunch) {
+            LaunchedEffect(Unit) {
+                withFrameNanos { UpdateHandoff.signalReady() }
+            }
+        }
     }
 }
 

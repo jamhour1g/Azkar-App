@@ -6,11 +6,18 @@ import com.sun.jna.platform.win32.Win32Exception
 import com.sun.jna.platform.win32.WinBase
 import com.sun.jna.platform.win32.WinError
 import com.sun.jna.platform.win32.WinNT
+import dev.nucleusframework.core.runtime.UpdateHandoff
 import kotlin.concurrent.thread
+
+// A hot update starts its successor before the old JVM exits. The old version
+// must not consume a launch meant for the new one and keep it from starting.
+internal fun windowsActivationEvent(version: String?): String =
+    "Local\\com.azkar.app.ShowWindow" + version?.let { ".$it" }.orEmpty()
 
 internal object WindowsRelaunch {
     fun start(hidden: Boolean): Boolean {
-        val event = claimWindowsEvent("Local\\com.azkar.app.ShowWindow", hidden) ?: return false
+        val name = windowsActivationEvent(UpdateHandoff.versionedInstall?.versionDir?.name)
+        val event = claimWindowsEvent(name, hidden) ?: return false
         // The event belongs to the process, including while the window is hidden.
         // Windows releases the handle on exit, even after a crash.
         thread(name = "Azkar window activation", isDaemon = true) {

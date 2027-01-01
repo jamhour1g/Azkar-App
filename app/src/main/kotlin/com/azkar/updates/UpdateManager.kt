@@ -117,7 +117,7 @@ class UpdateManager(
         if (provider == null) it.consumeInstallFailure() else null
     },
     private val install: (NucleusUpdater, Path, UpdateInfo) -> String? = { updater, file, _ ->
-        updater.installAndRestart(file.toFile())
+        installDesktopUpdate(updater, file)
         null
     },
 ) {
