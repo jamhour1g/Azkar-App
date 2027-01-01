@@ -24,6 +24,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
@@ -51,6 +53,8 @@ import kotlin.time.Duration.Companion.milliseconds
  * thread owns the state they touch; both of the two implementations already do.
  */
 class NotificationActionRouter {
+    internal var initialPassage: Long? = null
+
     @Volatile
     private var beforeNavigate: (NotificationAction) -> Unit = {}
 
@@ -68,6 +72,10 @@ class NotificationActionRouter {
     /** Installed by the navigation tree, and re-installed whenever it recomposes. */
     fun setNavigator(handler: (NotificationAction) -> Unit) {
         navigate = handler
+        initialPassage?.let {
+            initialPassage = null
+            handler(NotificationAction.Remembrance(it))
+        }
     }
 
     /**
@@ -128,6 +136,8 @@ class NotificationRuntime(
     private val tickIntervalMillis: Long = TICK_MILLIS,
     private val logger: KLogger = KotlinLogging.logger {},
 ) {
+    private val completedPoll = MutableStateFlow<Instant?>(null)
+    internal val lastPoll = completedPoll.asStateFlow()
     private val startLock = Any()
     private var schedulerJob: Job? = null
 
@@ -147,11 +157,15 @@ class NotificationRuntime(
      * app was closed is missed rather than replayed, so a fresh install opens with nothing on screen
      * at all. See [DeliveryPolicy] for the rule and why it exists.
      */
-    fun start(scope: CoroutineScope) {
+    fun start(
+        scope: CoroutineScope,
+        resumeSince: Instant? = null,
+    ) {
         synchronized(startLock) {
             if (schedulerJob?.isActive == true) return
             preferences.observe(scope)
-            val startedAt = clock()
+            // A handoff continues a running schedule. Include slots crossed while the JVM was opening.
+            val startedAt = clock().let { now -> resumeSince?.coerceAtMost(now) ?: now }
             schedulerJob =
                 scope.launch(CoroutineName("ReminderScheduler")) {
                     runCatchingCancellable { preferences.refresh() }
@@ -205,7 +219,7 @@ class NotificationRuntime(
      * The two schedules are read in their own zones: prayer times belong to the prayer location,
      * and the queue's window belongs to the reader's own wall clock.
      */
-    private suspend fun tick(since: Instant) {
+    internal suspend fun tick(since: Instant) {
         val location = preferences.prayerLocation.value
         val instant = clock()
         logger.debug { "Notification scheduler tick at=$instant" }
@@ -217,6 +231,7 @@ class NotificationRuntime(
         )
         currentCoroutineContext().ensureActive()
         deliverQueueIfDue(now = instant.atZone(ZoneId.systemDefault()), config = preferences.queue.value, since = since)
+        completedPoll.value = instant
     }
 
     private suspend fun deliverPrayerIfDue(

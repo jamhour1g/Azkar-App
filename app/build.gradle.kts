@@ -441,6 +441,7 @@ val collectProguardRules =
 val iconAssets = layout.projectDirectory.dir("assets/icons")
 
 if (isLinuxHost) {
+    val backgroundHelper = layout.projectDirectory.file("packaging/linux/background/azkar_background.py")
     val extensionSource = layout.projectDirectory.dir("packaging/linux/gnomeExtension")
     val extensionDevScripts = extensionSource.dir("scripts/dev")
     tasks.register<Exec>("runGnomePanel") {
@@ -529,6 +530,7 @@ if (isLinuxHost) {
         }
     tasks.withType<Sync>().configureEach {
         if (name == "prepareAppResources") {
+            from(backgroundHelper)
             inputs.property("gnomeSymbolicIconFormat", "stroke-mask")
             inputs.property("gnomeExtensionVersion", extensionVersion)
             from(extensionResources) {
@@ -576,6 +578,7 @@ if (isLinuxHost) {
         inputs.dir(extensionResources).withPathSensitivity(PathSensitivity.RELATIVE)
         inputs.files(compileGnomeExtension).withPathSensitivity(PathSensitivity.RELATIVE)
         inputs.files(panelIcons).withPathSensitivity(PathSensitivity.RELATIVE)
+        inputs.file(backgroundHelper).withPathSensitivity(PathSensitivity.RELATIVE)
         inputs.file(linuxIcon).withPathSensitivity(PathSensitivity.NONE)
     }
 }

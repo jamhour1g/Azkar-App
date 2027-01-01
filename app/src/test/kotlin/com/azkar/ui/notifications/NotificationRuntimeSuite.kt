@@ -173,6 +173,26 @@ val NotificationRuntimeSuite by testSuite("The notification scheduler") {
         }
     }
 
+    test("a slot crossed during a background handoff is delivered once on reopening") {
+        withInMemorySettings { _, store, _ ->
+            val preferences = NotificationPreferencesRepository(store)
+            preferences.savePrayerLocation(TEST_LOCATION)
+            preferences.updateQueue { TEST_QUEUE_CONFIG }
+            preferences.silencePrayerBells()
+            val world = SchedulerWorld()
+            val slot = localInstantAt(QUEUE_NEXT_SLOT)
+            world.clock.set(slot.plusSeconds(3))
+
+            withScheduler(world, preferences, resumeSince = slot.minusSeconds(2)) {
+                assertThat(
+                    world.publisher.awaitNotice()?.content,
+                ).isInstanceOf(NotificationContent.Remembrance::class.java)
+                settleOnRealClock()
+                assertThat(world.publisher.notices).hasSize(1)
+            }
+        }
+    }
+
     test("a queue slot that came due before the scheduler started is missed, and the next one is not") {
         withInMemorySettings { _, store, _ ->
             val preferences = NotificationPreferencesRepository(store)
@@ -307,11 +327,12 @@ val NotificationRuntimeSuite by testSuite("The notification scheduler") {
 private suspend fun withScheduler(
     world: SchedulerWorld,
     preferences: NotificationPreferencesRepository,
+    resumeSince: Instant? = null,
     block: suspend CoroutineScope.() -> Unit,
 ) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     try {
-        world.runtime(preferences).start(scope)
+        world.runtime(preferences).start(scope, resumeSince)
         block(scope)
     } finally {
         scope.cancel()

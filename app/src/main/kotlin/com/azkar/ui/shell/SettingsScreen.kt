@@ -159,7 +159,6 @@ private fun SettingsScreenContent(
     val scope = rememberCoroutineScope { CoroutineName("SettingsScreenContent") }
     var selectedSection by remember(initialSection, sectionRequest) { mutableStateOf(initialSection) }
     val selectedGroup = selectedSection.group
-    val activeSection = activeSettingsSection(listState, selectedSection)
     val colors = AzkarTheme.colors
     val compact = AzkarWindowSize.isCompactWidth || LocalDensity.current.fontScale > 1.4f
     val inset = if (compact) 18.dp else 32.dp
@@ -176,17 +175,12 @@ private fun SettingsScreenContent(
     }
     Row(modifier = modifier.fillMaxSize().background(colors.background)) {
         if (!compact) {
-            SettingsNavRail(
-                active = activeSection,
-                selectedGroup = selectedGroup,
-                onSelect = selectSection,
-                onSelectGroup = { selectSection(it.sections.first()) },
-            )
+            ScrollingSettingsRail(listState, selectedSection, selectSection)
             Box(modifier = Modifier.width(RAIL_RULE_WIDTH).fillMaxHeight().background(colors.border))
         }
         Column(modifier = Modifier.weight(1f)) {
             if (compact) {
-                CompactSettingsNavigation(activeSection, selectSection, onClose)
+                CompactSettingsNavigation(activeSettingsSection(listState, selectedSection), selectSection, onClose)
             } else {
                 SettingsPageHeader(
                     onClose = onClose,
@@ -210,6 +204,21 @@ private fun SettingsScreenContent(
             }
         }
     }
+}
+
+/** Scrolling past a heading only invalidates the rail, regardless of the number of sections. */
+@Composable
+private fun ScrollingSettingsRail(
+    listState: LazyListState,
+    selected: SettingsSection,
+    onSelect: (SettingsSection) -> Unit,
+) {
+    SettingsNavRail(
+        active = activeSettingsSection(listState, selected),
+        selectedGroup = selected.group,
+        onSelect = onSelect,
+        onSelectGroup = { onSelect(it.sections.first()) },
+    )
 }
 
 /** Keep every section one menu away without taking a permanent column from narrow windows. */
@@ -296,6 +305,10 @@ private fun SettingsSectionContent(
             SettingsLanguageSection(state = state)
         }
 
+        SettingsSection.BACKGROUND -> {
+            SettingsBackgroundSection(inputs.preferences.background)
+        }
+
         SettingsSection.STARTUP -> {
             SettingsStartupSection(
                 startOnLogin = notificationState.notifications.startOnLogin,
@@ -349,11 +362,7 @@ private fun SettingsSectionContent(
         }
 
         SettingsSection.AUDIO -> {
-            SettingsAudioSection(
-                audio = notificationValues.audio,
-                settings = notificationState,
-                player = inputs.audioPlayer,
-            )
+            SettingsAudioSection(notificationValues.audio, notificationState, inputs.audioPlayer)
         }
     }
 }

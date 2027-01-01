@@ -312,6 +312,12 @@
     <string name="settingsAudioPreview">معاينة الصوت</string>
     <string name="settingsAudioChoose">اختيار ملف صوتي</string>
     <string name="settingsAudioStop">إيقاف صوت الصلاة</string>
+    <string name="settingsBackgroundTitle">وضع الخلفية</string>
+    <string name="settingsBackgroundFast">فتح سريع</string>
+    <string name="settingsBackgroundSaver">توفير الذاكرة</string>
+    <string name="settingsBackgroundHint">يُبقي الفتح السريع أذكار في الذاكرة. عند إغلاق النافذة، يستخدم وضع توفير الذاكرة إشعارات النظام وأيقونة مبسّطة في شريط النظام. يستغرق فتح التطبيق مجددًا وقتًا أطول.</string>
+    <string name="settingsBackgroundUnavailable">يتطلب توفير الذاكرة تطبيق لينكس المثبّت وشريط النظام وإشعارات سطح المكتب ومكتبات D-Bus وGObject لبايثون وبرنامج gst-play.</string>
+    <string name="settingsBackgroundError">تعذّر حفظ وضع الخلفية. حاول مرة أخرى.</string>
     <string name="settingsStartupTitle">بدء التشغيل</string>
     <string name="settingsStartupHint">افتح أذكار عند تسجيل الدخول.</string>
     <string name="settingsStartupDisabledByUser">تم تعطيل بدء التشغيل في إعدادات النظام. فعّله من هناك للسماح لأذكار بالعمل عند تسجيل الدخول.</string>
