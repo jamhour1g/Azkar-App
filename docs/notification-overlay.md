@@ -12,6 +12,8 @@ and pending update work to finish. It then exits the desktop JVM and leaves a
 small tray helper running. Opening the app again starts the desktop and takes
 longer. Choose **Fast reopening** to keep it ready on subsequent closes.
 
+![The Background mode menu in the installed Linux app](images/background-mode.png)
+
 The helper displays the next prayer time, Open and Quit. At a scheduled wake it
 runs a short-lived headless JVM using the same queue, prayer rules, preferences
 and progress as the desktop. The system notification server controls appearance,

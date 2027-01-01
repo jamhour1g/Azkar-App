@@ -1,6 +1,7 @@
 package com.azkar.background
 
 import com.azkar.ui.notifications.DesktopPlatform
+import com.azkar.updates.detachFromLoginService
 import com.azkar.util.runCatchingCancellable
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -55,6 +56,7 @@ internal object BackgroundHelper {
                     withContext(io) {
                         val child = command()?.start() ?: return@withContext false
                         process = child
+                        detachFromLoginService(child.pid(), "background")
                         child.outputStream.write((Json.encodeToString(plan) + "\n").toByteArray())
                         child.outputStream.flush()
                         val input = child.inputStream.bufferedReader()

@@ -7,8 +7,6 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.TimeUnit
 
-private val processGroups = Path.of("/proc/self/cgroup")
-
 internal fun installDesktopUpdate(
     updater: NucleusUpdater,
     file: Path,
@@ -27,10 +25,18 @@ private fun prepareLinuxUpdate() {
     // it skips azkar.cfg and starts Java without a main class. Nucleus uses the
     // native process environment for its detached installer, then exits this JVM.
     check(LibC.INSTANCE.unsetenv("_JPACKAGE_LAUNCHER") == 0) { "Could not reset the Linux launcher environment" }
+    detachFromLoginService(ProcessHandle.current().pid(), "update")
+}
+
+/** The installer and the memory saver must outlive the desktop login service. */
+internal fun detachFromLoginService(
+    pid: Long,
+    purpose: String,
+) {
+    val processGroups = Path.of("/proc/$pid/cgroup")
     if (!Files.exists(processGroups) || !inUserService(Files.readString(processGroups))) return
 
-    val pid = ProcessHandle.current().pid()
-    val scope = "azkar-update-$pid.scope"
+    val scope = "azkar-$purpose-$pid.scope"
     val request =
         ProcessBuilder(
             "busctl",
@@ -52,12 +58,12 @@ private fun prepareLinuxUpdate() {
             pid.toString(),
             "0",
         ).redirectError(ProcessBuilder.Redirect.INHERIT).start()
-    check(request.waitFor() == 0) { "Could not start the systemd update scope" }
+    check(request.waitFor() == 0) { "Could not start the systemd $purpose scope" }
 
     // StartTransientUnit returns a job before systemd actually moves the process.
     val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
     while (Files.readAllLines(processGroups).none { it.endsWith("/$scope") }) {
-        check(System.nanoTime() < deadline) { "Timed out joining the systemd update scope" }
+        check(System.nanoTime() < deadline) { "Timed out joining the systemd $purpose scope" }
         Thread.sleep(20)
     }
 }
