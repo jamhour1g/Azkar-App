@@ -1,6 +1,8 @@
 package com.azkar
 
 import com.azkar.ui.notifications.DesktopPlatform
+import de.infix.testBalloon.framework.core.TestConfig
+import de.infix.testBalloon.framework.core.disable
 import de.infix.testBalloon.framework.core.testSuite
 import org.assertj.core.api.Assertions.assertThat
 import java.io.File
@@ -11,26 +13,28 @@ import java.util.concurrent.TimeUnit
 
 @Suppress("unused")
 val UnixInstanceSuite by testSuite("Unix relaunch") {
-    if (DesktopPlatform.current in setOf(DesktopPlatform.LINUX, DesktopPlatform.MACOS)) {
-        test("a hidden owner receives interactive launches and a new owner replaces its stale socket") {
-            val directory = Files.createTempDirectory(Path.of("/tmp"), "azkar-")
-            try {
-                repeat(2) {
-                    val owner = startOwner(directory)
-                    try {
-                        assertThat(owner.inputStream.read()).isEqualTo(1)
-                        assertThat(startUnixInstance(directory, hidden = true) {}).isFalse()
-                        assertThat(owner.waitFor(250, TimeUnit.MILLISECONDS)).isFalse()
-                        assertThat(startUnixInstance(directory, hidden = false) {}).isFalse()
-                        assertThat(owner.waitFor(10, TimeUnit.SECONDS)).isTrue()
-                        assertThat(owner.exitValue()).isZero()
-                    } finally {
-                        owner.destroyForcibly().waitFor()
-                    }
+    val supportsUnixSockets = DesktopPlatform.current in setOf(DesktopPlatform.LINUX, DesktopPlatform.MACOS)
+    test(
+        "a hidden owner receives interactive launches and a new owner replaces its stale socket",
+        testConfig = if (supportsUnixSockets) TestConfig else TestConfig.disable(),
+    ) {
+        val directory = Files.createTempDirectory(Path.of("/tmp"), "azkar-")
+        try {
+            repeat(2) {
+                val owner = startOwner(directory)
+                try {
+                    assertThat(owner.inputStream.read()).isEqualTo(1)
+                    assertThat(startUnixInstance(directory, hidden = true) {}).isFalse()
+                    assertThat(owner.waitFor(250, TimeUnit.MILLISECONDS)).isFalse()
+                    assertThat(startUnixInstance(directory, hidden = false) {}).isFalse()
+                    assertThat(owner.waitFor(10, TimeUnit.SECONDS)).isTrue()
+                    assertThat(owner.exitValue()).isZero()
+                } finally {
+                    owner.destroyForcibly().waitFor()
                 }
-            } finally {
-                directory.toFile().deleteRecursively()
             }
+        } finally {
+            directory.toFile().deleteRecursively()
         }
     }
 }
