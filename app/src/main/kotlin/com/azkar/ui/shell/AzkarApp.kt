@@ -165,14 +165,12 @@ internal fun AppLayout(
  * setup — see `SystemTheme` for what Skiko's lookup needs and does not find.
  */
 @Composable
-fun rememberAzkarDarkTheme(preference: ThemePreference): Boolean {
-    val systemTheme = rememberSystemTheme()
-    return when (preference) {
-        ThemePreference.SYSTEM -> systemTheme.isDark
+fun rememberAzkarDarkTheme(preference: ThemePreference): Boolean =
+    when (preference) {
+        ThemePreference.SYSTEM -> rememberSystemTheme().isDark
         ThemePreference.LIGHT -> false
         ThemePreference.DARK -> true
     }
-}
 
 /**
  * Hands the notification router the two things only this tree can answer.

@@ -1,5 +1,6 @@
 package com.azkar.ui.notifications
 
+import com.azkar.domain.notifications.PrayerCalculationMethod
 import com.azkar.domain.notifications.PrayerKey
 import com.azkar.domain.notifications.PrayerLocationSettings
 import com.azkar.domain.notifications.PrayerTimeCalculator
@@ -59,6 +60,80 @@ import kotlin.time.Duration.Companion.milliseconds
  * on the same minute cannot turn a statement about the scheduler into a statement about the calendar.
  */
 val NotificationRuntimeSuite by testSuite("The notification scheduler") {
+    test("refreshing an automatic location retains the selected method and keeps it on failure") {
+        withInMemorySettings { _, store, _ ->
+            val preferences = NotificationPreferencesRepository(store)
+            val original = TEST_LOCATION.copy(autoDetect = true, method = PrayerCalculationMethod.KARACHI)
+            preferences.savePrayerLocation(original)
+            val detected = TEST_LOCATION.copy(city = "Detected city")
+            val failure = IllegalStateException("lookup unavailable")
+            var attempts = 0
+            val runtime =
+                NotificationRuntime(
+                    preferences = preferences,
+                    collections = FakeCollectionsGateway(),
+                    locationDetector =
+                        object : PrayerLocationSource {
+                            override suspend fun detect(): PrayerLocationSettings {
+                                if (++attempts == 1) return detected
+                                throw failure
+                            }
+                        },
+                    publisher = RecordingPublisher(),
+                )
+
+            val expected = detected.copy(method = original.method, autoDetect = true)
+            assertThat(runtime.refreshDetectedLocation().getOrThrow()).isEqualTo(expected)
+            assertThat(runtime.refreshDetectedLocation().exceptionOrNull()).isSameAs(failure)
+            assertThat(preferences.prayerLocation.value).isEqualTo(expected)
+        }
+    }
+
+    test("refreshing a manual location leaves the detector idle") {
+        withInMemorySettings { _, store, _ ->
+            val preferences = NotificationPreferencesRepository(store)
+            val manual = TEST_LOCATION.copy(autoDetect = false)
+            preferences.savePrayerLocation(manual)
+            val runtime =
+                NotificationRuntime(
+                    preferences = preferences,
+                    collections = FakeCollectionsGateway(),
+                    locationDetector =
+                        object : PrayerLocationSource {
+                            override suspend fun detect(): PrayerLocationSettings =
+                                error("Manual coordinates must bypass detection")
+                        },
+                    publisher = RecordingPublisher(),
+                )
+
+            assertThat(runtime.refreshDetectedLocation().getOrThrow()).isEqualTo(manual)
+            assertThat(preferences.prayerLocation.value).isEqualTo(manual)
+        }
+    }
+
+    test("overlay favorite writes use the shared collection gateway and report failures") {
+        withInMemorySettings { _, store, _ ->
+            val world = SchedulerWorld()
+            val runtime = world.runtime(NotificationPreferencesRepository(store))
+
+            assertThat(runtime.setFavorite(PASSAGE_ID, true)).isTrue()
+            assertThat(
+                world.gateway.remembrances
+                    .single()
+                    .isFavorite,
+            ).isTrue()
+
+            world.gateway.failure = IllegalStateException("storage unavailable")
+            assertThat(runtime.setFavorite(PASSAGE_ID, false)).isFalse()
+            assertThat(world.gateway.favoriteWrites).containsExactly(PASSAGE_ID to true)
+            assertThat(
+                world.gateway.remembrances
+                    .single()
+                    .isFavorite,
+            ).isTrue()
+        }
+    }
+
     test("Friday announces Al-Jumu’ah with the Dhuhr sound and delivery key") {
         withInMemorySettings { _, store, _ ->
             val preferences = NotificationPreferencesRepository(store)
