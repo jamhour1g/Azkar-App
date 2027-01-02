@@ -147,6 +147,8 @@ internal fun DesktopPrayerSurfaces(
     actionRouter: NotificationActionRouter,
     preferences: NotificationPreferencesRepository,
     menuActions: TrayMenuActions,
+    panel: DesktopPrayerPanel? = DesktopPrayerPanel.current,
+    createTray: () -> NativeTray = ::NativeTray,
 ) {
     val prayerStatus = rememberDesktopPrayerStatus(appState.locale)
     val latestAction = dispatcher.latestAction
@@ -160,7 +162,6 @@ internal fun DesktopPrayerSurfaces(
                 NotificationAction.OpenApp,
             )
         }
-    val panel = DesktopPrayerPanel.current
     val gnomeDisplay =
         if (panel?.usesGnomeDisplay ==
             true
@@ -187,11 +188,11 @@ internal fun DesktopPrayerSurfaces(
     val trayWithVisibility = tray.copy(menu = tray.menu.copy(panelVisibility = visibility))
     val panelReplacesTray =
         panel?.Mount(prayerStatus, appState, trayWithVisibility, hidden = panelHidden) ?: false
-    if (!panelReplacesTray) PrayerTrayNativeRegistration(if (panelHidden) trayWithVisibility else tray)
+    if (!panelReplacesTray) PrayerTrayNativeRegistration(if (panelHidden) trayWithVisibility else tray, createTray)
 }
 
 @Composable
-private fun panelVisibilityAction(
+internal fun panelVisibilityAction(
     hidden: Boolean,
     onVisibilityChanged: (Boolean) -> Unit,
 ): TrayMenuEntry =
@@ -202,7 +203,7 @@ private fun panelVisibilityAction(
     )
 
 @Composable
-private fun rememberTrayContent(
+internal fun rememberTrayContent(
     status: DesktopPrayerStatus?,
     primaryAction: () -> Unit,
     preferences: NotificationPreferencesRepository,
@@ -439,8 +440,11 @@ internal fun TrayBrandIcon(
 }
 
 @Composable
-private fun PrayerTrayNativeRegistration(content: ReminderTrayContent) {
-    val tray = remember { NativeTray() }
+private fun PrayerTrayNativeRegistration(
+    content: ReminderTrayContent,
+    createTray: () -> NativeTray,
+) {
+    val tray = remember { createTray() }
     var hasSubmittedTray by remember(tray) { mutableStateOf(false) }
     val iconRenderProperties = trayIconRenderProperties(DesktopPlatform.current)
     LaunchedEffect(tray, content) {

@@ -55,12 +55,17 @@ private const val PANEL_PATH = "/com/azkar/PrayerPanel"
 private const val PANEL_INTERFACE = "com.azkar.PrayerPanel1"
 private const val SNAPSHOT_PROPERTY = "Snapshot"
 
+internal fun openPrivateGnomeSessionBus(): DBusConnection =
+    DBusConnectionBuilder.forSessionBus().withShared(false).build()
+
 @Composable
 internal fun rememberGnomeShellPrayerPanel(
     prayer: DesktopPrayerStatus?,
     tray: ReminderTrayContent,
     hidden: Boolean,
     darkTheme: Boolean,
+    openBus: () -> DBusConnection,
+    provisionExtension: () -> Unit = { provisionGnomePrayerExtension() },
 ): Boolean {
     val connected = remember { MutableStateFlow(false) }
     val palette =
@@ -77,7 +82,7 @@ internal fun rememberGnomeShellPrayerPanel(
     val frames by rememberUpdatedState(ShellPanelFrame(shellPanelSnapshot(prayer, tray, hidden, palette), tray.menu))
     LaunchedEffect(Unit) {
         try {
-            publishShellPanel(snapshotFlow { frames }, connected)
+            publishShellPanel(snapshotFlow { frames }, connected, openBus, provisionExtension)
         } finally {
             connected.value = false
         }
@@ -136,7 +141,7 @@ private fun Color.cssHex() =
             .takeLast(6)
 
 @Serializable
-private data class ShellPalette(
+internal data class ShellPalette(
     val surface: String,
     val text: String,
     val border: String,
@@ -145,7 +150,7 @@ private data class ShellPalette(
 )
 
 @Serializable
-private data class ShellPanelSnapshot(
+internal data class ShellPanelSnapshot(
     val palette: ShellPalette,
     val hidden: Boolean,
     val appName: String,
@@ -170,26 +175,26 @@ private val ReminderPauseDuration.shellAction: String
     get() = "pause-$minutes"
 
 @Serializable
-private data class ShellPauseMenu(
+internal data class ShellPauseMenu(
     val label: String,
     val timedChoices: List<ShellTimedPause>,
 )
 
 @Serializable
-private data class ShellTimedPause(
+internal data class ShellTimedPause(
     val action: String,
     val label: String,
 )
 
 @Serializable
-private data class ShellScheduleRow(
+internal data class ShellScheduleRow(
     val key: String,
     val name: String,
     val time: String,
     val next: Boolean,
 )
 
-private data class ShellPanelFrame(
+internal data class ShellPanelFrame(
     val snapshot: ShellPanelSnapshot,
     val menu: PrayerTrayMenuContent,
 )
@@ -209,21 +214,23 @@ internal interface GnomeShellPanelService : DBusInterface {
     )
 }
 
-private suspend fun publishShellPanel(
+internal suspend fun publishShellPanel(
     frames: Flow<ShellPanelFrame>,
     connected: MutableStateFlow<Boolean>,
+    openBus: () -> DBusConnection,
+    provisionExtension: () -> Unit,
     ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) = withContext(ioDispatcher) {
     try {
         val initial = frames.first()
-        DBusConnectionBuilder.forSessionBus().withShared(false).build().use { bus ->
+        openBus().use { bus ->
             val service = ShellPanelService(initial)
             bus.exportObject(service)
             bus.requestBusName(PANEL_BUS)
             coroutineScope {
                 launch { watchShellPanel(bus, service, connected) }
-                launch { provisionGnomePrayerExtension() }
-                frames.collect { service.update(bus, it) }
+                launch { provisionExtension() }
+                frames.collect { service.update(it, bus::sendMessage) }
             }
         }
     } catch (failure: CancellationException) {
@@ -266,8 +273,9 @@ private suspend fun watchShellPanel(
     }
 }
 
-private class ShellPanelService(
+internal class ShellPanelService(
     initial: ShellPanelFrame,
+    private val callSource: () -> String? = { AbstractConnection.getCallInfo()?.source },
 ) : GnomeShellPanelService {
     @Volatile
     private var frame = initial
@@ -284,7 +292,7 @@ private class ShellPanelService(
         message: String,
     ) {
         val owner = extensionOwner ?: return
-        if (AbstractConnection.getCallInfo()?.source != owner) return
+        if (callSource() != owner) return
         val line = message.take(1_024).map { if (it.isISOControl()) ' ' else it }.joinToString("")
         when (level) {
             "info" -> logger.info { "[Azkar Prayer Panel] $line" }
@@ -294,7 +302,7 @@ private class ShellPanelService(
 
     override fun runAction(action: String) {
         val owner = extensionOwner ?: return
-        if (AbstractConnection.getCallInfo()?.source != owner) return
+        if (callSource() != owner) return
         val menu = frame.menu
         val entry =
             when (action) {
@@ -326,14 +334,14 @@ private class ShellPanelService(
     }
 
     fun update(
-        bus: DBusConnection,
         next: ShellPanelFrame,
+        send: (Properties.PropertiesChanged) -> Unit,
     ) {
         val changed = frame.snapshot != next.snapshot
         frame = next
         if (changed) {
             val properties = mapOf(SNAPSHOT_PROPERTY to Variant(getSnapshot()))
-            bus.sendMessage(Properties.PropertiesChanged(PANEL_PATH, PANEL_INTERFACE, properties, emptyList()))
+            send(Properties.PropertiesChanged(PANEL_PATH, PANEL_INTERFACE, properties, emptyList()))
         }
     }
 }
