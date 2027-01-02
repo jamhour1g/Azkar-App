@@ -195,7 +195,7 @@ private const val MORNING_LABEL = "Morning"
  * this suite pins down is about a *subset* of members sharing a category — a fixture that gave every
  * member the same tags could not tell a filter that works from one that matches everything.
  */
-private fun detailWith(
+internal fun detailWith(
     members: List<Long>,
     additional: List<Long> = emptyList(),
     categories: Map<Long, List<String>> = emptyMap(),
