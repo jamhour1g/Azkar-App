@@ -4,6 +4,7 @@ import azkar.buildlogic.macPackageVersion
 import groovy.json.JsonOutput
 import org.gradle.api.artifacts.ExternalModuleDependency
 import java.nio.file.Files
+import java.time.Duration
 import java.util.jar.JarFile
 
 plugins {
@@ -159,6 +160,9 @@ dependencies {
     // Keep the scanner core ABI compatible with Roborazzi's preview adapter.
     testImplementation(libs.io.github.sergio.sastre.composable.preview.scanner.android)
     testImplementation(libs.junit.junit)
+    testImplementation(kotlin("test"))
+    testImplementation(libs.io.mockk.mockk)
+    testImplementation(libs.org.jetbrains.exposed.exposed.jdbc)
 
     // Compose UI tests, for the controls. `runComposeUiTest` renders off-screen and drives input
     // through `mainClock`, so the recomposition cost of a hover can be counted a frame at a time
@@ -284,6 +288,7 @@ kotlin {
     sourceSets.named("main") { kotlin.srcDir("src/$panelPlatform/kotlin") }
     sourceSets.named("test") {
         kotlin.srcDir("src/preview/shared/kotlin")
+        if (isLinuxHost) kotlin.srcDir("src/linuxTest/kotlin")
         // Exercise both panels on every CI host without shipping the other platform's implementation.
         for (platform in listOf("linux", "windows") - panelPlatform) {
             kotlin.srcDir("src/$platform/kotlin")
@@ -745,5 +750,26 @@ tasks.register("checkTagParity") {
             "Tag $tagName must match the source version '$defaultAppVersion' and package version '$declared'"
         }
         logger.lifecycle("Tag version parity OK: $declared")
+    }
+}
+
+// Run the real AWT event loop in a separate JVM because Compose exits the process on shutdown.
+if (isLinuxHost && providers.gradleProperty("azkar.desktopSmoke").orNull == "true") {
+    val desktopSmoke =
+        tasks.register<JavaExec>("desktopSmoke") {
+            group = "verification"
+            classpath = sourceSets.test.get().runtimeClasspath
+            mainClass.set("com.azkar.DesktopSmoke")
+            systemProperty("skiko.renderApi", "SOFTWARE")
+            environment("DBUS_SESSION_BUS_ADDRESS", "")
+            environment("GSETTINGS_BACKEND", "memory")
+            jvmArgs("--enable-native-access=ALL-UNNAMED", "--sun-misc-unsafe-memory-access=allow")
+            timeout.set(Duration.ofMinutes(2))
+            jacoco.applyTo(this)
+            doFirst { isolateProfile(Files.createTempDirectory(temporaryDir.toPath(), "home-").toFile()) }
+        }
+    tasks.named<JacocoReport>("jacocoTestReport") {
+        dependsOn(desktopSmoke)
+        executionData(desktopSmoke.get())
     }
 }

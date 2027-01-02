@@ -938,6 +938,6 @@ class DomainCollectionsGateway(
  * an empty chip in the editor is an absent chip, and the user did not type one.
  */
 private fun Collection<String>.toTags(nameLocale: Locale): Set<Tag> =
-    map { TagImpl(name = it, nameLocale = nameLocale) }
-        .filter { it.name.isNotBlank() }
+    filter { it.isNotBlank() }
+        .map { TagImpl(name = it, nameLocale = nameLocale) }
         .toSet()

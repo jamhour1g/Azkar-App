@@ -264,6 +264,27 @@ private fun ComposeUiTest.hoverOverflowMenu() {
  * here is whether a control tells the caller the truth when the user touches it.
  */
 val ControlBehaviourSuite by testSuite("Control behaviour") {
+    test("a secondary click opens the target menu and selecting an action dismisses it") {
+        runRecompositionTrackingUiTest {
+            val picked = mutableListOf<String>()
+            setTrackedContent {
+                Themed {
+                    val state = rememberContextMenuState()
+                    Box(Modifier.size(120.dp).testTag(CONTROL_TAG).contextMenuTarget(state))
+                    ContextMenuHost(menuItems { picked.add(it) }, state)
+                }
+            }
+            onNodeWithTag(CONTROL_TAG).performMouseInput {
+                moveTo(center)
+                press(androidx.compose.ui.test.MouseButton.Secondary)
+                release(androidx.compose.ui.test.MouseButton.Secondary)
+            }
+            onNodeWithText("Edit").assertIsDisplayed().performClick()
+            onNodeWithText("Edit").assertDoesNotExist()
+            assertThat(picked).containsExactly("Rename")
+        }
+    }
+
     // ---------------------------------------------------------------- buttons
 
     test("a primary button reports every click") {
