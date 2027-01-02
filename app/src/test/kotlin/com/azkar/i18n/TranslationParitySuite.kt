@@ -1,6 +1,7 @@
 package com.azkar.i18n
 
 import com.azkar.generated.resources.Res
+import com.azkar.generated.resources.allDrawableResources
 import com.azkar.generated.resources.allPluralStringResources
 import com.azkar.generated.resources.allStringResources
 import de.infix.testBalloon.framework.core.testSuite
@@ -39,6 +40,18 @@ val TranslationParitySuite by testSuite("English and Arabic say the same set of 
 
     val english by lazy { Bundle.read(ENGLISH_FILE) }
     val arabic by lazy { Bundle.read(ARABIC_FILE) }
+
+    test("the compiled drawable index matches the shipped icon files") {
+        val directory = locate(ENGLISH_FILE).parent.parent.resolve("drawable")
+        val names =
+            Files.list(directory).use { paths ->
+                paths
+                    .filter { Files.isRegularFile(it) }
+                    .map { it.fileName.toString().substringBeforeLast('.') }
+                    .toList()
+            }
+        assertThat(Res.allDrawableResources.keys).containsExactlyInAnyOrderElementsOf(names)
+    }
 
     test("the compiled Compose bundle exposes every declared string and plural") {
         assertThat(Res.allStringResources.keys).isEqualTo(english.strings.keys)
