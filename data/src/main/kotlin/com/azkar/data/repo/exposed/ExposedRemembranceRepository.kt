@@ -26,7 +26,6 @@ import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.inList
-import org.jetbrains.exposed.v1.core.notInList
 import org.jetbrains.exposed.v1.jdbc.SizedIterable
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.selectAll
@@ -318,13 +317,9 @@ class ExposedRemembranceRepository(
             // One statement for the whole batch of dropped links rather than one per tag. Detaching
             // a link through its entity would issue one `DELETE` each and gain nothing: the rows are
             // identified by the pair, and the pair is already in hand.
-            //
-            // The inner parentheses are not decoration. `and` and `notInList` are both infix and bind
-            // left to right, so unparenthesized this reads as `((a eq id) and tagId) notInList stale`
-            // and fails to typecheck.
             RemembranceTagTable.deleteWhere {
                 (RemembranceTagTable.remembranceId eq id) and
-                    (RemembranceTagTable.tagId notInList stale)
+                    (RemembranceTagTable.tagId inList stale)
             }
         }
         (desiredTagIds - existing).forEach { tagId ->

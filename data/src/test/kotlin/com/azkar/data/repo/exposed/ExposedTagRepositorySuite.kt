@@ -5,6 +5,7 @@ import com.azkar.testUtils.exposedRepositories
 import com.azkar.testUtils.seededRemembrances
 import de.infix.testBalloon.framework.core.testSuite
 import org.assertj.core.api.Assertions.assertThat
+import java.util.Locale
 
 /**
  * Behaviour of the tag queries against a real database, not against a mocked one: case
@@ -52,6 +53,33 @@ val ExposedTagRepositorySuite by testSuite("ExposedTagRepository") {
             assertThat(lower?.id).isEqualTo(saved.id)
             assertThat(mixed).isNotNull()
             assertThat(mixed?.id).isEqualTo(saved.id)
+        }
+
+        test("translation lookup requires a complete display name and ignores the primary name") { repositories ->
+            val tags = repositories.tags
+            val wording = mapOf(Locale.FRENCH to "Le matin", Locale.forLanguageTag("ar") to "الصباح")
+            val saved = tags.save(TagImpl(name = "morning", translations = wording))
+
+            assertThat(tags.findByTranslationIgnoreCase("  LE MATIN  ")?.id).isEqualTo(saved.id)
+            assertThat(tags.findByTranslationIgnoreCase("الصباح")?.translations).isEqualTo(wording)
+            assertThat(tags.findByTranslationIgnoreCase("matin")).isNull()
+            assertThat(tags.findByTranslationIgnoreCase("morning")).isNull()
+            assertThat(tags.findByTranslationIgnoreCase("  ")).isNull()
+        }
+
+        test("translation lookup chooses the oldest live match through deletion and restoration") { repositories ->
+            val tags = repositories.tags
+            val wording = mapOf(Locale.FRENCH to "Repos")
+            val first = tags.save(TagImpl(name = "rest", translations = wording))
+            val second = tags.save(TagImpl(name = "break", translations = wording))
+
+            assertThat(tags.findByTranslationIgnoreCase("Repos")?.id).isEqualTo(first.id)
+            tags.softDelete(first.id)
+            assertThat(tags.findByTranslationIgnoreCase("Repos")?.id).isEqualTo(second.id)
+            tags.softDelete(second.id)
+            assertThat(tags.findByTranslationIgnoreCase("Repos")).isNull()
+            tags.restore(first.id)
+            assertThat(tags.findByTranslationIgnoreCase("Repos")?.id).isEqualTo(first.id)
         }
 
         testSuite("findByNameContainingIgnoreCase()") {
