@@ -32,18 +32,23 @@ internal object BackgroundHelper {
         }
     }
 
-    suspend fun available(io: CoroutineDispatcher = Dispatchers.IO): Boolean =
+    suspend fun available(
+        io: CoroutineDispatcher = Dispatchers.IO,
+        command: () -> ProcessBuilder? = ::command,
+        portable: Boolean = this.portable,
+        portableAvailable: () -> Boolean = {
+            !isolatedProfile && System.getProperty("jpackage.app-path") != null && SystemTray.isSupported()
+        },
+        timeoutMillis: Long = TIMEOUT_MS,
+    ): Boolean =
         withContext(io) {
             runCatchingCancellable {
-                if (portable) {
-                    return@runCatchingCancellable !isolatedProfile && System.getProperty("jpackage.app-path") != null &&
-                        SystemTray.isSupported()
-                }
+                if (portable) return@runCatchingCancellable portableAvailable()
                 val builder = command() ?: return@runCatchingCancellable false
                 builder.command().add("--check")
                 val probe = builder.start()
                 try {
-                    probe.waitFor(TIMEOUT_MS, TimeUnit.MILLISECONDS) && probe.exitValue() == 0
+                    probe.waitFor(timeoutMillis, TimeUnit.MILLISECONDS) && probe.exitValue() == 0
                 } finally {
                     if (probe.isAlive) probe.destroyForcibly()
                 }
@@ -54,18 +59,22 @@ internal object BackgroundHelper {
     suspend fun transfer(
         plan: BackgroundPlan,
         io: CoroutineDispatcher = Dispatchers.IO,
+        command: () -> ProcessBuilder? = ::command,
+        detach: (Long) -> Unit = { detachFromLoginService(it, "background") },
+        portable: Boolean = this.portable,
+        timeoutMillis: Long = TIMEOUT_MS,
         stillIdle: () -> Boolean,
     ): Boolean {
-        if (portable) return !isolatedProfile && transferToTray(plan, io, stillIdle)
+        if (portable) return !isolatedProfile && transferToTray(plan, io, stillIdle = stillIdle)
         var process: Process? = null
         var committed = false
         try {
             val ready =
-                withTimeoutOrNull(TIMEOUT_MS) {
+                withTimeoutOrNull(timeoutMillis) {
                     withContext(io) {
                         val child = command()?.start() ?: return@withContext false
                         process = child
-                        detachFromLoginService(child.pid(), "background")
+                        detach(child.pid())
                         child.outputStream.write((Json.encodeToString(plan) + "\n").toByteArray())
                         child.outputStream.flush()
                         val input = child.inputStream.bufferedReader()

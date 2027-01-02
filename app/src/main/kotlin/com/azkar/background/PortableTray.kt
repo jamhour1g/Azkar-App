@@ -27,16 +27,19 @@ internal enum class TrayWake { OPEN, SCHEDULE, QUIT }
 internal suspend fun transferToTray(
     plan: BackgroundPlan,
     io: CoroutineDispatcher,
+    createDirectory: () -> Path = { Files.createTempDirectory("azkar-tray-") },
+    command: () -> ProcessBuilder = { ProcessBuilder(System.getProperty("jpackage.app-path"), TRAY_FLAG) },
+    timeoutMillis: Long = 15_000L,
     stillIdle: () -> Boolean,
 ): Boolean {
-    val directory = Files.createTempDirectory("azkar-tray-")
+    val directory = createDirectory()
     var child: Process? = null
     var committed = false
     try {
         val ready =
-            withTimeoutOrNull(15_000L) {
+            withTimeoutOrNull(timeoutMillis) {
                 withContext(io) {
-                    val builder = ProcessBuilder(System.getProperty("jpackage.app-path"), TRAY_FLAG)
+                    val builder = command()
                     builder.environment().apply {
                         put("AZKAR_TRAY_DIR", directory.toString())
                         put("AZKAR_TRAY_PLAN", Json.encodeToString(plan))
@@ -84,16 +87,18 @@ internal fun wakeDue(
     now: Long,
 ): Boolean = now >= plan.wake || now < plan.since
 
-private suspend fun awaitWake(
+internal suspend fun awaitWake(
     plan: BackgroundPlan,
     wake: CompletableDeferred<TrayWake>,
     dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    now: () -> Long = System::currentTimeMillis,
+    listen: suspend (() -> Unit) -> Unit = { DesktopRelaunch.listen(it) },
 ): TrayWake =
     // A menu click completes the deferred on the AWT thread. Resume off it before removing the icon.
     withContext(dispatcher) {
-        val activation = launch { DesktopRelaunch.listen { wake.complete(TrayWake.OPEN) } }
+        val activation = launch { listen { wake.complete(TrayWake.OPEN) } }
         try {
-            while (!wake.isCompleted && !wakeDue(plan, System.currentTimeMillis())) {
+            while (!wake.isCompleted && !wakeDue(plan, now())) {
                 withTimeoutOrNull(2_000L) { wake.await() }
             }
             wake.complete(TrayWake.SCHEDULE)
@@ -111,21 +116,38 @@ internal suspend fun runPortableTray() {
     val wake = CompletableDeferred<TrayWake>()
     lateinit var icon: TrayIcon
     EventQueue.invokeAndWait { icon = createTray(plan) { wake.complete(it) } }
+    finishPortableTray(
+        directory = directory,
+        parentAlive = { parent.isAlive },
+        startListener = { DesktopRelaunch.start(hidden = true) },
+        awaitReason = { awaitWake(plan, wake) },
+        removeTray = { EventQueue.invokeAndWait { SystemTray.getSystemTray().remove(icon) } },
+    )
+}
+
+internal suspend fun finishPortableTray(
+    directory: Path,
+    parentAlive: () -> Boolean,
+    startListener: () -> Boolean,
+    awaitReason: suspend () -> TrayWake,
+    removeTray: () -> Unit,
+    launch: suspend (Array<String>) -> Unit = { launchDesktop(it) },
+) {
     val reason =
         try {
             Files.createFile(directory.resolve("ready"))
-            while (parent.isAlive) delay(50L)
+            while (parentAlive()) delay(50L)
             if (!Files.deleteIfExists(directory.resolve("commit"))) return
             Files.deleteIfExists(directory.resolve("ready"))
             Files.deleteIfExists(directory)
-            if (!DesktopRelaunch.start(hidden = true)) return
-            awaitWake(plan, wake)
+            if (!startListener()) return
+            awaitReason()
         } finally {
-            EventQueue.invokeAndWait { SystemTray.getSystemTray().remove(icon) }
+            removeTray()
         }
     when (reason) {
-        TrayWake.OPEN -> launchDesktop(emptyArray())
-        TrayWake.SCHEDULE -> launchDesktop(arrayOf("--start-hidden"))
+        TrayWake.OPEN -> launch(emptyArray())
+        TrayWake.SCHEDULE -> launch(arrayOf("--start-hidden"))
         TrayWake.QUIT -> Unit
     }
 }

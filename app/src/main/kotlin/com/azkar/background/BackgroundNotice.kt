@@ -4,11 +4,13 @@ import com.azkar.appModule
 import com.azkar.data.config.DatabaseManager
 import com.azkar.data.config.dataModule
 import com.azkar.i18n.LocaleStore
+import com.azkar.ui.notifications.AudioPreferences
 import com.azkar.ui.notifications.NotificationAction
 import com.azkar.ui.notifications.NotificationContent
 import com.azkar.ui.notifications.NotificationNotice
 import com.azkar.ui.notifications.NotificationPreferencesRepository
 import com.azkar.ui.notifications.NotificationRuntime
+import com.azkar.ui.notifications.presentation.NotificationPresentationSettings
 import com.azkar.ui.notifications.presentation.NotificationPublisher
 import com.azkar.ui.notifications.presentation.noticeAudio
 import kotlinx.coroutines.flow.first
@@ -16,6 +18,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
+import java.io.OutputStream
 import java.time.Instant
 
 @Serializable
@@ -28,20 +31,21 @@ internal data class BackgroundNotice(
     val volume: Float,
 )
 
-private class BackgroundPublisher(
-    private val preferences: NotificationPreferencesRepository,
+internal class BackgroundPublisher(
+    private val audio: () -> AudioPreferences,
+    private val presentation: () -> NotificationPresentationSettings,
 ) : NotificationPublisher {
     val notices = mutableListOf<BackgroundNotice>()
     override val latestAction: NotificationAction get() = NotificationAction.OpenApp
 
     override fun publish(notice: NotificationNotice) {
-        val sound = notice.content?.noticeAudio(preferences.audio.value)
+        val sound = notice.content?.noticeAudio(audio())
         notices +=
             BackgroundNotice(
                 title = notice.title,
                 message = (notice.content as? NotificationContent.Remembrance)?.text ?: notice.message,
                 passage = (notice.action as? NotificationAction.Remembrance)?.id,
-                duration = preferences.presentation.value.durationFor(notice),
+                duration = presentation().durationFor(notice),
                 audio = sound?.path,
                 volume = sound?.volume ?: 0f,
             )
@@ -58,15 +62,22 @@ internal suspend fun runBackgroundPoll(since: Instant) {
         val preferences = koin.get<NotificationPreferencesRepository>()
         check(preferences.background.enabled.first())
         preferences.refresh()
-        val publisher = BackgroundPublisher(preferences)
+        val publisher = BackgroundPublisher({ preferences.audio.value }, { preferences.presentation.value })
         val scheduler = NotificationRuntime(preferences, koin.get(), koin.get(), publisher)
         scheduler.tick(since)
         val plan = backgroundPlan(checkNotNull(scheduler.lastPoll.value), preferences, publisher.notices)
-        // The helper reads this framed response from its private pipe, separately from logs.
-        System.out.write(("AZKAR_PLAN " + Json.encodeToString(plan) + "\n").toByteArray())
-        System.out.flush()
+        writeBackgroundPlan(plan, System.out)
     } finally {
         DatabaseManager.default.close()
         stopKoin()
     }
+}
+
+// The helper reads this framed response from its private pipe, separately from logs.
+internal fun writeBackgroundPlan(
+    plan: BackgroundPlan,
+    output: OutputStream,
+) {
+    output.write(("AZKAR_PLAN " + Json.encodeToString(plan) + "\n").toByteArray())
+    output.flush()
 }

@@ -7,6 +7,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
+import kotlin.test.assertFailsWith
 import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -45,5 +46,17 @@ val UpdateCheckScheduleSuite by testSuite("Automatic update checks") {
         assertThat(gate.shouldToast("downloading:1.2.0")).isFalse
         assertThat(gate.shouldToast("ready:1.2.0")).isTrue
         assertThat(gate.shouldToast("available:1.3.0")).isTrue
+    }
+
+    test("rejects a nonpositive schedule before checking for updates") {
+        for (interval in listOf(0L, -1L)) {
+            assertFailsWith<IllegalArgumentException> {
+                runUpdateCheckSchedule(
+                    check = { error("Invalid schedule started an update check") },
+                    intervalMillis = interval,
+                    wait = { error("Invalid schedule started a timer") },
+                )
+            }
+        }
     }
 }

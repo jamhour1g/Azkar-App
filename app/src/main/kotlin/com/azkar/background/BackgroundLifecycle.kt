@@ -43,31 +43,49 @@ internal fun BackgroundLifecycle(
     val busy = cards.isNotEmpty() || update.preventsHandoff()
     if (unavailable || lastPoll == null || busy) return
     LaunchedEffect(lastPoll) {
-        delay(2_000L)
-        while (player.isPlaying) delay(500L)
-        val started =
-            runCatchingCancellable {
+        attemptBackgroundHandoff(
+            isPlaying = { player.isPlaying },
+            transfer = {
                 BackgroundHelper.transfer(backgroundPlan(lastPoll, preferences)) {
                     enabled && !visible.value && runtime.lastPoll.value == lastPoll &&
-                        desktopIdle(overlay, player, updates)
+                        desktopIdle(overlay.notices.value.isNotEmpty(), player.isPlaying, updates.status.value)
                 }
-            }.onFailure {
-                logger.warn(it) { "Keeping the desktop scheduler active" }
-            }.getOrDefault(false)
-        if (started) {
-            shutdown()
-        } else if (runtime.lastPoll.value == lastPoll) {
-            unavailable = true
-        }
+            },
+            samePoll = { runtime.lastPoll.value == lastPoll },
+            shutdown = shutdown,
+            markUnavailable = { unavailable = true },
+        )
     }
 }
 
-private fun UpdateStatus.preventsHandoff(): Boolean =
+internal suspend fun attemptBackgroundHandoff(
+    isPlaying: () -> Boolean,
+    transfer: suspend () -> Boolean,
+    samePoll: () -> Boolean,
+    shutdown: () -> Unit,
+    markUnavailable: () -> Unit,
+) {
+    delay(2_000L)
+    while (isPlaying()) delay(500L)
+    val started =
+        runCatchingCancellable {
+            transfer()
+        }.onFailure {
+            logger.warn(it) { "Keeping the desktop scheduler active" }
+        }.getOrDefault(false)
+    if (started) {
+        shutdown()
+    } else if (samePoll()) {
+        markUnavailable()
+    }
+}
+
+internal fun UpdateStatus.preventsHandoff(): Boolean =
     this is UpdateStatus.Downloading || this == UpdateStatus.Installing || this is UpdateStatus.ReadyToInstall
 
 /** Recheck the live values after the helper starts, before committing to exit. */
-private fun desktopIdle(
-    overlay: OverlayNotificationPresenter,
-    player: DesktopAudioPlayer,
-    updates: UpdateManager,
-): Boolean = overlay.notices.value.isEmpty() && !player.isPlaying && !updates.status.value.preventsHandoff()
+internal fun desktopIdle(
+    hasNotices: Boolean,
+    isPlaying: Boolean,
+    update: UpdateStatus,
+): Boolean = !hasNotices && !isPlaying && !update.preventsHandoff()
