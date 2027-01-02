@@ -41,7 +41,6 @@ import org.freedesktop.dbus.annotations.DBusInterfaceName
 import org.freedesktop.dbus.annotations.DBusMemberName
 import org.freedesktop.dbus.annotations.Position
 import org.freedesktop.dbus.connections.impl.DBusConnection
-import org.freedesktop.dbus.connections.impl.DBusConnectionBuilder
 import org.freedesktop.dbus.interfaces.DBus
 import org.freedesktop.dbus.interfaces.DBusInterface
 import org.freedesktop.dbus.interfaces.Properties
@@ -62,10 +61,13 @@ private const val PANEL_LABEL_PROPERTY = "XAyatanaLabel"
 private const val PAUSE_MENU_ID = 100
 private const val INDEFINITE_PAUSE_ID = 101
 
-internal class GnomePrayerPanel :
-    DesktopPrayerPanel(Res.string.settingsDesktopPrayerGnomeHint, usesGnomeDisplay = true) {
+internal class GnomePrayerPanel(
+    private val openBus: () -> DBusConnection = ::openPrivateGnomeSessionBus,
+    private val provisionExtension: () -> Unit = { provisionGnomePrayerExtension() },
+    private val darkMenu: @Composable () -> Boolean = { isMenuBarInDarkMode() },
+) : DesktopPrayerPanel(Res.string.settingsDesktopPrayerGnomeHint, usesGnomeDisplay = true) {
     @Composable
-    override fun Show(
+    public override fun Show(
         status: State<DesktopPrayerStatus?>,
         appState: AzkarAppState,
         tray: ReminderTrayContent,
@@ -88,6 +90,8 @@ internal class GnomePrayerPanel :
                     trayContent,
                     mode == DesktopPrayerPanelMode.HIDDEN,
                     rememberAzkarDarkTheme(appState.themePreference),
+                    openBus,
+                    provisionExtension,
                 )
         if (!extensionAvailable) {
             val content =
@@ -96,9 +100,10 @@ internal class GnomePrayerPanel :
                     trayContent,
                     panelVisible = mode == DesktopPrayerPanelMode.VISIBLE,
                     panelLayout = menuLayout,
+                    darkMenu = darkMenu,
                 )
             LaunchedEffect(Unit) {
-                publishGnomePrayerStatus(snapshotFlow { content.value })
+                publishGnomePrayerStatus(snapshotFlow { content.value }, openBus = openBus)
             }
         }
         // AppIndicator provides the tray icon itself when the native extension is hidden or unavailable.
@@ -112,12 +117,13 @@ private fun rememberGnomePrayerContent(
     tray: ReminderTrayContent,
     panelVisible: Boolean,
     panelLayout: PrayerMenuLayout,
+    darkMenu: @Composable () -> Boolean,
 ): State<GnomePrayerContent> =
     rememberUpdatedState(
         GnomePrayerContent(
             label = prayer?.takeIf { panelVisible }?.panelLabel.orEmpty(),
             tray = tray,
-            menuTint = if (isMenuBarInDarkMode()) Color.White else Color.Black,
+            menuTint = if (darkMenu()) Color.White else Color.Black,
             panelVisible = panelVisible,
             panelLayout = panelLayout,
         ),
@@ -161,11 +167,12 @@ internal fun GnomePrayerContent.menuEntries(): List<Pair<Int, TrayMenuEntry?>> {
 internal suspend fun publishGnomePrayerStatus(
     states: Flow<GnomePrayerContent>,
     ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    openBus: () -> DBusConnection = ::openPrivateGnomeSessionBus,
 ) = withContext(ioDispatcher) {
     runCatchingCancellable {
         val initial = states.first()
         // Closing this private connection withdraws the indicator without touching the fallback tray.
-        DBusConnectionBuilder.forSessionBus().withShared(false).build().use { bus ->
+        openBus().use { bus ->
             val item = GnomePrayerItem(initial)
             val menu = GnomePrayerMenuItem(initial)
             bus.exportObject(item)
@@ -174,9 +181,9 @@ internal suspend fun publishGnomePrayerStatus(
                 val watcher = launch { bus.registerWithWatcher() }
                 try {
                     states.collect { content ->
-                        item.publishLabel(bus, content.label)
-                        item.publishPause(bus, content.tray)
-                        menu.publish(bus, content)
+                        item.publishLabel(content.label, bus::sendMessage)
+                        item.publishPause(content.tray, bus::sendMessage)
+                        menu.publish(content, bus::sendMessage)
                     }
                 } finally {
                     watcher.cancel()
@@ -274,15 +281,16 @@ internal class GnomePrayerPixmap(
     @field:Position(2) val pixels: ByteArray,
 ) : Struct()
 
-private class GnomePrayerItem(
+internal class GnomePrayerItem(
     initial: GnomePrayerContent,
+    private val renderPixmap: (ReminderTrayContent) -> GnomePrayerPixmap = ::renderGnomeTrayPixmap,
 ) : GnomePrayerIndicator {
     @Volatile
     private var label = initial.label
     private var paused = initial.tray.menu.remindersPaused
 
     @Volatile
-    private var iconPixmap = listOf(renderGnomeTrayPixmap(initial.tray))
+    private var iconPixmap = listOf(renderPixmap(initial.tray))
     private val primaryAction = initial.tray.primaryAction
 
     override fun getObjectPath(): String = ITEM_PATH
@@ -305,23 +313,23 @@ private class GnomePrayerItem(
     ) = primaryAction()
 
     fun publishPause(
-        bus: DBusConnection,
         tray: ReminderTrayContent,
+        send: (GnomePrayerIndicator.NewIcon) -> Unit,
     ) {
         if (paused == tray.menu.remindersPaused) return
         paused = tray.menu.remindersPaused
-        iconPixmap = listOf(renderGnomeTrayPixmap(tray))
-        bus.sendMessage(GnomePrayerIndicator.NewIcon(ITEM_PATH))
+        iconPixmap = listOf(renderPixmap(tray))
+        send(GnomePrayerIndicator.NewIcon(ITEM_PATH))
     }
 
     fun publishLabel(
-        bus: DBusConnection,
         next: String,
+        send: (Properties.PropertiesChanged) -> Unit,
     ) {
         if (label == next) return
         label = next
         val properties = mapOf(PANEL_LABEL_PROPERTY to Variant(next))
-        bus.sendMessage(Properties.PropertiesChanged(ITEM_PATH, ITEM_INTERFACE, properties, emptyList()))
+        send(Properties.PropertiesChanged(ITEM_PATH, ITEM_INTERFACE, properties, emptyList()))
     }
 }
 
@@ -380,6 +388,7 @@ internal class GnomePrayerMenuProperties(
 
 internal class GnomePrayerMenuItem(
     initial: GnomePrayerContent,
+    private val renderIcon: (ImageVector, Color, IconRenderProperties) -> ByteArray = ::renderGnomeMenuIcon,
 ) : GnomePrayerMenu {
     private val root = GnomePrayerMenuNode(0, mapOf("children-display" to Variant("submenu")), emptyList())
     private val icons = mutableMapOf<Pair<ImageVector, Color>, ByteArray>()
@@ -388,13 +397,13 @@ internal class GnomePrayerMenuItem(
     private var snapshot = menuSnapshot(initial, revision = 1)
 
     fun publish(
-        bus: DBusConnection,
         content: GnomePrayerContent,
+        send: (GnomePrayerMenu.LayoutUpdated) -> Unit,
     ) {
         if (content == snapshot.content) return
         val next = menuSnapshot(content, snapshot.revision + 1)
         snapshot = next
-        bus.sendMessage(GnomePrayerMenu.LayoutUpdated(MENU_PATH, UInt32(next.revision), root.id))
+        send(GnomePrayerMenu.LayoutUpdated(MENU_PATH, UInt32(next.revision), root.id))
     }
 
     private fun menuSnapshot(
@@ -465,14 +474,7 @@ internal class GnomePrayerMenuItem(
         properties: IconRenderProperties,
     ): ByteArray =
         icons.getOrPut(icon to tint) {
-            ComposableIconUtils.renderComposableToPngBytes(properties) {
-                Image(
-                    imageVector = icon,
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize(),
-                    colorFilter = ColorFilter.tint(tint),
-                )
-            }
+            renderIcon(icon, tint, properties)
         }
 
     override fun getObjectPath(): String = MENU_PATH
@@ -545,3 +547,17 @@ internal class GnomePrayerMenuItem(
         val actions: Map<Int, TrayMenuEntry>,
     )
 }
+
+private fun renderGnomeMenuIcon(
+    icon: ImageVector,
+    tint: Color,
+    properties: IconRenderProperties,
+): ByteArray =
+    ComposableIconUtils.renderComposableToPngBytes(properties) {
+        Image(
+            imageVector = icon,
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize(),
+            colorFilter = ColorFilter.tint(tint),
+        )
+    }

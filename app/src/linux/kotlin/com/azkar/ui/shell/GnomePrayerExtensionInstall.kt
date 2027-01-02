@@ -31,35 +31,46 @@ private val extensionFiles =
             "visibility-off",
         ).map { "$it-symbolic.svg" }
 
-internal fun provisionGnomePrayerExtension() {
+internal fun provisionGnomePrayerExtension(
+    environment: (String) -> String? = System::getenv,
+    property: (String) -> String? = System::getProperty,
+    appDataDirectory: () -> Path = { SettingsStore.appDataDirectory() },
+    runCommand: (List<String>) -> String? = { runGnomeCommand(it) },
+) {
     runCatching {
         val systemDirectories =
-            System.getenv("XDG_DATA_DIRS")?.takeIf { it.isNotBlank() } ?: "/usr/local/share:/usr/share"
+            environment("XDG_DATA_DIRS")?.takeIf { it.isNotBlank() } ?: "/usr/local/share:/usr/share"
         val systemInstalled =
             systemDirectories.split(':').any {
                 Files.isRegularFile(Path.of(it, EXTENSION_DIRECTORY, METADATA))
             }
-        val userDirectory = gnomeUserExtensionDirectory()
-        if (!systemInstalled && !System.getenv("APPIMAGE").isNullOrBlank()) {
-            installAppImageExtension(userDirectory)
+        val userDirectory = gnomeUserExtensionDirectory(environment, property)
+        if (!systemInstalled && !environment("APPIMAGE").isNullOrBlank()) {
+            installAppImageExtension(userDirectory, property("compose.application.resources.dir"))
         }
         if (systemInstalled || Files.isRegularFile(userDirectory.resolve(METADATA))) {
-            enableBundledExtensionOnce()
+            enableBundledExtensionOnce(appDataDirectory(), runCommand)
         }
     }.onFailure {
         logger.debug(it) { "Could not set up the bundled GNOME prayer extension" }
     }
 }
 
-private fun gnomeUserExtensionDirectory(): Path {
+private fun gnomeUserExtensionDirectory(
+    environment: (String) -> String?,
+    property: (String) -> String?,
+): Path {
     val dataHome =
-        System.getenv("XDG_DATA_HOME")?.takeIf { it.isNotBlank() }?.let(Path::of)
-            ?: Path.of(System.getProperty("user.home"), ".local", "share")
+        environment("XDG_DATA_HOME")?.takeIf { it.isNotBlank() }?.let(Path::of)
+            ?: Path.of(property("user.home"), ".local", "share")
     return dataHome.resolve(EXTENSION_DIRECTORY)
 }
 
-private fun installAppImageExtension(destination: Path) {
-    val resources = System.getProperty("compose.application.resources.dir") ?: return
+private fun installAppImageExtension(
+    destination: Path,
+    resources: String?,
+) {
+    resources ?: return
     val source = Path.of(resources, "gnome", EXTENSION_UUID)
     val marker = destination.resolve(BUNDLE_MARKER)
     val managed = Files.exists(marker) || Files.notExists(destination.resolve(METADATA))
@@ -82,20 +93,23 @@ private fun installAppImageExtension(destination: Path) {
     }
 }
 
-private fun enableBundledExtensionOnce() {
-    val marker = SettingsStore.appDataDirectory().resolve("gnome-prayer-extension-enabled")
+private fun enableBundledExtensionOnce(
+    appDataDirectory: Path,
+    runCommand: (List<String>) -> String?,
+) {
+    val marker = appDataDirectory.resolve("gnome-prayer-extension-enabled")
     // An explicit disable in GNOME takes precedence over Azkar's default.
-    val disabled = runGnomeCommand("gsettings", "get", "org.gnome.shell", "disabled-extensions") ?: return
+    val disabled = runCommand(listOf("gsettings", "get", "org.gnome.shell", "disabled-extensions")) ?: return
     if (Files.exists(marker) || "'$EXTENSION_UUID'" in disabled) return
     // A running shell may discover the files only after the next sign-in.
-    if (runGnomeCommand("gnome-extensions", "enable", EXTENSION_UUID) != null) {
+    if (runCommand(listOf("gnome-extensions", "enable", EXTENSION_UUID)) != null) {
         Files.createDirectories(marker.parent)
         Files.writeString(marker, "")
     }
 }
 
-private fun runGnomeCommand(vararg command: String): String? {
-    val process = ProcessBuilder(*command).redirectError(ProcessBuilder.Redirect.DISCARD).start()
+internal fun runGnomeCommand(command: List<String>): String? {
+    val process = ProcessBuilder(command).redirectError(ProcessBuilder.Redirect.DISCARD).start()
     return try {
         if (process.waitFor(3, TimeUnit.SECONDS) && process.exitValue() == 0) {
             process.inputStream.bufferedReader().use { it.readText() }
