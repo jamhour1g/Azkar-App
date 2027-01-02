@@ -51,6 +51,19 @@ commit to exclude unrelated changes. Review the changed lines in
 `<module>/build/reports/jacoco/test/html/index.html`. Linux PR builds publish
 both in the `coverage-reports` artifact and compare the merge with its first parent.
 
+### Linux desktop coverage
+
+Install Xvfb, xauth and dbus-daemon. Run the same desktop checks as Linux CI with
+
+```sh
+xvfb-run -a ./gradlew test jacocoTestCoverageVerification -Pazkar.desktopSmoke=true
+```
+
+Linux CI checks at least 95% line coverage in each module. The extra JVM uses a fresh profile, software rendering and no session bus. It opens
+the notification overlay, requests the main window and closes it after the bundled
+library has loaded. The app report combines both JVMs. GNOME protocol tests launch
+their own private bus. Preview layout checks run without recording images.
+
 ## Preview images
 
 Record Compose previews for review when changing the UI.

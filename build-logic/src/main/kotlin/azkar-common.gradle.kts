@@ -193,6 +193,22 @@ tasks.named<JacocoReport>("jacocoTestReport") {
     }
 }
 
+// Use exactly the same execution data as the report, including the optional desktop JVM.
+tasks.named<JacocoCoverageVerification>("jacocoTestCoverageVerification") {
+    val report = tasks.named<JacocoReport>("jacocoTestReport")
+    dependsOn(report)
+    executionData.setFrom(report.map { it.executionData })
+    violationRules {
+        rule {
+            limit {
+                counter = "LINE"
+                value = "COVEREDRATIO"
+                minimum = "0.95".toBigDecimal()
+            }
+        }
+    }
+}
+
 // In CI: fail on formatting violations; locally: auto-fix before build
 tasks.build {
     val isCI = providers.environmentVariable("CI").isPresent
