@@ -1,7 +1,11 @@
 package com.azkar.i18n
 
+import com.azkar.generated.resources.Res
+import com.azkar.generated.resources.allPluralStringResources
+import com.azkar.generated.resources.allStringResources
 import de.infix.testBalloon.framework.core.testSuite
 import org.assertj.core.api.Assertions.assertThat
+import org.jetbrains.compose.resources.getString
 import org.w3c.dom.Element
 import org.w3c.dom.Node
 import java.nio.file.Files
@@ -35,6 +39,14 @@ val TranslationParitySuite by testSuite("English and Arabic say the same set of 
 
     val english by lazy { Bundle.read(ENGLISH_FILE) }
     val arabic by lazy { Bundle.read(ARABIC_FILE) }
+
+    test("the compiled Compose bundle exposes every declared string and plural") {
+        assertThat(Res.allStringResources.keys).isEqualTo(english.strings.keys)
+        assertThat(Res.allPluralStringResources.keys).isEqualTo(english.plurals.keys)
+        for ((name, resource) in Res.allStringResources) {
+            assertThat(getString(resource)).describedAs(name).isNotBlank()
+        }
+    }
 
     testSuite("the keys") {
         test("Arabic has a sentence for every English sentence") {
