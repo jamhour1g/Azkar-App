@@ -102,8 +102,8 @@ object QueueSchedule {
      * already in the past, which is worse than the bug this replaces.
      *
      * Null only when [activeDays] is empty, which [ReminderQueueConfig] forbids and
-     * [NotificationPreferencesRepository.validated] repairs; the bound search is the seven days that
-     * contain one occurrence of every weekday.
+     * [NotificationPreferencesRepository.validated] repairs. Include the same weekday next week in case
+     * today is the only active day and its window is already over.
      */
     fun nextSlotOnActiveDays(
         now: LocalDateTime,
@@ -116,7 +116,7 @@ object QueueSchedule {
         // firstNotNullOfOrNull rather than firstOrNull, because today's window being spent is not the
         // end of the search — it is one answer among the days still to come, and taking only the first
         // allowed day would report nothing at all on the evening a queue has finished for the day.
-        return (0 until DAYS_IN_WEEK)
+        return (0..DAYS_IN_WEEK)
             .map { offset -> today.plusDays(offset.toLong()) }
             .firstNotNullOfOrNull { day ->
                 when {

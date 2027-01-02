@@ -56,7 +56,11 @@ object ContinuousSchedule {
     fun nextSlot(
         now: LocalDateTime,
         intervalMinutes: Int,
-    ): LocalDateTime = dueSlot(now, intervalMinutes).plusMinutes(intervalMinutes.toLong())
+    ): LocalDateTime {
+        // Midnight starts a new cycle even when the interval does not divide a day evenly.
+        val next = dueSlot(now, intervalMinutes).plusMinutes(intervalMinutes.toLong())
+        return minOf(next, dayStart(now).plusDays(1))
+    }
 
     /**
      * The first slot on a day the queue is allowed to speak on.
@@ -71,12 +75,11 @@ object ContinuousSchedule {
         intervalMinutes: Int,
         activeDays: Set<DayOfWeek>,
     ): LocalDateTime {
-        val today = now.toLocalDate()
-        return (0 until DAYS_IN_WEEK)
-            .map { offset -> today.plusDays(offset.toLong()) }
+        val next = nextSlot(now, intervalMinutes)
+        if (next.dayOfWeek in activeDays) return next
+        return (1..DAYS_IN_WEEK)
+            .map { offset -> now.toLocalDate().plusDays(offset.toLong()) }
             .first { day -> day.dayOfWeek in activeDays }
-            .let { day ->
-                if (day == today) nextSlot(now, intervalMinutes) else day.atStartOfDay()
-            }
+            .atStartOfDay()
     }
 }

@@ -76,6 +76,7 @@ filekit = "0.17.1"
 jna = "5.19.1"
 
 [libraries]
+io-mockk-mockk = { module = "io.mockk:mockk", version = "1.14.13" }
 # Database Dependencies
 com-h2database-h2 = { module = "com.h2database:h2", version = "2.6.260" }
 # Exposed 1.x moved every public type into the versioned `org.jetbrains.exposed.v1.*`

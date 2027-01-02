@@ -14,4 +14,6 @@ java {
 
 dependencies {
     implementation(libs.org.jetbrains.kotlinx.kotlinx.serialization.core)
+    testImplementation(libs.io.mockk.mockk)
+    testImplementation(libs.org.jetbrains.kotlinx.kotlinx.coroutines.test)
 }
