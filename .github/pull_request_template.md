@@ -1,10 +1,16 @@
 ## Summary
 
-<!-- What does this PR change? Keep it focused on the result. -->
+<!--
+Start with a short explanation in plain language. What happened before, what did
+you change, and what will users or maintainers notice as a result?
+
+The summary must make sense on its own. If you include a diff, code block or
+diagram, introduce it with a sentence explaining what it shows and why it matters.
+-->
 
 ## Why
 
-<!-- What problem does this solve, or why is this change needed? -->
+<!-- What problem prompted this change? Explain why you chose this approach and any important trade-offs. -->
 
 ## Validation
 
@@ -18,6 +24,7 @@
 
 ## Checklist
 
+- [ ] I explained the change and its impact in my own words.
 - [ ] I reviewed the changes in this PR.
 - [ ] I updated relevant documentation and tests, or they are not needed.
 - [ ] I checked the [development guide](../docs/development.md) and [CI guide](../docs/ci.md) where relevant.
