@@ -1,5 +1,7 @@
+import azkar.buildlogic.isolateProfile
 import com.diffplug.spotless.LineEnding
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
+import java.nio.file.Files
 
 repositories {
     mavenCentral()
@@ -160,6 +162,13 @@ tasks.withType<dev.detekt.gradle.Detekt>().configureEach {
             add(sourceSets["test"].compileClasspath)
         }
     libraries.setFrom(analysisClasspaths)
+}
+
+tasks.withType<Test>().configureEach {
+    doFirst {
+        val home = Files.createTempDirectory(temporaryDir.toPath(), "home-").toFile()
+        isolateProfile(home)
+    }
 }
 
 tasks.test {

@@ -1,5 +1,6 @@
 package com.azkar.background
 
+import com.azkar.isolatedProfile
 import com.azkar.ui.notifications.DesktopPlatform
 import com.azkar.updates.detachFromLoginService
 import com.azkar.util.runCatchingCancellable
@@ -20,7 +21,7 @@ internal object BackgroundHelper {
     private val portable get() = DesktopPlatform.current in setOf(DesktopPlatform.MACOS, DesktopPlatform.WINDOWS)
 
     private fun command(): ProcessBuilder? {
-        if (DesktopPlatform.current != DesktopPlatform.LINUX) return null
+        if (isolatedProfile || DesktopPlatform.current != DesktopPlatform.LINUX) return null
         val launcher = System.getenv("APPIMAGE") ?: System.getProperty("jpackage.app-path")
         val script = System.getProperty("compose.application.resources.dir")?.let { Path.of(it, "azkar_background.py") }
         return if (launcher != null && script != null && Files.isRegularFile(script)) {
@@ -35,7 +36,7 @@ internal object BackgroundHelper {
         withContext(io) {
             runCatchingCancellable {
                 if (portable) {
-                    return@runCatchingCancellable System.getProperty("jpackage.app-path") != null &&
+                    return@runCatchingCancellable !isolatedProfile && System.getProperty("jpackage.app-path") != null &&
                         SystemTray.isSupported()
                 }
                 val builder = command() ?: return@runCatchingCancellable false
@@ -55,7 +56,7 @@ internal object BackgroundHelper {
         io: CoroutineDispatcher = Dispatchers.IO,
         stillIdle: () -> Boolean,
     ): Boolean {
-        if (portable) return transferToTray(plan, io, stillIdle)
+        if (portable) return !isolatedProfile && transferToTray(plan, io, stillIdle)
         var process: Process? = null
         var committed = false
         try {

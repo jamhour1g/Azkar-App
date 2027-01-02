@@ -1,5 +1,8 @@
 import azkar.buildlogic.AzkarInstallerPlatform
+import azkar.buildlogic.launcherEnvironment
+import azkar.buildlogic.profileEnvironment
 import dev.nucleusframework.desktop.application.tasks.AbstractElectronBuilderPackageTask
+import dev.nucleusframework.desktop.application.tasks.AbstractRunDistributableTask
 import java.nio.file.Files
 import java.nio.file.Path
 import java.security.MessageDigest
@@ -83,6 +86,17 @@ tasks
     .matching { it.name in setOf("createRuntimeImage", "createReleaseDistributable", "proguardReleaseJars") }
     .configureEach { mustRunAfter(verifyPackagingTools, verifyRpmBuildTools) }
 
+// These environments belong to local launcher tasks only. Never bake a developer path into an installer.
+tasks.withType<AbstractRunDistributableTask>().configureEach {
+    val home =
+        layout.buildDirectory
+            .dir("profiles/$name")
+            .get()
+            .asFile
+    environment.putAll(launcherEnvironment(home))
+    doFirst { Files.createDirectories(home.toPath()) }
+}
+
 val smokeTestPackagedRuntime =
     tasks.register("smokeTestPackagedRuntime") {
         notCompatibleWithConfigurationCache("Launches an external process and manages a temporary profile")
@@ -113,8 +127,9 @@ val smokeTestPackagedRuntime =
                         .redirectErrorStream(true)
                         .redirectOutput(log)
                         .apply {
+                            environment().putAll(profileEnvironment(profile.toFile()))
                             environment()["JAVA_TOOL_OPTIONS"] =
-                                "\"-Duser.home=$profile\" \"-Dazkar.packaging.smoke.profile=$profile\" -Djava.awt.headless=true"
+                                "\"-Duser.home=$profile\" \"-Dazkar.settings.home=$profile/.azkar\" \"-Dazkar.packaging.smoke.profile=$profile\" -Djava.awt.headless=true"
                         }.start()
                 try {
                     if (!process.waitFor(90, TimeUnit.SECONDS)) {

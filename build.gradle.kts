@@ -19,6 +19,7 @@ plugins {
     // Load the Kotlin Gradle plugin once at the root so subprojects share its classloader.
     alias(libs.plugins.org.jetbrains.kotlin.jvm) apply false
     alias(libs.plugins.com.diffplug.spotless)
+    alias(libs.plugins.io.github.gw.kit.delta.coverage)
 }
 
 // Spotless resolves the ktlint CLI from here, exactly as `azkar-common` does for every module.
@@ -60,4 +61,15 @@ tasks.build {
 // Included-build tests are not part of the application's normal test task graph.
 tasks.named("check") {
     dependsOn(gradle.includedBuild("build-logic").task(":test"))
+}
+
+configure<io.github.surpsg.deltacoverage.gradle.DeltaCoverageConfiguration> {
+    // Use the module JaCoCo tasks and their pinned agent version.
+    coverage.autoApplyPlugin.set(false)
+    diffSource.git.useNativeGit.set(true)
+    diffSource.git.diffBase.set(providers.gradleProperty("coverageBase").orElse("origin/dev"))
+    reports {
+        html.set(true)
+        console.set(true)
+    }
 }

@@ -12,6 +12,7 @@ suspend fun main(args: Array<String>) {
     MockUpdateFixture(scenario, format, applicationVersion(useRuntimeVersion = false)).use { fixture ->
         Runtime.getRuntime().addShutdownHook(Thread(fixture::close, "azkar-mock-update-cleanup"))
         System.setProperty("user.home", fixture.profile.absolutePath)
+        System.setProperty("azkar.settings.home", fixture.profile.resolve(".azkar").absolutePath)
         KotlinLogging.logger {}.info { "Mock updates (${fixture.format}, $scenario) on ${fixture.baseUrl}" }
         val updates =
             module {

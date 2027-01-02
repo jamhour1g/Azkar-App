@@ -1,5 +1,6 @@
 package com.azkar.updates
 
+import com.azkar.isolatedProfile
 import com.azkar.ui.notifications.DesktopPlatform
 import com.sun.jna.platform.linux.LibC
 import dev.nucleusframework.updater.NucleusUpdater
@@ -11,6 +12,7 @@ internal fun installDesktopUpdate(
     updater: NucleusUpdater,
     file: Path,
 ) {
+    check(!isolatedProfile) { "Installation is disabled in an isolated profile. Use :app:runMockUpdate." }
     if (DesktopPlatform.current == DesktopPlatform.LINUX) prepareLinuxUpdate()
     updater.installAndRestart(file.toFile())
 }
