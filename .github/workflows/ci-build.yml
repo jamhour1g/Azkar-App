@@ -93,7 +93,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y libgl1
 
       - name: Build, test, and check release shrinking
-        run: bash .github/scripts/ci/retry_maven_429.sh ./gradlew build :app:smokeTestPackagedRuntime --console=plain ${{ inputs.profile_gradle && '--profile' || '' }}
+        run: bash .github/scripts/ci/retry_maven_429.sh ./gradlew build :app:smokeTestPackagedRuntime deltaCoverage -PcoverageBase=HEAD^1 --console=plain ${{ inputs.profile_gradle && '--profile' || '' }}
         env:
           CI: true
 
@@ -154,12 +154,14 @@ jobs:
             app/build/compose/tmp/*.args.txt
           retention-days: 14
 
-      - name: Upload JaCoCo coverage reports
-        if: failure() && env.ACT != 'true'
+      - name: Upload module and changed-line coverage reports
+        if: always() && env.ACT != 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-reports
-          path: '**/build/reports/jacoco/'
+          path: |
+            **/build/reports/jacoco/
+            build/reports/coverage-reports/
           retention-days: 14
 
       - name: Upload build artifacts

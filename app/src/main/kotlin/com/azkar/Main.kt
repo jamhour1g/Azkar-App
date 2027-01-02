@@ -140,7 +140,9 @@ suspend fun main(args: Array<String>) {
 
         else -> {
             val preview = OVERLAY_PROOF_OF_CONSENT_FLAG in args || UPDATE_NOTIFICATION_PREVIEW_FLAG in args
-            if (preview || DesktopRelaunch.start(hidden = startedAtLogin(args))) launchDesktop(args)
+            if (preview || isolatedProfile || DesktopRelaunch.start(hidden = startedAtLogin(args))) {
+                launchDesktop(args)
+            }
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.azkar.ui.notifications
 
+import com.azkar.isolatedProfile
 import com.azkar.util.runCatchingCancellable
 import dev.nucleusframework.autolaunch.AutoLaunch
 import dev.nucleusframework.autolaunch.AutoLaunchConfig
@@ -22,7 +23,7 @@ class StartupRegistration internal constructor(
     ) -> AutoLaunchResult = { if (it) AutoLaunch.enable() else AutoLaunch.disable() },
     private val legacyPaths: List<Path> =
         if (System.getProperty("nucleus.app.id") == "com.azkar.app") legacyRegistrationPaths() else emptyList(),
-    private val packaged: Boolean = configurePackagedLauncher(),
+    private val packaged: Boolean = !isolatedProfile && configurePackagedLauncher(),
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     private val mutex = Mutex()

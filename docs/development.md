@@ -15,6 +15,19 @@ cd Azkar-App
 On Windows, use `.\gradlew.bat :app:run` in PowerShell. The wrapper downloads Gradle
 and dependencies on the first run. Run the commands below from the repository root.
 
+## Testing beside an installed copy
+
+Launch through Gradle. Each module test run gets a fresh home under its own
+`build/tmp/test/`. Local desktop runs keep their settings, library, covers, logs
+and update cache in `app/build/profiles/<task>/` until you clean the build.
+The nested GNOME session uses the run profile. Mock updates use a disposable library.
+
+Gradle launches skip installed-app activation, login registration, background
+handoff and real update installation. Use `:app:runMockUpdate` to simulate a restart
+and `:app:runGnomePanel` to exercise the extension in a nested session. These
+protections apply to Gradle tasks. Opening a packaged launcher directly or running
+the main class outside Gradle can use your installed profile.
+
 ## Local checks
 
 ```bash
@@ -28,6 +41,15 @@ set `$env:CI = "true"` before running `.\gradlew.bat build`.
 
 See [CI](ci.md) for contributor approval, [logging](logging.md) for diagnostics
 and [releasing](releasing.md) for packaging.
+
+## Coverage
+
+Run `./gradlew test deltaCoverage` to compare with `origin/dev`. For a stacked
+change, pass `-PcoverageBase=origin/your-parent-branch`. Use the actual base
+commit to exclude unrelated changes. Review the changed lines in
+`build/reports/coverage-reports/` and the full report for each module at
+`<module>/build/reports/jacoco/test/html/index.html`. Linux PR builds publish
+both in the `coverage-reports` artifact and compare the merge with its first parent.
 
 ## Preview images
 

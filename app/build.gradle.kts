@@ -1,7 +1,9 @@
 import azkar.buildlogic.AzkarInstallerPlatform
+import azkar.buildlogic.isolateProfile
 import azkar.buildlogic.macPackageVersion
 import groovy.json.JsonOutput
 import org.gradle.api.artifacts.ExternalModuleDependency
+import java.nio.file.Files
 import java.util.jar.JarFile
 
 plugins {
@@ -342,6 +344,19 @@ tasks.register<JavaExec>("runMockUpdate") {
     workingDir(appRun.workingDir)
 }
 
+// Configure before launch so the hot-reload argfiles and nested GNOME session inherit the profile too.
+tasks.withType<JavaExec>().configureEach {
+    if (name in setOf("run", "runRelease", "hotRun", "hotDev", "captureDownloadScreenshots", "runMockUpdate")) {
+        val home =
+            layout.buildDirectory
+                .dir("profiles/$name")
+                .get()
+                .asFile
+        isolateProfile(home)
+        doFirst { Files.createDirectories(home.toPath()) }
+    }
+}
+
 tasks.withType<Test>().configureEach {
     // Match the desktop runtime flags so UI and persistence tests do not emit JDK access warnings.
     jvmArgs("--enable-native-access=ALL-UNNAMED", "--sun-misc-unsafe-memory-access=allow")
@@ -461,7 +476,7 @@ if (isLinuxHost) {
             workingDir(run.workingDir)
             commandLine(
                 listOf(extensionDevScripts.file("run-gnome-panel").asFile, run.javaLauncher.get().executablePath) +
-                    run.allJvmArgs +
+                    run.allJvmArgs + "-Dazkar.nestedGnome=true" +
                     listOf("-cp", run.classpath.asPath, desktopMainClass) +
                     run.args.orEmpty(),
             )
