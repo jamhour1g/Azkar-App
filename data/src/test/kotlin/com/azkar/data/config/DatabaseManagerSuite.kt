@@ -1,9 +1,15 @@
 package com.azkar.data.config
 
+import com.azkar.data.repo.exposed.ExposedTagRepository
+import com.azkar.data.transaction.ExposedTransactionRunner
+import com.azkar.domain.model.impl.TagImpl
 import com.azkar.testUtils.TestDatabase
 import com.zaxxer.hikari.HikariDataSource
 import de.infix.testBalloon.framework.core.testSuite
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
+import java.nio.file.Path
 
 /**
  * Guards the connection-pool wiring that [DatabaseManager] performs before it ever hands a
@@ -15,6 +21,33 @@ import org.assertj.core.api.Assertions.assertThat
  */
 @Suppress("unused")
 val DatabaseManagerSuite by testSuite("DatabaseManager") {
+    test("the desktop pool reopens the same library inside the test profile") {
+        // Fail before DataSourceConfig can create a directory on an unisolated JVM.
+        check(System.getProperty("azkar.isolated") == "true")
+        val home = Path.of(System.getProperty("user.home")).toRealPath()
+        assertThat(home.parent).isEqualTo(Path.of("build", "tmp", "test").toRealPath())
+        assertThat(Path.of(System.getenv("HOME")).toRealPath()).isEqualTo(home)
+        val databaseFile = home.resolve(".azkar/db/remembrance.mv.db")
+        assertThat(databaseFile).doesNotExist()
+
+        withContext(Dispatchers.IO) {
+            DatabaseManager().use { manager ->
+                manager.warmUp()
+                val first = manager.database()
+                assertThat(manager.database()).isSameAs(first)
+                val tags = ExposedTagRepository(ExposedTransactionRunner(first))
+                val saved = tags.save(TagImpl(name = "restart"))
+                manager.close()
+                assertThat(databaseFile).isRegularFile()
+
+                val second = manager.database()
+                assertThat(second).isNotSameAs(first)
+                val reopened = ExposedTagRepository(ExposedTransactionRunner(second))
+                assertThat(reopened.findById(saved.id)?.name).isEqualTo("restart")
+            }
+        }
+    }
+
     test("poolConfig treats its argument as a JDBC URL, not a properties file path") {
         val config = DatabaseManager.poolConfig(H2_URL)
 

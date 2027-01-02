@@ -52,6 +52,31 @@ val RemembranceAggregateMappingSuite by testSuite("Remembrance aggregate mapping
             assertThat(repositories.remembrances.findByTagNameIgnoreCase("Shared")).hasSize(2)
         }
 
+        test("editing tags removes only the dropped links on the edited passage") { repositories ->
+            val passages = repositories.remembrances
+            val original = passages.save(remembrance("First", tags = setOf(tag("shared"), tag("keep"))))
+            val other = passages.save(remembrance("Second", tags = setOf(tag("shared"))))
+            val id = requireNotNull(original.id)
+
+            passages.save(rebuild(original, tags = setOf(tag("keep"), tag("new"))))
+
+            val edited = requireNotNull(passages.findById(id))
+            assertThat(edited.tags.map { it.name }).containsExactlyInAnyOrder("keep", "new")
+            assertThat(passages.findByTagNameIgnoreCase("shared").map { it.id }).containsExactly(other.id)
+        }
+
+        test("clearing all tags keeps the passage and the reusable tag") { repositories ->
+            val passages = repositories.remembrances
+            val saved = passages.save(remembrance("First", tags = setOf(tag("morning"))))
+
+            passages.save(rebuild(saved, tags = emptySet()))
+
+            val reloaded = requireNotNull(passages.findById(requireNotNull(saved.id)))
+            assertThat(reloaded.tags).isEmpty()
+            assertEnglish(reloaded, "Seek knowledge")
+            assertThat(repositories.tags.findByNameIgnoreCase("morning")).isNotNull()
+        }
+
         test("save(): a translation without an explanation survives the round trip") { repositories ->
             val created =
                 RemembranceImpl(
@@ -190,6 +215,7 @@ private fun rebuild(
     remembrance: Remembrance,
     translations: Map<Locale, Remembrance.Translations> = remembrance.translations,
     favorite: Boolean = remembrance.isFavorite,
+    tags: Set<Tag> = remembrance.tags,
 ): Remembrance =
     RemembranceImpl(
         id = remembrance.id,
@@ -199,7 +225,7 @@ private fun rebuild(
         createdAt = remembrance.createdAt,
         updatedAt = remembrance.updatedAt,
         translations = translations,
-        tags = remembrance.tags,
+        tags = tags,
     )
 
 private fun tag(name: String): Tag = TagImpl(name = name)

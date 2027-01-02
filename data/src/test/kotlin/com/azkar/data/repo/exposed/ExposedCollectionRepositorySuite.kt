@@ -5,6 +5,7 @@ import com.azkar.data.table.CollectionMemberTable
 import com.azkar.data.transaction.ExposedTransactionRunner
 import com.azkar.domain.exception.CollectionNotFoundException
 import com.azkar.domain.model.CollectionKind
+import com.azkar.domain.model.LocalizedPair
 import com.azkar.domain.model.RemembranceCollection
 import com.azkar.domain.model.impl.RemembranceCollectionImpl
 import com.azkar.domain.model.impl.TagImpl
@@ -19,6 +20,7 @@ import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
+import java.util.Locale
 
 /**
  * Behaviour of the collection repository against a real database.
@@ -36,6 +38,85 @@ import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 @Suppress("unused")
 val ExposedCollectionRepositorySuite by testSuite("ExposedCollectionRepository") {
     seededCollections {
+        test("an older editor snapshot cannot undo a later star or Home pin") { repositories ->
+            val collections = repositories.collections
+            val original = collectionNamed(repositories, "Morning Azkar")
+            val id = original.requireId()
+            collections.setFavorite(id, true)
+            collections.setHomePinned(id, true)
+            collections.save(original.renamed("Morning"))
+
+            val pinned = collections.findHomePinned().single { it.id == id }
+            assertThat(pinned.name).isEqualTo("Morning")
+            assertThat(pinned.isFavorite).isTrue()
+            collections.setFavorite(id, false)
+            val unstarred = requireNotNull(collections.findById(id))
+            assertThat(unstarred.isFavorite).isFalse()
+            assertThat(unstarred.isOnHome).isTrue()
+        }
+
+        test("editing translations updates, removes and adds locales on just one shelf") { repositories ->
+            val collections = repositories.collections
+            val morning = collectionNamed(repositories, "Morning Azkar")
+            val evening = collectionNamed(repositories, "Evening Azkar")
+            val wording =
+                mapOf(
+                    Locale.forLanguageTag("ar") to LocalizedPair("الصباح"),
+                    Locale.FRENCH to LocalizedPair("Le matin", "Au réveil"),
+                )
+            collections.save(morning.renamed(morning.name, translations = wording))
+
+            assertThat(collections.findById(morning.id)?.translations).isEqualTo(wording)
+            assertThat(collections.findSummary(morning.requireId())?.translations).isEqualTo(wording)
+            assertThat(collections.findById(evening.id)?.translations).isEqualTo(evening.translations)
+        }
+
+        test("reusing a deleted tag restores its existing links and keeps its identity") { repositories ->
+            val collections = repositories.collections
+            val morning = collectionNamed(repositories, "Morning Azkar")
+            val tagId = requireNotNull(morning.tags.single().id)
+            repositories.tags.softDelete(tagId)
+            assertThat(collections.findById(morning.id)?.tags).isEmpty()
+
+            val custom = newCollection(repositories)
+            collections.setTags(custom, listOf(TagImpl(name = "Morning")))
+            assertThat(
+                collections
+                    .findById(custom)
+                    ?.tags
+                    ?.single()
+                    ?.id,
+            ).isEqualTo(tagId)
+            assertThat(
+                collections
+                    .findById(morning.id)
+                    ?.tags
+                    ?.single()
+                    ?.id,
+            ).isEqualTo(tagId)
+            assertThat(repositories.remembrances.findByTagNameIgnoreCase("morning").map { it.id })
+                .containsExactly(1L, 3L)
+        }
+
+        test("a failed outer transaction rolls back membership and tag changes together") { repositories ->
+            val transactions = ExposedTransactionRunner(repositories.database)
+            val id = newCollection(repositories)
+            val failure =
+                failureOf {
+                    transactions.run {
+                        repositories.collections.addMembers(id, listOf(1L, 3L))
+                        repositories.collections.setTags(id, listOf(TagImpl(name = "new tag")))
+                        repositories.collections.setFavorite(9_999L, true)
+                    }
+                }
+
+            assertThat(failure).isInstanceOf(CollectionNotFoundException::class.java)
+            val reloaded = requireNotNull(repositories.collections.findById(id))
+            assertThat(reloaded.members).isEmpty()
+            assertThat(reloaded.tags).isEmpty()
+            assertThat(repositories.tags.findByNameIgnoreCase("new tag")).isNull()
+        }
+
         test("library reads share member objects and retain unfiled passages") { repositories ->
             val collections = repositories.collections
             val morning = collectionNamed(repositories, "Morning Azkar")
