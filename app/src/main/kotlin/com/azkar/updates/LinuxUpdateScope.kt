@@ -34,14 +34,15 @@ private fun prepareLinuxUpdate() {
 internal fun detachFromLoginService(
     pid: Long,
     purpose: String,
+    processGroups: Path = Path.of("/proc/$pid/cgroup"),
+    busctl: String = "busctl",
 ) {
-    val processGroups = Path.of("/proc/$pid/cgroup")
     if (!Files.exists(processGroups) || !inUserService(Files.readString(processGroups))) return
 
     val scope = "azkar-$purpose-$pid.scope"
     val request =
         ProcessBuilder(
-            "busctl",
+            busctl,
             "--user",
             "--quiet",
             "--timeout=5s",

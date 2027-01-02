@@ -14,6 +14,23 @@ val VersionComparisonSuite by testSuite("Update version ordering") {
         assertThat(resolveApplicationVersion("0.1.2", null)).isEqualTo("0.1.2")
     }
 
+    test("blank version metadata falls back to the development version") {
+        assertThat(resolveApplicationVersion("  ", "")).isEqualTo("0.0.0-dev")
+    }
+
+    test("build metadata and omitted trailing zeros do not affect update precedence") {
+        assertThat(compareVersions("1.2+packaged", "1.2.0+published")).isZero()
+        assertThat(compareVersions("1.2.0", "1.2")).isZero()
+    }
+
+    test("prerelease ordering handles prefix length and numeric identifiers") {
+        assertThat(compareVersions("1.2.0-beta", "1.2.0-beta.1")).isNegative()
+        assertThat(compareVersions("1.2.0-beta.1", "1.2.0-beta")).isPositive()
+        assertThat(compareVersions("1.2.0-beta.1", "1.2.0-beta.rc")).isNegative()
+        assertThat(compareVersions("1.2.0-beta.rc", "1.2.0-beta.1")).isPositive()
+        assertThat(compareVersions("1.2.0-beta.preview", "1.2.0-beta.rc")).isNegative()
+    }
+
     test("numeric prerelease identifiers compare numerically") {
         assertThat(compareVersions("0.1.2-beta.10.1", "0.1.2-beta.9.8")).isPositive()
     }
