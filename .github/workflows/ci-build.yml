@@ -90,10 +90,10 @@ jobs:
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       - name: Install native test dependencies
-        run: sudo apt-get update && sudo apt-get install -y libgl1
+        run: sudo apt-get update && sudo apt-get install -y libgl1 xvfb xauth dbus-daemon
 
       - name: Build, test, and check release shrinking
-        run: bash .github/scripts/ci/retry_maven_429.sh ./gradlew build :app:smokeTestPackagedRuntime deltaCoverage -PcoverageBase=HEAD^1 --console=plain ${{ inputs.profile_gradle && '--profile' || '' }}
+        run: bash .github/scripts/ci/retry_maven_429.sh xvfb-run -a ./gradlew build :app:smokeTestPackagedRuntime jacocoTestCoverageVerification -Pazkar.desktopSmoke=true deltaCoverage -PcoverageBase=HEAD^1 --console=plain ${{ inputs.profile_gradle && '--profile' || '' }}
         env:
           CI: true
 
