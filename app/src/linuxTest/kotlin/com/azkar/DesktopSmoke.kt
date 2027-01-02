@@ -45,6 +45,6 @@ internal object DesktopSmoke {
                     }
                 }
             EventQueue.invokeLater { timer.start() }
-            com.azkar.main(arrayOf("--overlay-poc", "--update-notification-preview"))
+            launchDesktop(arrayOf("--overlay-poc", "--update-notification-preview"))
         }
 }
