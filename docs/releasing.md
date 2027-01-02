@@ -75,6 +75,9 @@ git push origin v0.1.2
 
 Preparation checks production ancestry and installed evidence before packaging.
 Gradle checks that the tag, source version and package version agree.
+The release tag ruleset blocks updates and deletions of `v*` tags, including for
+administrators. Verify the commit before pushing. If a published version needs a
+correction, release a new version.
 
 ## Signed Linux repositories
 

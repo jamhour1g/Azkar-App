@@ -17,8 +17,9 @@ and both macOS architectures and validate [all eight artifacts](releasing.md#loc
 
 Owner-triggered events on the owner's same-repository PRs run automatically on open,
 reopen, new commits and base changes. Title and description edits leave active runs
-alone. Forks and other authors' PRs wait for the owner to review and dispatch the
-[CI workflow](../.github/workflows/ci.yml) from the trusted default branch, `dev`.
+alone. For all other PRs, including those from Dependabot and forks, the owner
+reviews the changes and dispatches the [CI workflow](../.github/workflows/ci.yml)
+from the trusted default branch, `dev`.
 
 Get the current head, review that exact revision, then submit its full SHA.
 
@@ -51,14 +52,28 @@ and requires a complete file list of at most 3,000 files for either shortcut.
 For [Actions policies](https://docs.github.com/en/actions/how-tos/administer/control-workflow-execution),
 scope the active event policy to `.github/workflows/ci.yml` alone. Allow
 `pull_request_target` and `workflow_dispatch` for the repository owner (`jamhour1g`).
-Keep fork approval for all external contributors, read-only default permissions and
-branch protection on both branches, including for administrators. Require PRs and
-up-to-date checks, disable force pushes and deletion, and keep the required review
-count at zero for solo maintenance.
+Require approval for all external contributors, read-only default permissions and
+full commit SHAs for external actions.
+
+The [branch rulesets](https://github.com/jamhour1g/Azkar-App/rules) apply to administrators
+too. Both require a PR, resolved review threads and the up-to-date statuses listed
+above from GitHub Actions. They block force pushes and deletion. Keep the approval
+count at zero so the sole maintainer can merge their own PRs.
 
 If a run is blocked before it posts a status, check **Policy insights** and use the
 owner dispatch above after review. Verify automatic runs on an owner PR after policy
-changes. The commit statuses above are the checks branch protection should require.
+changes.
+
+## Dependency updates
+
+On a fork, enable version updates explicitly in **Settings → Advanced Security**.
+[Dependabot](../.github/dependabot.yml) checks Gradle, GitHub Actions and the pnpm
+workspace weekly. It groups minor and patch updates by ecosystem and proposes major
+updates separately. Security updates run independently of this schedule.
+
+For a bot PR, the owner-only policy can show a startup failure before any jobs run.
+Review the diff, including action SHAs and lockfile changes, then dispatch CI for
+the reviewed head as described above.
 
 ## How review is enforced
 
