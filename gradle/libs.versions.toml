@@ -34,7 +34,7 @@ ktor = "3.6.3"
 compose-native-tray = "2.1.7"
 dbus-java = "5.2.2"
 # AutoLaunch is independent of the tray and packaging plugins.
-nucleus-autolaunch = "3.0.9"
+nucleus-autolaunch = "3.0.10"
 nucleus = "3.0.9"
 # detekt is the Kotlin/Compose static-analysis gate; it replaces SpotBugs.
 detekt = "2.0.0-alpha.8"
