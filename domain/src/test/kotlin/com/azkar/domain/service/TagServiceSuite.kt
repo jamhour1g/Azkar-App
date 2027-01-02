@@ -10,6 +10,7 @@ import de.infix.testBalloon.framework.core.testSuite
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
+import java.util.Locale
 
 /**
  * The two rules the tag service owns that the database only enforces.
@@ -35,7 +36,7 @@ val TagServiceSuite by testSuite("Tag names") {
         test("saves a tag the name is free for") {
             runTest {
                 val repository = FakeTagRepository()
-                val service = TagService(repository, PassthroughTransactions)
+                val service = TagService(repository, RecordingTransactions())
 
                 val created = service.create("  Morning ")
 
@@ -49,7 +50,7 @@ val TagServiceSuite by testSuite("Tag names") {
         test("refuses a name a live tag already holds") {
             runTest {
                 val repository = FakeTagRepository(existing = TagImpl(id = 1L, name = "morning"))
-                val service = TagService(repository, PassthroughTransactions)
+                val service = TagService(repository, RecordingTransactions())
 
                 assertThat(failureFrom { service.create("Morning") })
                     .isInstanceOf(TagNameTakenException::class.java)
@@ -63,7 +64,7 @@ val TagServiceSuite by testSuite("Tag names") {
         test("saves the new name under the same id") {
             runTest {
                 val repository = FakeTagRepository(existing = TagImpl(id = 1L, name = "morning"))
-                val service = TagService(repository, PassthroughTransactions)
+                val service = TagService(repository, RecordingTransactions())
 
                 service.rename(id = 1L, newName = "Dawn")
 
@@ -79,7 +80,7 @@ val TagServiceSuite by testSuite("Tag names") {
                         existing = TagImpl(id = 1L, name = "morning"),
                         clash = TagImpl(id = 2L, name = "dawn"),
                     )
-                val service = TagService(repository, PassthroughTransactions)
+                val service = TagService(repository, RecordingTransactions())
 
                 assertThat(failureFrom { service.rename(id = 1L, newName = "Dawn") })
                     .isInstanceOf(TagNameTakenException::class.java)
@@ -94,7 +95,7 @@ val TagServiceSuite by testSuite("Tag names") {
                 // opens it, reads it, and saves without typing. Refusing that would make the commonest
                 // possible edit a failure, so it has to read as a clash with itself and be let past.
                 val repository = FakeTagRepository(existing = TagImpl(id = 1L, name = "morning"))
-                val service = TagService(repository, PassthroughTransactions)
+                val service = TagService(repository, RecordingTransactions())
 
                 service.rename(id = 1L, newName = "Morning")
 
@@ -105,7 +106,7 @@ val TagServiceSuite by testSuite("Tag names") {
         test("refuses a blank name") {
             runTest {
                 val repository = FakeTagRepository(existing = TagImpl(id = 1L, name = "morning"))
-                val service = TagService(repository, PassthroughTransactions)
+                val service = TagService(repository, RecordingTransactions())
 
                 // Caught by the model rather than by a guard of the service's own, which is where it
                 // belongs: the one place deciding what a tag name may be is the one that builds it.
@@ -116,33 +117,61 @@ val TagServiceSuite by testSuite("Tag names") {
         }
     }
 
+    test("another tag's translation blocks creation under that name") {
+        val arabic = Locale.forLanguageTag("ar")
+        val tag = TagImpl(id = 1L, name = "morning", translations = mapOf(arabic to "الصباح"))
+        val repository = FakeTagRepository(existing = tag)
+        val service = TagService(repository, RecordingTransactions())
+
+        assertThat(failureFrom { service.create("الصباح", nameLocale = arabic) })
+            .isInstanceOf(TagNameTakenException::class.java)
+            .hasMessageContaining("الصباح")
+        assertThat(repository.saved).isEmpty()
+    }
+
+    test("a conflicting translation reports the word the editor entered") {
+        val arabic = Locale.forLanguageTag("ar")
+        val repository =
+            FakeTagRepository(
+                existing = TagImpl(id = 1L, name = "morning"),
+                clash = TagImpl(id = 2L, name = "الفجر", nameLocale = arabic),
+            )
+        val service = TagService(repository, RecordingTransactions())
+
+        assertThat(failureFrom { service.rename(1L, "Dawn", mapOf(arabic to "  الفجر  ")) })
+            .isInstanceOf(TagNameTakenException::class.java)
+            .hasMessageContaining("الفجر")
+        assertThat(repository.saved).isEmpty()
+    }
+
+    test("a tag may keep its own translation on rename or explicitly remove it") {
+        val arabic = Locale.forLanguageTag("ar")
+        val tag = TagImpl(id = 1L, name = "morning", translations = mapOf(arabic to "الصباح"))
+        val service = TagService(FakeTagRepository(existing = tag), RecordingTransactions())
+
+        val kept = service.rename(1L, "Dawn")
+        assertThat(kept.displayName(arabic)).isEqualTo("الصباح")
+        val changed = service.rename(1L, "الفجر", emptyMap(), arabic)
+        assertThat(changed.nameLocale).isEqualTo(arabic)
+        assertThat(changed.translations).isEmpty()
+    }
+
     testSuite("reads") {
         test("findAll() passes straight through, without opening a transaction") {
             runTest {
                 val tags = listOf(TagImpl(id = 1L, name = "morning"))
                 val repository = FakeTagRepository(all = tags)
 
-                val found = TagService(repository, PassthroughTransactions).findAll()
+                val transactions = RecordingTransactions()
+                val found = TagService(repository, transactions).findAll()
 
                 assertThat(found).isEqualTo(tags)
-                assertThat(repository.transactionCount)
+                assertThat(transactions.count)
                     .describedAs("A read is not a write and has no reason to open a transaction")
                     .isZero()
             }
         }
     }
-}
-
-/**
- * The service's transactions, without any.
- *
- * The service checks a name and writes it inside one `run`, and these tests are about what happens
- * in that block rather than about the block itself. A runner that simply calls through keeps the
- * ordering assertions honest without standing up a database; the repository suite covers the case
- * where the transaction is real and a second caller would see the uncommitted write.
- */
-private object PassthroughTransactions : TransactionRunner {
-    override suspend fun <T> run(block: suspend () -> T): T = block()
 }
 
 /**
@@ -180,16 +209,11 @@ private class FakeTagRepository(
 ) : TagRepository {
     val saved: MutableList<Tag> = mutableListOf()
 
-    /** How many times a transaction was opened, so a read-only call is distinguishable from a write. */
-    var transactionCount: Int = 0
-        private set
-
     override suspend fun softDelete(id: Long?) = Unit
 
     override suspend fun restore(id: Long?) = Unit
 
     override suspend fun save(tag: Tag): Tag {
-        transactionCount++
         saved += tag
         return tag
     }

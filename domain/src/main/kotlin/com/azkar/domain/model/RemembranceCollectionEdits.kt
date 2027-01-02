@@ -120,4 +120,5 @@ private fun RemembranceCollection.rebuilt(
         isFavorite = isFavorite,
         members = members,
         translations = translations,
+        position = position,
     )
